@@ -4,6 +4,7 @@
 #include "../calc/Correlator.h"
 #include "../calc/NormalModeAnalyzer.h"
 #include "../entities/Universe.h"
+#include "EnumRepr.h"
 #include "GilRelease.h"
 
 #include <pybind11/eigen.h>
@@ -11,12 +12,14 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <sstream>
+#include <stdexcept>
 
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 namespace calc = pylimer_tools::calc;
 
 using namespace pylimer_tools::calc;
+using pylimer_tools::bindings::enumRepr;
 using pylimer_tools::bindings::ReleaseGil;
 
 void
@@ -60,20 +63,7 @@ init_pylimer_bound_calc(py::module_& m)
     .value("METAL", calc::ComputeBackend::METAL)
     .finalize();
 
-  auto backendRepr = [](const ComputeBackend b) -> const char* {
-    switch (b) {
-      case ComputeBackend::AUTO:
-        return "ComputeBackend.AUTO";
-      case ComputeBackend::CPU:
-        return "ComputeBackend.CPU";
-      case ComputeBackend::METAL:
-        return "ComputeBackend.METAL";
-      default:
-        return "ComputeBackend.AUTO";
-    }
-  };
-
-  py::class_<SLQConfig>(
+  py::class_<SLQConfig, py::smart_holder>(
     m,
     "SLQConfig",
     py::module_local(),
@@ -103,21 +93,23 @@ init_pylimer_bound_calc(py::module_& m)
           c.numSteps, c.numRandomVectors, c.backend, c.seed);
       },
       [](const py::tuple& t) {
+        if (t.size() != 4) {
+          throw std::invalid_argument("Invalid pickle state for SLQConfig.");
+        }
         return SLQConfig{ t[0].cast<decltype(SLQConfig::numSteps)>(),
                           t[1].cast<decltype(SLQConfig::numRandomVectors)>(),
                           t[2].cast<decltype(SLQConfig::backend)>(),
                           t[3].cast<decltype(SLQConfig::seed)>() };
       }))
-    .def("__repr__", [backendRepr](const SLQConfig& c) {
+    .def("__repr__", [](const SLQConfig& c) {
       std::ostringstream oss;
       oss << "SLQConfig(num_steps=" << c.numSteps
           << ", num_random_vectors=" << c.numRandomVectors
-          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
-          << ")";
+          << ", backend=" << enumRepr(c.backend) << ", seed=" << c.seed << ")";
       return oss.str();
     });
 
-  py::class_<HybridConfig>(
+  py::class_<HybridConfig, py::smart_holder>(
     m,
     "HybridConfig",
     py::module_local(),
@@ -155,6 +147,9 @@ init_pylimer_bound_calc(py::module_& m)
                               c.seed);
       },
       [](const py::tuple& t) {
+        if (t.size() != 5) {
+          throw std::invalid_argument("Invalid pickle state for HybridConfig.");
+        }
         return HybridConfig{
           t[0].cast<decltype(HybridConfig::numSteps)>(),
           t[1].cast<decltype(HybridConfig::numRandomVectors)>(),
@@ -163,20 +158,19 @@ init_pylimer_bound_calc(py::module_& m)
           t[4].cast<decltype(HybridConfig::seed)>()
         };
       }))
-    .def("__repr__", [backendRepr](const HybridConfig& c) {
+    .def("__repr__", [](const HybridConfig& c) {
       std::ostringstream oss;
       oss << "HybridConfig(num_steps=" << c.numSteps
           << ", num_random_vectors=" << c.numRandomVectors
           << ", num_exact_low_modes=" << c.numExactLowModes
-          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
-          << ")";
+          << ", backend=" << enumRepr(c.backend) << ", seed=" << c.seed << ")";
       return oss.str();
     });
 
-  py::class_<KPMConfig>(m,
-                        "KPMConfig",
-                        py::module_local(),
-                        R"pbdoc(
+  py::class_<KPMConfig, py::smart_holder>(m,
+                                          "KPMConfig",
+                                          py::module_local(),
+                                          R"pbdoc(
     Configuration for Kernel Polynomial Method (KPM) spectral approximation.
 
     On Apple Silicon, Metal GPU acceleration provides a ~4x speedup over
@@ -224,6 +218,9 @@ init_pylimer_bound_calc(py::module_& m)
                               c.seed);
       },
       [](const py::tuple& t) {
+        if (t.size() != 6) {
+          throw std::invalid_argument("Invalid pickle state for KPMConfig.");
+        }
         return KPMConfig{ t[0].cast<decltype(KPMConfig::numMoments)>(),
                           t[1].cast<decltype(KPMConfig::numRandomVectors)>(),
                           t[2].cast<decltype(KPMConfig::numQuadraturePoints)>(),
@@ -231,21 +228,20 @@ init_pylimer_bound_calc(py::module_& m)
                           t[4].cast<decltype(KPMConfig::backend)>(),
                           t[5].cast<decltype(KPMConfig::seed)>() };
       }))
-    .def("__repr__", [backendRepr](const KPMConfig& c) {
+    .def("__repr__", [](const KPMConfig& c) {
       std::ostringstream oss;
       oss << "KPMConfig(num_moments=" << c.numMoments
           << ", num_random_vectors=" << c.numRandomVectors
           << ", num_quadrature_points=" << c.numQuadraturePoints
           << ", batch_size=" << c.batchSize
-          << ", backend=" << backendRepr(c.backend) << ", seed=" << c.seed
-          << ")";
+          << ", backend=" << enumRepr(c.backend) << ", seed=" << c.seed << ")";
       return oss.str();
     });
 
-  py::class_<NormalModeSpectrum>(m,
-                                 "NormalModeSpectrum",
-                                 py::module_local(),
-                                 R"pbdoc(
+  py::class_<NormalModeSpectrum, py::smart_holder>(m,
+                                                   "NormalModeSpectrum",
+                                                   py::module_local(),
+                                                   R"pbdoc(
     Immutable normal mode spectrum and viscoelastic observable evaluator.
 
     Represents any discrete or quadrature-weighted spectrum :math:`\{(\lambda_i, w_i)\}`.
@@ -318,6 +314,7 @@ init_pylimer_bound_calc(py::module_& m)
     .def("__len__", &NormalModeSpectrum::getNumModes)
     .def("stress_autocorrelation",
          &NormalModeSpectrum::stressAutocorrelation,
+         ReleaseGil(),
          R"pbdoc(
          Evaluate stress autocorrelation :math:`G(t)` (reduced units, see class).
 
@@ -327,6 +324,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("t"))
     .def("storage_modulus",
          &NormalModeSpectrum::storageModulus,
+         ReleaseGil(),
          R"pbdoc(
          Evaluate the storage modulus :math:`G'(\omega)` (without prefactor).
 
@@ -336,6 +334,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("omega"))
     .def("loss_modulus",
          &NormalModeSpectrum::lossModulus,
+         ReleaseGil(),
          R"pbdoc(
          Evaluate the loss modulus :math:`G''(\omega)` (without prefactor).
 
@@ -345,6 +344,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("omega"))
     .def("moduli",
          &NormalModeSpectrum::moduli,
+         ReleaseGil(),
          R"pbdoc(
          Evaluate both storage and loss moduli :math:`(G'(\omega), G''(\omega))`
          in a single pass.
@@ -353,23 +353,36 @@ init_pylimer_bound_calc(py::module_& m)
          :return: Tuple of (storage_modulus, loss_modulus)
          )pbdoc",
          py::arg("omega"))
+    .def("__repr__",
+         [](const NormalModeSpectrum& s) -> std::string {
+           std::ostringstream oss;
+           oss << "NormalModeSpectrum(num_modes=" << s.getNumModes()
+               << ", num_zero_modes=" << s.getNumZeroModes()
+               << ", is_complete=" << (s.isComplete() ? "True" : "False")
+               << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const NormalModeSpectrum& s) {
         return py::make_tuple(
           py::bytes(pylimer_tools::utils::serializeToString(s)));
       },
-      [](py::tuple t) {
+      [](const py::tuple& t) {
+        if (t.size() != 1) {
+          throw std::invalid_argument(
+            "Invalid pickle state for NormalModeSpectrum.");
+        }
         const std::string in = t[0].cast<std::string>();
         return NormalModeSpectrum::fromString(in);
       }))
 #endif
     ;
 
-  py::class_<NormalModeAnalyzer>(m,
-                                 "NormalModeAnalyzer",
-                                 py::module_local(),
-                                 R"pbdoc(
+  py::class_<NormalModeAnalyzer, py::smart_holder>(m,
+                                                   "NormalModeAnalyzer",
+                                                   py::module_local(),
+                                                   R"pbdoc(
     Stateless graph Laplacian builder and normal mode solver.
 
     Please cite :cite:t:`gusev_molecular_2024` if you use this method in your work.
@@ -378,6 +391,7 @@ init_pylimer_bound_calc(py::module_& m)
                   const std::vector<size_t>&,
                   const std::vector<double>&,
                   size_t>(),
+         ReleaseGil(),
          R"pbdoc(
          Initialize the NormalModeAnalyzer from bond/spring edge lists.
 
@@ -392,6 +406,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("num_nodes") = 0)
     .def_static("from_matrix",
                 &NormalModeAnalyzer::fromMatrix,
+                ReleaseGil(),
                 R"pbdoc(
                 Construct a NormalModeAnalyzer directly from a sparse Laplacian/connectivity matrix.
 
@@ -401,6 +416,7 @@ init_pylimer_bound_calc(py::module_& m)
                 py::arg("matrix"))
     .def_static("from_universe",
                 &NormalModeAnalyzer::fromUniverse,
+                ReleaseGil(),
                 R"pbdoc(
                 Construct a NormalModeAnalyzer from a Universe's atom-bond graph.
 
@@ -535,13 +551,25 @@ init_pylimer_bound_calc(py::module_& m)
          )pbdoc",
          py::arg("lambda_grid"),
          py::arg_v("config", KPMConfig{}, "KPMConfig()"))
+    .def("__repr__",
+         [](const NormalModeAnalyzer& a) -> std::string {
+           std::ostringstream oss;
+           oss << "NormalModeAnalyzer(size=" << a.getSize()
+               << ", num_connected_components=" << a.getNumConnectedComponents()
+               << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const NormalModeAnalyzer& u) {
         return py::make_tuple(
           py::bytes(pylimer_tools::utils::serializeToString(u)));
       },
-      [](py::tuple t) {
+      [](const py::tuple& t) {
+        if (t.size() != 1) {
+          throw std::invalid_argument(
+            "Invalid pickle state for NormalModeAnalyzer.");
+        }
         const std::string in = t[0].cast<std::string>();
         return NormalModeAnalyzer::fromString(in);
       }));
@@ -596,6 +624,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("value"))
     .def("add_batch",
          &Correlator::addBatch,
+         ReleaseGil(),
          R"pbdoc(
          Add a 1D array of scalar observations.
 
@@ -638,15 +667,23 @@ init_pylimer_bound_calc(py::module_& m)
       "p", &Correlator::p, "Number of lag points per correlator level.")
     .def_readonly(
       "m", &Correlator::m, "Averaging factor between consecutive levels.")
+    .def("__repr__",
+         [](const Correlator& c) -> std::string {
+           std::ostringstream oss;
+           oss << "Correlator(num_correlators=" << c.getNumCorrelators()
+               << ", p=" << c.p << ", m=" << c.m
+               << ", num_samples=" << c.getNumSamples() << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const Correlator& c) {
         return py::make_tuple(
           py::bytes(pylimer_tools::utils::serializeToString(c)));
       },
-      [](py::tuple t) {
+      [](const py::tuple& t) {
         if (t.size() != 1) {
-          throw std::runtime_error("Invalid Correlator pickle state");
+          throw std::invalid_argument("Invalid Correlator pickle state");
         }
         const std::string in = t[0].cast<std::string>();
         return Correlator::fromString(in);
@@ -708,6 +745,7 @@ init_pylimer_bound_calc(py::module_& m)
          py::arg("values"))
     .def("add_batch",
          &BatchedCorrelator::addBatch,
+         ReleaseGil(),
          R"pbdoc(
          Add a batch of observations of shape ``(n_steps, num_signals)``.
 
@@ -772,15 +810,23 @@ init_pylimer_bound_calc(py::module_& m)
     .def_readonly("m",
                   &BatchedCorrelator::m,
                   "Averaging factor between consecutive levels.")
+    .def("__repr__",
+         [](const BatchedCorrelator& c) -> std::string {
+           std::ostringstream oss;
+           oss << "BatchedCorrelator(num_signals=" << c.getNumSignals()
+               << ", num_correlators=" << c.getNumCorrelators() << ", p=" << c.p
+               << ", m=" << c.m << ", num_samples=" << c.getNumSamples() << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const BatchedCorrelator& c) {
         return py::make_tuple(
           py::bytes(pylimer_tools::utils::serializeToString(c)));
       },
-      [](py::tuple t) {
+      [](const py::tuple& t) {
         if (t.size() != 1) {
-          throw std::runtime_error("Invalid BatchedCorrelator pickle state");
+          throw std::invalid_argument("Invalid BatchedCorrelator pickle state");
         }
         const std::string in = t[0].cast<std::string>();
         return BatchedCorrelator::fromString(in);

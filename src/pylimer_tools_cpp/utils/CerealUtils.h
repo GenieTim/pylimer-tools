@@ -176,21 +176,72 @@ CEREAL_SAVE_FUNCTION_NAME(
   Archive& ar,
   const Eigen::SparseMatrix<Scalar, Options, StorageIndex>& mat)
 {
-  Eigen::Index rows = mat.rows();
-  Eigen::Index cols = mat.cols();
-  Eigen::Index nonZeros = mat.nonZeros();
-  ar(rows, cols, nonZeros);
-  for (Eigen::Index k = 0; k < mat.outerSize(); ++k) {
-    for (typename Eigen::SparseMatrix<Scalar, Options, StorageIndex>::
-           InnerIterator it(mat, k);
-         it;
-         ++it) {
-      Eigen::Index r = it.row();
-      Eigen::Index c = it.col();
-      Scalar v = it.value();
-      ar(r, c, v);
+  if constexpr (traits::is_output_serializable<BinaryData<Scalar>,
+                                               Archive>::value &&
+                traits::is_output_serializable<BinaryData<StorageIndex>,
+                                               Archive>::value) {
+    const Eigen::SparseMatrix<Scalar, Options, StorageIndex>* src = &mat;
+    Eigen::SparseMatrix<Scalar, Options, StorageIndex> compressedCopy;
+    if (!mat.isCompressed()) {
+      compressedCopy = mat;
+      compressedCopy.makeCompressed();
+      src = &compressedCopy;
+    }
+    const Eigen::Index rows = src->rows();
+    const Eigen::Index cols = src->cols();
+    const Eigen::Index nonZeros = src->nonZeros();
+    const Eigen::Index outerSize = src->outerSize();
+    ar(rows, cols, nonZeros);
+    if (outerSize > 0) {
+      ar(binary_data(src->outerIndexPtr(),
+                     static_cast<std::size_t>(outerSize + 1) *
+                       sizeof(StorageIndex)));
+    }
+    if (nonZeros > 0) {
+      ar(
+        binary_data(src->innerIndexPtr(),
+                    static_cast<std::size_t>(nonZeros) * sizeof(StorageIndex)));
+      ar(binary_data(src->valuePtr(),
+                     static_cast<std::size_t>(nonZeros) * sizeof(Scalar)));
+    }
+  } else {
+    const Eigen::Index rows = mat.rows();
+    const Eigen::Index cols = mat.cols();
+    const Eigen::Index nonZeros = mat.nonZeros();
+    ar(rows, cols, nonZeros);
+    for (Eigen::Index k = 0; k < mat.outerSize(); ++k) {
+      for (typename Eigen::SparseMatrix<Scalar, Options, StorageIndex>::
+             InnerIterator it(mat, k);
+           it;
+           ++it) {
+        const Eigen::Index r = it.row();
+        const Eigen::Index c = it.col();
+        const Scalar v = it.value();
+        ar(r, c, v);
+      }
     }
   }
+}
+
+/**
+ * @brief Load `count` contiguous elements from a binary archive.
+ *
+ * Reads in chunks, such that a corrupt count does not lead to a huge
+ * allocation: the memory only grows with the data that is really there.
+ */
+template<typename T, class Archive>
+[[nodiscard]] inline std::vector<T>
+loadBinaryVector(Archive& ar, const std::size_t count)
+{
+  constexpr std::size_t maxChunkSize = std::size_t{ 1 } << 20;
+  std::vector<T> values;
+  while (values.size() < count) {
+    const std::size_t offset = values.size();
+    const std::size_t chunkSize = std::min(maxChunkSize, count - offset);
+    values.resize(offset + chunkSize);
+    ar(binary_data(values.data() + offset, chunkSize * sizeof(T)));
+  }
+  return values;
 }
 
 template<class Archive, typename Scalar, int Options, typename StorageIndex>
@@ -212,26 +263,93 @@ CEREAL_LOAD_FUNCTION_NAME(
                     std::to_string(rows) + " x " + std::to_string(cols) +
                     " with " + std::to_string(nonZeros) + " non-zeros.");
   }
-  std::vector<Eigen::Triplet<Scalar, StorageIndex>> triplets;
-  // a corrupt count must not lead to a huge allocation: beyond this, the memory
-  // only grows with the entries that are really there
-  constexpr Eigen::Index maxInitialReserve = Eigen::Index{ 1 } << 20;
-  triplets.reserve(static_cast<size_t>(std::min(nonZeros, maxInitialReserve)));
-  for (Eigen::Index i = 0; i < nonZeros; ++i) {
-    Eigen::Index r = 0, c = 0;
-    Scalar v = 0;
-    ar(r, c, v);
-    if (r < 0 || r >= rows || c < 0 || c >= cols) {
-      throw Exception("Invalid serialized sparse matrix entry at (" +
-                      std::to_string(r) + ", " + std::to_string(c) + ") of a " +
-                      std::to_string(rows) + " x " + std::to_string(cols) +
-                      " matrix.");
+
+  if constexpr (traits::is_input_serializable<BinaryData<Scalar>,
+                                              Archive>::value &&
+                traits::is_input_serializable<BinaryData<StorageIndex>,
+                                              Archive>::value) {
+    constexpr bool isRowMajor = (Options & Eigen::RowMajor) != 0;
+    const Eigen::Index outerSize = isRowMajor ? rows : cols;
+    const Eigen::Index innerSize = isRowMajor ? cols : rows;
+    if (outerSize == 0) {
+      mat = Eigen::SparseMatrix<Scalar, Options, StorageIndex>(rows, cols);
+      return;
     }
-    triplets.emplace_back(
-      static_cast<StorageIndex>(r), static_cast<StorageIndex>(c), v);
+
+    const std::vector<StorageIndex> outerPtr = loadBinaryVector<StorageIndex>(
+      ar, static_cast<std::size_t>(outerSize) + 1);
+    if (outerPtr.front() != static_cast<StorageIndex>(0) ||
+        outerPtr.back() != static_cast<StorageIndex>(nonZeros)) {
+      throw Exception("Invalid serialized sparse matrix outer pointer bounds.");
+    }
+    for (std::size_t k = 1; k < outerPtr.size(); ++k) {
+      if (outerPtr[k] < outerPtr[k - 1]) {
+        throw Exception(
+          "Invalid serialized sparse matrix outer pointer ordering.");
+      }
+    }
+
+    if (nonZeros == 0) {
+      mat = Eigen::SparseMatrix<Scalar, Options, StorageIndex>(rows, cols);
+      return;
+    }
+
+    const std::vector<StorageIndex> innerPtr =
+      loadBinaryVector<StorageIndex>(ar, static_cast<std::size_t>(nonZeros));
+    const std::vector<Scalar> valPtr =
+      loadBinaryVector<Scalar>(ar, static_cast<std::size_t>(nonZeros));
+
+    for (Eigen::Index k = 0; k < outerSize; ++k) {
+      const StorageIndex start = outerPtr[static_cast<std::size_t>(k)];
+      const StorageIndex end = outerPtr[static_cast<std::size_t>(k) + 1];
+      for (StorageIndex p = start; p < end; ++p) {
+        const StorageIndex innerIdx = innerPtr[static_cast<std::size_t>(p)];
+        if (innerIdx < static_cast<StorageIndex>(0) ||
+            innerIdx >= static_cast<StorageIndex>(innerSize)) {
+          throw Exception("Invalid serialized sparse matrix inner index " +
+                          std::to_string(innerIdx) + " for inner size " +
+                          std::to_string(innerSize) + ".");
+        }
+        if (p > start &&
+            innerIdx <= innerPtr[static_cast<std::size_t>(p) - 1]) {
+          throw Exception(
+            "Invalid serialized sparse matrix inner index ordering.");
+        }
+      }
+    }
+
+    const Eigen::Map<const Eigen::SparseMatrix<Scalar, Options, StorageIndex>>
+      mapped(rows,
+             cols,
+             static_cast<Eigen::Index>(nonZeros),
+             outerPtr.data(),
+             innerPtr.data(),
+             valPtr.data());
+    mat = mapped;
+    mat.makeCompressed();
+  } else {
+    std::vector<Eigen::Triplet<Scalar, StorageIndex>> triplets;
+    // a corrupt count must not lead to a huge allocation: beyond this, the
+    // memory only grows with the entries that are really there
+    constexpr Eigen::Index maxInitialReserve = Eigen::Index{ 1 } << 20;
+    triplets.reserve(
+      static_cast<size_t>(std::min(nonZeros, maxInitialReserve)));
+    for (Eigen::Index i = 0; i < nonZeros; ++i) {
+      Eigen::Index r = 0, c = 0;
+      Scalar v = 0;
+      ar(r, c, v);
+      if (r < 0 || r >= rows || c < 0 || c >= cols) {
+        throw Exception("Invalid serialized sparse matrix entry at (" +
+                        std::to_string(r) + ", " + std::to_string(c) +
+                        ") of a " + std::to_string(rows) + " x " +
+                        std::to_string(cols) + " matrix.");
+      }
+      triplets.emplace_back(
+        static_cast<StorageIndex>(r), static_cast<StorageIndex>(c), v);
+    }
+    mat.resize(rows, cols);
+    mat.setFromTriplets(triplets.begin(), triplets.end());
   }
-  mat.resize(rows, cols);
-  mat.setFromTriplets(triplets.begin(), triplets.end());
 }
 
 } // namespace cereal

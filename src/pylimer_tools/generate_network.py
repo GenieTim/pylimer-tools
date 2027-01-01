@@ -25,6 +25,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (
     get_supported_polymer_names,
 )
 from pylimer_tools_cpp import (
+    ChainEquilibrationMode,
     DataFileWriter,
     EntanglementMode,
     HookeanForceEvaluator,
@@ -248,9 +249,14 @@ def prepare_structure_generation(
     n_crosslinks: int = cfg.n_chains_crosslinkers
 
     # the mass is in the segments / bonds
-    volume: float = cfg.total_beads / params.get_bead_density()
-    if volume <= 0.0:
-        raise ValueError(f"Simulation volume must be positive, got {volume}")
+    bead_density: float = params.get_bead_density()
+    if not math.isfinite(bead_density) or bead_density <= 0.0:
+        raise ValueError(
+            f"Bead density must be finite and positive, got {bead_density}"
+        )
+    volume: float = cfg.total_beads / bead_density
+    if not math.isfinite(volume) or volume <= 0.0:
+        raise ValueError(f"Simulation volume must be finite and positive, got {volume}")
     box_l: float = volume ** (1 / 3)
 
     # randomly sample chains
@@ -277,7 +283,9 @@ def prepare_structure_generation(
             f"{universe_generator.get_mean_bead_distance():.4g}, "
             f"not the <b> = {mean_bond_length:.4g} of the parameters."
         )
-    universe_generator.config_nr_of_mc_steps(0)
+    universe_generator.config_chain_equilibration_mode(
+        ChainEquilibrationMode.EXACT_GAUSSIAN
+    )
 
     if n_crosslinks == 0:
         pass  # validated: no linking is requested
@@ -302,6 +310,7 @@ def prepare_structure_generation(
                 crosslinker_functionality=functionality_per_bead,
             )
         else:
+            # A probability above 1 adds several functional groups per bead
             universe_generator.add_randomly_functionalized_strands(
                 nr_of_strands=n_crosslinks,
                 strand_length=[cfg.n_beads_per_xlink for _ in range(n_crosslinks)],
@@ -348,12 +357,13 @@ def prepare_structure_generation(
             crosslinker_conversion=cfg.target_p,
             c_infinity=1.0,
         )
-    else:
-        assert cfg.target_wsol is not None
+    elif cfg.target_wsol is not None:
         universe_generator.link_strands_to_soluble_fraction(
             soluble_fraction=cfg.target_wsol,
             c_infinity=1.0,
         )
+    else:
+        raise ValueError("Either target_p or target_wsol must be provided")
 
     if cfg.relax_crosslinks:
         universe_generator.relax_crosslinks()

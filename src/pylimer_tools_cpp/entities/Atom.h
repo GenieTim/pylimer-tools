@@ -183,7 +183,7 @@ public:
   {
     Eigen::Vector3d result =
       this->getCoordinates() + 0.5 * this->vectorTo(b, box);
-    box.handlePBC(result); // move into box
+    box.wrapPosition(result); // move into box
     return result;
   }
 
@@ -192,7 +192,7 @@ public:
   {
     Eigen::Vector3d result =
       this->getCoordinates() + 0.5 * this->vectorToUnwrapped(b, box);
-    box.handlePBC(result); // move into box
+    box.wrapPosition(result); // move into box
     return result;
   }
 

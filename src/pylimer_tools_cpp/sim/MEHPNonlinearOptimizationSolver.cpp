@@ -183,26 +183,10 @@ namespace {
   {
     const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
     Eigen::VectorXd gradient(u.size());
-    (void)forceEvaluator.evaluateNetworkEnergyAndGradient(
-      net, springVectors, is2D, gradient.data());
+    Eigen::VectorXd tension(static_cast<Eigen::Index>(net.nrOfLinks));
+    (void)forceEvaluator.evaluateNetworkEnergyGradientAndTension(
+      net, springVectors, is2D, gradient.data(), tension.data());
     zeroZDisplacementsIf2D(gradient, net.nrOfLinks, is2D);
-
-    Eigen::VectorXd tension =
-      Eigen::VectorXd::Zero(static_cast<Eigen::Index>(net.nrOfLinks));
-    for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
-         ++s) {
-      // a looping spring exerts no net force
-      if (net.springIndexA[s] == net.springIndexB[s]) {
-        continue;
-      }
-      const double magnitude =
-        forceEvaluator
-          .evaluateSpringForce(springVectors.segment<3>(3 * s),
-                               net.springContourLength[s])
-          .norm();
-      tension[net.springIndexA[s]] += magnitude;
-      tension[net.springIndexB[s]] += magnitude;
-    }
     // the absolute term covers networks which collapse entirely
     return { gradient.norm(),
              std::max(maxRelativeResidual * tension.norm(),

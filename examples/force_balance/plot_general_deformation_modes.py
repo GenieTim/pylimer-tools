@@ -86,7 +86,7 @@ gen.link_strands_to_conversion(0.96)
 demo_net = gen.get_mehp_network(entanglement_mode=pt.EntanglementMode.NONE)
 
 sim_demo = pt.MEHPSimulator(
-    demo_net, pt.HookeanForceEvaluator(3.0 / (l_kuhn**2)), False
+    demo_net, pt.HookeanForceEvaluator(3.0 / (l_kuhn**2)), is_2d=False
 )
 sim_demo.run(pt.MEHPLinearSolverConfig())
 g_demo = gamma_conv * float(np.sum(sim_demo.get_gamma_factors(r02))) / demo_net.vol

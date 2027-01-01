@@ -1,6 +1,7 @@
 #include "CycleFinder.h"
 
 #include "../entities/UniverseState.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "DegreeTwoContraction.h"
 
 #include <algorithm>
@@ -1199,35 +1200,41 @@ namespace {
       if (buffers.size() < currentBatchLen) {
         buffers.resize(currentBatchLen);
       }
+      utils::ParallelExceptionGuard exceptionGuard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic, 4)
 #endif
       for (size_t root = blockStart; root < blockEnd; ++root) {
-        int tid = 0;
+        exceptionGuard.run([&]() {
+          int tid = 0;
 #ifdef OPENMP_FOUND
-        tid = omp_get_thread_num();
+          tid = omp_get_thread_num();
 #endif
-        BufferedCycles& buffer = buffers[root - blockStart];
-        buffer.clear();
-        const CycleCallback collect =
-          [&buffer](const std::span<const entities::VertexIdx> verts,
-                    const std::span<const entities::EdgeIdx> edges) {
-            buffer.verts.insert(buffer.verts.end(), verts.begin(), verts.end());
-            buffer.edges.insert(buffer.edges.end(), edges.begin(), edges.end());
-            buffer.lengths.push_back(static_cast<uint32_t>(verts.size()));
-            return true;
-          };
-        enumerateBoundedCyclesFromRoot(block,
-                                       flatChains,
-                                       contraction,
-                                       activeEdges,
-                                       compactToOrig,
-                                       minLenSz,
-                                       maxLenSz,
-                                       static_cast<entities::VertexIdx>(root),
-                                       scratches[static_cast<size_t>(tid)],
-                                       collect);
+          BufferedCycles& buffer = buffers[root - blockStart];
+          buffer.clear();
+          const CycleCallback collect =
+            [&buffer](const std::span<const entities::VertexIdx> verts,
+                      const std::span<const entities::EdgeIdx> edges) {
+              buffer.verts.insert(
+                buffer.verts.end(), verts.begin(), verts.end());
+              buffer.edges.insert(
+                buffer.edges.end(), edges.begin(), edges.end());
+              buffer.lengths.push_back(static_cast<uint32_t>(verts.size()));
+              return true;
+            };
+          enumerateBoundedCyclesFromRoot(block,
+                                         flatChains,
+                                         contraction,
+                                         activeEdges,
+                                         compactToOrig,
+                                         minLenSz,
+                                         maxLenSz,
+                                         static_cast<entities::VertexIdx>(root),
+                                         scratches[static_cast<size_t>(tid)],
+                                         collect);
+        });
       }
+      exceptionGuard.rethrowIfException();
 
       for (size_t root = blockStart; root < blockEnd; ++root) {
         const BufferedCycles& buffer = buffers[root - blockStart];

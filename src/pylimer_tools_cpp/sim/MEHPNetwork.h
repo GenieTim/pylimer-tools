@@ -150,11 +150,10 @@ struct MEHPNetwork
    * @param seed PRNG seed string (empty for random seed)
    * @param crossLinkerType Atom type identifying crosslinker beads
    * @param entanglementMode Entanglement representation mode
-   * @param withCrosslinkers Whether the system contains crosslinkers of type
-   *        @p crossLinkerType to exclude as entanglement targets (passed as
-   *        ignoreCrosslinks)
-   * @param filterDanglingAndSoluble Omit entanglements touching
-   * dangling/soluble strands during sampling
+   * @param ignoreCrosslinks Whether to exclude crosslinkers (atoms of type
+   *        @p crossLinkerType) from the sampling
+   * @param filteringMode Which entanglements on dangling and soluble strands
+   * to omit
    * @param keep2FunctionalCrosslinkers Keep degree-2 crosslinkers as nodes
    * @param removePrimaryLoops Remove polymer primary loops upon construction
    * @param assumeBoxLargeEnough Assume box large enough for minimum-image PBC
@@ -166,12 +165,14 @@ struct MEHPNetwork
     double upperSamplingCutoff,
     double lowerSamplingCutoff = 0.0,
     size_t minNrOfEntanglements = 0,
-    double sameStrandCutoff = 0.0,
+    double sameStrandCutoff = DEFAULT_SAME_STRAND_CUTOFF,
     const std::string& seed = "",
     int crossLinkerType = 2,
     EntanglementMode entanglementMode = EntanglementMode::MERGED_LINKS,
-    bool withCrosslinkers = true,
-    bool filterDanglingAndSoluble = false,
+    bool ignoreCrosslinks = true,
+    pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode
+      filteringMode = pylimer_tools::topo::entanglement_detection::
+        EntanglementFilteringMode::NONE,
     bool keep2FunctionalCrosslinkers = false,
     bool removePrimaryLoops = false,
     bool assumeBoxLargeEnough = false);
@@ -339,14 +340,15 @@ struct MEHPNetwork
    * @param clampAlpha Clamp sampled fractional positions cleanly away from 0/1
    * @return size_t Number of slip-links inserted
    */
-  size_t randomlyAddSlipLinks(size_t nrOfEntanglementsToSample,
-                              double cutoff = 2.0,
-                              size_t minNrOfEntanglements = 0,
-                              double sameStrandCutoff = 2.0,
-                              int crossLinkerType = 2,
-                              const std::string& seed = "",
-                              Eigen::VectorXd* u = nullptr,
-                              bool clampAlpha = false);
+  size_t randomlyAddSlipLinks(
+    size_t nrOfEntanglementsToSample,
+    double cutoff = 2.0,
+    size_t minNrOfEntanglements = 0,
+    double sameStrandCutoff = DEFAULT_SAME_STRAND_CUTOFF,
+    int crossLinkerType = 2,
+    const std::string& seed = "",
+    Eigen::VectorXd* u = nullptr,
+    bool clampAlpha = false);
 
   /**
    * @brief Realign box offsets of two consecutive sub-springs meeting at an
@@ -766,6 +768,32 @@ struct MEHPNetwork
   void evaluateSpringVectorsInto(const Eigen::VectorXd& u,
                                  bool is2D,
                                  Eigen::VectorXd& outVectors) const;
+
+  /**
+   * @brief Evaluate the 3D vector for a single spring without validating
+   * inputs or checking for detached endpoints.
+   *
+   * Callers must ensure @p u, @p s, @p a, and @p b are valid and non-negative.
+   */
+  [[nodiscard]] inline Eigen::Vector3d computeSpringVectorUnchecked(
+    const Eigen::VectorXd& u,
+    const Eigen::Index s,
+    const Eigen::Index a,
+    const Eigen::Index b,
+    const bool is2D) const
+  {
+    Eigen::Vector3d vec =
+      (this->coordinates.segment<3>(3 * b) + u.segment<3>(3 * b)) -
+      (this->coordinates.segment<3>(3 * a) + u.segment<3>(3 * a)) +
+      this->springBoxOffset.segment<3>(3 * s);
+    if (this->assumeBoxLargeEnough) {
+      this->box.handlePBC(vec);
+    }
+    if (is2D) {
+      vec[2] = 0.0;
+    }
+    return vec;
+  }
 
   /**
    * @brief Evaluate the 3D vector for a single spring. Applies `box.handlePBC`

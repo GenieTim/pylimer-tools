@@ -128,9 +128,12 @@ def read_one_group(
     :return: An in-memory StringIO CSV buffer, or None if no data was read
     :rtype: Optional[io.StringIO]
     """
+    if not isinstance(header, (str, list)):
+        raise TypeError(
+            f"header must be a string or a list of strings, got {type(header).__name__}"
+        )
     if len(header) == 0:
         raise ValueError("header must have more than zero characters")
-    assert isinstance(header, str) or (isinstance(header, list) and len(header) > 0)
     output_csv = io.StringIO()
     n_lines = 0
     line = fp.readline()
@@ -174,29 +177,33 @@ def read_one_group(
     header_len = len(header_tokens)
     output_csv.write(separator.join(header_tokens) + "\n")
 
-    n_lines = 0
-    while line and n_lines < additional_lines_skip:
+    skipped_lines = 0
+    while line and skipped_lines < additional_lines_skip:
         # skip ${additional_lines_skip} further
         line = fp.readline()
-        n_lines += 1
-    while line and not line.startswith("Loop time of"):
+        skipped_lines += 1
+
+    n_lines = 0
+    while True:
         line = fp.readline()
-        if len(line) < min_line_len or (
-            len(line) > 0
-            and (
-                line.startswith("WARNING")
-                or line[0].isalpha()
-                or (line[0] == "-" and line[1] == "-")
-                or (line[2].isalpha() or line[3].isalpha())
-                or (line[0] == "[")
-                or ("src" in line)
-                or ("fene" in line or ")" in line)  # from ":90)"
-            )
+        if not line or line.startswith("Loop time of"):
+            break
+        if len(line) < min_line_len:
+            continue
+        stripped = line.lstrip()
+        if (
+            not stripped
+            or stripped.startswith(("WARNING", "[", "--"))
+            or "src" in line
+            or "fene" in line
+            or ")" in line  # from ":90)"
         ):
             # skip line due to error, warning or similar
             continue
-        tokens = line.split()
+        tokens = stripped.split()
         if len(tokens) != header_len:
+            continue
+        if not _is_numeric_string(tokens[0]):
             continue
         output_csv.write(separator.join(tokens) + "\n")
         n_lines += 1

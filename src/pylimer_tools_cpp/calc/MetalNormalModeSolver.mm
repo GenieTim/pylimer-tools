@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -794,8 +795,12 @@ runLanczosMetal(const Eigen::SparseMatrix<double>& mat,
                   "Metal GPU backend is not available on this device");
 
   const size_t maxSteps = std::min(numSteps, static_cast<size_t>(n));
-  const double scale = mat.diagonal().cwiseAbs().maxCoeff();
-  const float breakdown = static_cast<float>(1e-7 * scale);
+  const double scale = maxAbsColumnSum(mat);
+  if (scale <= 0.0) {
+    return runs;
+  }
+  const float breakdown = std::max(static_cast<float>(1e-7 * scale),
+                                   std::numeric_limits<float>::min());
 
   @autoreleasepool {
     id<MTLDevice> device = backend.getDevice();

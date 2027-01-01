@@ -132,6 +132,7 @@ dmypy.json
 
 # dependencies
 vendor/nlopt
+vendor/nlopt-Debug
 vendor/cereal
 vendor/*-skbuild*
 

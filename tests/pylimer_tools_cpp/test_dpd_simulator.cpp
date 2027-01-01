@@ -148,15 +148,18 @@ TEST_CASE("DPD Simulator Works", "[analysis][DPDSimulator][long]")
   CHECK_THAT(initialStressTensor(1, 2),
              Catch::Matchers::WithinAbs(-0.035841973, 0.2));
 
+  const std::filesystem::path tempDir = std::filesystem::temp_directory_path();
   std::string averageFile =
-    suspectedPath + "melt_83_a_100.structure.avg-out.txt";
+    (tempDir / "pylimer_dpd_test_melt_83_a_100.structure.avg-out.txt").string();
   std::string autocorrFile =
-    suspectedPath + "melt_83_a_100.structure.autocorr-out.txt";
+    (tempDir / "pylimer_dpd_test_melt_83_a_100.structure.autocorr-out.txt")
+      .string();
   setupAllOutputs(simulator, averageFile, autocorrFile);
 
   // restart files
-  // std::string restartFile = suspectedPath + "dpd_restart_file.xml";
-  std::string restartFile = suspectedPath + "dpd_restart_file.bin";
+  // std::string restartFile = (tempDir / "dpd_restart_file.xml").string();
+  std::string restartFile =
+    (tempDir / "pylimer_dpd_test_restart_file.bin").string();
   simulator.configRestartOutput(restartFile, 30);
 
   // actual simulation – without slip-springs yet
@@ -248,10 +251,14 @@ TEST_CASE("DPD Simulator Restart Files Work", "[analysis][DPDSimulator][long]")
     pcd::DPDSimulator simulator =
       pcd::DPDSimulator(universe, 2, 9, false, "1st_seed");
 
+    const std::filesystem::path tempDir =
+      std::filesystem::temp_directory_path();
     std::string averageFile =
-      suspectedPath + "melt_83_a_100.structure.avg-out.txt";
+      (tempDir / "pylimer_dpd_restart_melt_83_a_100.structure.avg-out.txt")
+        .string();
     std::string autocorrFile =
-      suspectedPath + "melt_83_a_100.structure.autocorr-out.txt";
+      (tempDir / "pylimer_dpd_restart_melt_83_a_100.structure.autocorr-out.txt")
+        .string();
     setupAllOutputs(simulator, averageFile, autocorrFile);
 
     simulator.createSlipSprings(100, 2);
@@ -264,7 +271,8 @@ TEST_CASE("DPD Simulator Restart Files Work", "[analysis][DPDSimulator][long]")
     CHECK_NOTHROW(simulator.runSimulation(5, true));
     CHECK_NOTHROW(simulator.validateState());
 
-    std::string restartFile = suspectedPath + "dpd_restart_file.bin";
+    std::string restartFile =
+      (tempDir / "pylimer_dpd_restart_test_file.bin").string();
 
     simulator.writeRestartFile(restartFile);
 
@@ -283,6 +291,7 @@ TEST_CASE("DPD Simulator Restart Files Work", "[analysis][DPDSimulator][long]")
     CHECK(std::filesystem::exists(autocorrFile));
     std::remove(autocorrFile.c_str());
     REQUIRE(std::filesystem::exists(restartFile));
+    std::remove(restartFile.c_str());
   }
 }
 #endif
@@ -454,10 +463,13 @@ TEST_CASE("DPD Simulator Computes Correct Forces",
 
   // short run because we can
 
+  const std::filesystem::path tempDir = std::filesystem::temp_directory_path();
   std::string averageFile =
-    suspectedPath + "melt_83_a_100.structure.avg-out.txt";
+    (tempDir / "pylimer_dpd_short_melt_83_a_100.structure.avg-out.txt")
+      .string();
   std::string autocorrFile =
-    suspectedPath + "melt_83_a_100.structure.autocorr-out.txt";
+    (tempDir / "pylimer_dpd_short_melt_83_a_100.structure.autocorr-out.txt")
+      .string();
   setupAllOutputs(simulator, averageFile, autocorrFile);
   REQUIRE_NOTHROW(simulator.runSimulation(5, false));
   REQUIRE_NOTHROW(simulator.runSimulation(5, true));

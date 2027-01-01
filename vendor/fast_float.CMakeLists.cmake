@@ -5,7 +5,7 @@ message(STATUS "Using FetchContent to load fast_float")
 FetchContent_Declare(
         fast_float
         GIT_REPOSITORY https://github.com/fastfloat/fast_float.git
-        GIT_TAG v9.0.0
+        GIT_TAG v9.0.2
         GIT_SHALLOW TRUE
         GIT_SUBMODULES ""
         # Only the headers are needed: a directory without a CMakeLists.txt

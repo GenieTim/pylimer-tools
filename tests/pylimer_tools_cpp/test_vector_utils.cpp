@@ -30,13 +30,13 @@ TEMPLATE_TEST_CASE("Eigen vector rows can be removed",
   testVec =
     TestType::LinSpaced(11, static_cast<Scalar>(0), static_cast<Scalar>(10));
   CHECK(testVec[4] == static_cast<Scalar>(4));
-  pu::removeRow(testVec, 2);
+  pu::removeRows(testVec, 2, 1);
   CHECK(testVec[4] == static_cast<Scalar>(5));
   CHECK(testVec.size() == 11 - 1);
-  pu::removeRow(testVec, 8);
+  pu::removeRows(testVec, 8, 1);
   CHECK(testVec.size() == 11 - 2);
   CHECK(testVec[4] == static_cast<Scalar>(5));
-  CHECK_THROWS(pu::removeRow(testVec, 10));
+  CHECK_THROWS(pu::removeRows(testVec, 10, 1));
 
   pu::removeRows(testVec, 0, 2);
   CHECK(testVec.size() == 11 - 2 - 2);
@@ -55,18 +55,12 @@ TEST_CASE("Vector Rows can be removed", "[Eigen][header_tests][utils]")
   {
     std::vector<int> testVec = { 1, 124, 12, 42, 41, 132, 12, 123, 5, 12, 412 };
 
-    SECTION("By value")
+    SECTION("Membership")
     {
       CHECK(testVec.size() == 11);
       CHECK(pu::contains(testVec, 1));
       CHECK(pu::contains(testVec, 12));
       CHECK_FALSE(pu::contains(testVec, -1));
-      CHECK_NOTHROW(pu::removeIfContained(testVec, -1));
-      CHECK(testVec.size() == 11);
-      CHECK_NOTHROW(pu::removeIfContained(testVec, 12));
-      CHECK_FALSE(pu::contains(testVec, 12));
-      CHECK(pu::contains(testVec, 1));
-      CHECK(testVec.size() == 8);
     }
 
     SECTION("By index")
@@ -109,13 +103,10 @@ TEST_CASE("Elements can be found and conditionally added",
           "[VectorUtils][header_tests][utils]")
 {
   std::vector<int> testVec;
-  CHECK_THROWS(pu::last(testVec));
   testVec.push_back(1);
   testVec.push_back(10000);
   testVec.push_back(99);
   testVec.push_back(-6173800);
-
-  CHECK(pu::last(testVec) == -6173800);
 
   for (int val : testVec) {
     CHECK(pu::contains(testVec, val));
@@ -128,21 +119,7 @@ TEST_CASE("Elements can be found and conditionally added",
   pu::addIfNotContained(testVec, 100);
   CHECK(testVec.size() == 5);
   CHECK(pu::contains(testVec, 100));
-  CHECK(pu::last(testVec) == 100);
-}
-
-TEST_CASE("Elements are inserted to a sorted vector",
-          "[VectorUtils][header_tests][utils]")
-{
-  std::vector<size_t> vec = { 1, 3, 5, 7, 9 };
-  size_t size_before = vec.size();
-  pylimer_tools::utils::addToSorted<size_t>(vec, 4);
-  CHECK(vec.size() == size_before + 1);
-  CHECK(vec[2] == 4);
-  pylimer_tools::utils::addToSorted<size_t>(vec, 0);
-  for (size_t i = 1; i < vec.size(); ++i) {
-    CHECK(vec[i] > vec[i - 1]);
-  }
+  CHECK(testVec.back() == 100);
 }
 
 TEST_CASE("Row removal works", "[VectorUtils][header_tests][utils]")
@@ -310,14 +287,6 @@ TEST_CASE("Index renumbering works", "[VectorUtils][header_tests][utils]")
   negative << 1, -1;
   CHECK_THROWS_AS(pu::renumberWithMapping(negative, mapping),
                   std::out_of_range);
-}
-
-TEST_CASE("Interleaving requires equal sizes",
-          "[VectorUtils][header_tests][utils]")
-{
-  const std::vector<int> odd = { 1, 3 };
-  CHECK(pu::interleave(odd, { 2, 4 }) == std::vector<int>{ 1, 2, 3, 4 });
-  CHECK_THROWS_AS(pu::interleave(odd, { 2 }), std::invalid_argument);
 }
 
 TEST_CASE("Append and Prepend works", "[VectorUtils][header_tests][utils]")
@@ -538,13 +507,9 @@ TEST_CASE("Eigen and std::vector equality is checked",
       std::vector<int> vec3 = { 1, 2, 3, 4, 6 };
       CHECK(pu::vector_approx_equal(vec1, vec2));
       CHECK_FALSE(pu::vector_approx_equal(vec1, vec3));
-      CHECK(pu::vector_approx_rel_equal(vec1, vec2));
-      CHECK_FALSE(pu::vector_approx_rel_equal(vec1, vec3));
       vec2.push_back(6);
       CHECK_FALSE(pu::vector_approx_equal(vec1, vec2, 1e-12, true));
       CHECK_FALSE(pu::vector_approx_equal(vec2, vec3));
-      CHECK_FALSE(pu::vector_approx_rel_equal(vec1, vec2, 1e-12, true));
-      CHECK_FALSE(pu::vector_approx_rel_equal(vec2, vec3));
     }
 
     SECTION("Double Eigen vectors")
@@ -554,60 +519,6 @@ TEST_CASE("Eigen and std::vector equality is checked",
       Eigen::VectorXd vec6 = Eigen::VectorXd::LinSpaced(7, 1, 7);
       CHECK(pu::vector_approx_equal(vec4, vec5));
       CHECK_FALSE(pu::vector_approx_equal(vec4, vec6));
-      CHECK(pu::vector_approx_rel_equal(vec4, vec5));
-      CHECK_FALSE(pu::vector_approx_rel_equal(vec4, vec6));
-    }
-  }
-}
-
-TEST_CASE("Segment-wise norm is calculated",
-          "[VectorUtils][header_tests][utils]")
-{
-  const Eigen::VectorXd vec1 = Eigen::VectorXd::LinSpaced(6, 1, 6);
-
-  SECTION("Valid segment sizes")
-  {
-    CHECK(pu::segmentwise_norm(vec1, 1) == vec1);
-    const std::vector<double> res6 = pu::segmentwise_norm(vec1, 6);
-    CHECK(res6.size() == 1);
-    CHECK(res6[0] == std::sqrt(vec1.array().square().sum()));
-
-    const auto [segSize, expectedMean] = GENERATE(table<Eigen::Index, double>(
-      { { 1, 3.5 }, { 6, std::sqrt(1. + 4. + 9. + 16. + 25. + 36.) } }));
-    CAPTURE(segSize, expectedMean);
-    CHECK_THAT(pu::segmentwise_norm_mean(vec1, segSize),
-               Catch::Matchers::WithinRel(expectedMean, 1e-12));
-  }
-
-  SECTION("Invalid segment sizes throw")
-  {
-    const Eigen::Index badSeg = GENERATE(0, 5);
-    CAPTURE(badSeg);
-    CHECK_THROWS(pu::segmentwise_norm(vec1, badSeg));
-    CHECK_THROWS(pu::segmentwise_norm_mean(vec1, badSeg));
-  }
-
-  SECTION("Empty vector")
-  {
-    const Eigen::VectorXd emptyVec;
-    CHECK(pu::segmentwise_norm(emptyVec, 3).empty());
-    CHECK(pu::segmentwise_norm_mean(emptyVec, 3) == 0.0);
-  }
-
-  SECTION("Scale homogeneity")
-  {
-    const double scale = GENERATE(take(5, random(-10.0, 10.0)));
-    const Eigen::Index segSize = GENERATE(1, 2, 3, 6);
-    CAPTURE(scale, segSize);
-    const std::vector<double> baseNorms = pu::segmentwise_norm(vec1, segSize);
-    const std::vector<double> scaledNorms =
-      pu::segmentwise_norm(scale * vec1, segSize);
-    REQUIRE(scaledNorms.size() == baseNorms.size());
-    for (size_t i = 0; i < baseNorms.size(); ++i) {
-      CHECK_THAT(
-        scaledNorms[i],
-        Catch::Matchers::WithinRel(std::abs(scale) * baseNorms[i], 1e-12) ||
-          Catch::Matchers::WithinAbs(std::abs(scale) * baseNorms[i], 1e-12));
     }
   }
 }

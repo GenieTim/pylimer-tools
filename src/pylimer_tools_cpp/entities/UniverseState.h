@@ -228,7 +228,7 @@ computeAssumedCoordinatesBfs(const size_t nVertices,
     }
     visited[root] = 1;
     Eigen::Vector3d rootPos = getWrappedPosition(static_cast<VertexIdx>(root));
-    box.handlePBC(rootPos);
+    box.wrapPosition(rootPos);
     result.segment<3>(static_cast<Eigen::Index>(root) * 3) = rootPos;
 
     queue.clear();

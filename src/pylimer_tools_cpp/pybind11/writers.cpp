@@ -2,6 +2,7 @@
 #define PYBIND_WRITERS_H
 
 #include "../io/DataFileWriter.h"
+#include "GilRelease.h"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -9,6 +10,7 @@
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 using namespace pylimer_tools::utils;
+using pylimer_tools::bindings::ReleaseGil;
 
 void
 init_pylimer_bound_writers(py::module_& m)
@@ -200,7 +202,9 @@ init_pylimer_bound_writers(py::module_& m)
 
         :param file: The path and file name to write to
         )pbdoc",
-         py::arg("file"));
+         py::arg("file"),
+         ReleaseGil())
+    .def("__repr__", [](const DataFileWriter&) { return "DataFileWriter()"; });
 }
 
 #endif

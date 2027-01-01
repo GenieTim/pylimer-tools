@@ -74,8 +74,8 @@ flat_inter = sim.get_positions_flattened(interleaved=True)
 sim.set_positions_flattened(flat_inter, interleaved=True)
 L_mat = sim.get_laplacian().toarray()
 A_mat = sim.get_shifted_matrix().toarray()
-expected_A = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
-assert np.allclose(A_mat, expected_A, atol=1e-12)
+expected_a_mat = np.eye(n_beads) + dt_0 * (k_0 / gamma_0) * L_mat
+assert np.allclose(A_mat, expected_a_mat, atol=1e-12)
 
 print(
     f"Linear chain (N={n_beads}): initial R_ee = {sim.get_end_to_end_distance():.2f}, "

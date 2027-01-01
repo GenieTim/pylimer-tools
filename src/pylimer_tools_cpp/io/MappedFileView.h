@@ -1,14 +1,28 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
-#if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+// wingdi.h defines macros such as ERROR
+#ifndef NOGDI
+#define NOGDI
+#endif
+#include <windows.h>
+#elif (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -21,8 +35,9 @@ namespace pylimer_tools::utils {
  * @brief RAII read-only view over a file's contents.
  *
  * Uses POSIX `mmap` with `MADV_SEQUENTIAL` on Unix/macOS (non-Emscripten)
- * regular files, and transparently falls back to buffered `std::ifstream`
- * reading on Windows, Emscripten, or when `mmap` is unavailable/unsuitable.
+ * regular files, Windows `CreateFileMapping` / `MapViewOfFile` on Win32,
+ * and transparently falls back to buffered `std::ifstream` reading on
+ * Emscripten or when memory-mapping is unavailable/unsuitable.
  */
 class MappedFileView
 {
@@ -72,30 +87,76 @@ public:
   {
     this->close();
 
-#if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
+    std::error_code ignoredError;
+    if (std::filesystem::is_directory(filePath, ignoredError)) {
+      throw std::runtime_error("Cannot open directory '" + filePath +
+                               "' as a file.");
+    }
+
+#ifdef _WIN32
+    // the same path conversion as used by std::ifstream below
+    const HANDLE file =
+      ::CreateFileA(filePath.c_str(),
+                    GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    nullptr,
+                    OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL,
+                    nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+      LARGE_INTEGER fileSize{};
+      const bool hasSize = ::GetFileSizeEx(file, &fileSize) != 0;
+      if (hasSize && fileSize.QuadPart > 0) {
+        const HANDLE mapping =
+          ::CreateFileMappingA(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (mapping != nullptr) {
+          const void* const ptr =
+            ::MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+          // the view keeps the mapping and the file alive by itself
+          ::CloseHandle(mapping);
+          if (ptr != nullptr) {
+            ::CloseHandle(file);
+            this->dataPtr = static_cast<const char*>(ptr);
+            this->dataSize = static_cast<size_t>(fileSize.QuadPart);
+            this->mapped = true;
+            return;
+          }
+        }
+      }
+      ::CloseHandle(file);
+      if (hasSize && fileSize.QuadPart == 0) {
+        // empty files cannot be mapped
+        return;
+      }
+    }
+#elif (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
     const int fd = ::open(filePath.c_str(), O_RDONLY);
     if (fd >= 0) {
       struct stat st{};
-      if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
-        if (st.st_size <= 0) {
+      if (::fstat(fd, &st) == 0) {
+        if (S_ISREG(st.st_mode)) {
+          if (st.st_size <= 0) {
+            ::close(fd);
+            this->dataPtr = nullptr;
+            this->dataSize = 0;
+            this->mapped = false;
+            return;
+          }
+          const size_t fileSize = static_cast<size_t>(st.st_size);
+          void* const ptr =
+            ::mmap(nullptr, fileSize, PROT_READ, MAP_PRIVATE, fd, 0);
           ::close(fd);
-          this->dataPtr = nullptr;
-          this->dataSize = 0;
-          this->mapped = false;
-          return;
-        }
-        const size_t fileSize = static_cast<size_t>(st.st_size);
-        void* const ptr =
-          ::mmap(nullptr, fileSize, PROT_READ, MAP_PRIVATE, fd, 0);
-        ::close(fd);
-        if (ptr != MAP_FAILED) {
+          if (ptr != MAP_FAILED) {
 #ifdef MADV_SEQUENTIAL
-          ::madvise(ptr, fileSize, MADV_SEQUENTIAL);
+            ::madvise(ptr, fileSize, MADV_SEQUENTIAL);
 #endif
-          this->dataPtr = static_cast<const char*>(ptr);
-          this->dataSize = fileSize;
-          this->mapped = true;
-          return;
+            this->dataPtr = static_cast<const char*>(ptr);
+            this->dataSize = fileSize;
+            this->mapped = true;
+            return;
+          }
+        } else {
+          ::close(fd);
         }
       } else {
         ::close(fd);
@@ -116,6 +177,10 @@ public:
       in.seekg(0, std::ios::beg);
       if (!in.read(this->fallbackBuffer.data(),
                    static_cast<std::streamsize>(fileSize))) {
+        if (in.bad()) {
+          throw std::runtime_error("I/O error while reading '" + filePath +
+                                   "'.");
+        }
         const std::streamsize actuallyRead = in.gcount();
         this->fallbackBuffer.resize(
           actuallyRead > 0 ? static_cast<size_t>(actuallyRead) : 0);
@@ -136,6 +201,9 @@ public:
                                     chunk.data() +
                                       static_cast<size_t>(bytesRead));
       }
+      if (in.bad()) {
+        throw std::runtime_error("I/O error while reading '" + filePath + "'.");
+      }
     }
 
     if (this->fallbackBuffer.empty()) {
@@ -151,7 +219,11 @@ public:
 
   void close() noexcept
   {
-#if (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
+#ifdef _WIN32
+    if (this->mapped && this->dataPtr != nullptr) {
+      ::UnmapViewOfFile(this->dataPtr);
+    }
+#elif (defined(__unix__) || defined(__APPLE__)) && !defined(__EMSCRIPTEN__)
     if (this->mapped && this->dataPtr != nullptr) {
       ::munmap(const_cast<char*>(this->dataPtr), this->dataSize);
     }

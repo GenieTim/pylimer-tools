@@ -3,6 +3,7 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <functional>
@@ -30,6 +31,24 @@ rowSumOrZero(const Eigen::SparseMatrix<double>& mat, const Eigen::Index row)
     absSum += std::abs(it.value());
   }
   return std::abs(sum) <= ZERO_ROW_SUM_TOLERANCE * absSum ? 0.0 : sum;
+}
+
+/**
+ * @brief The largest absolute column sum, i.e., for symmetric matrices, the
+ * infinity norm.
+ */
+inline double
+maxAbsColumnSum(const Eigen::SparseMatrix<double>& mat)
+{
+  double maxSum = 0.0;
+  for (Eigen::Index col = 0; col < mat.outerSize(); ++col) {
+    double sum = 0.0;
+    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, col); it; ++it) {
+      sum += std::abs(it.value());
+    }
+    maxSum = std::max(maxSum, sum);
+  }
+  return maxSum;
 }
 
 /**

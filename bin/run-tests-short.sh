@@ -14,15 +14,15 @@ run_timed() {
   local name=$1
   shift
   local start_time
-  start_time=$(date +%s.%N)
+  start_time=$(python3 -c 'import time; print(time.monotonic())')
   echo "##[group]Running $name: $*"
   time "$@"
   # In one statement: a separate `local` would reset $?
   local exit_code=$?
   local end_time
-  end_time=$(date +%s.%N)
+  end_time=$(python3 -c 'import time; print(time.monotonic())')
   local elapsed
-  elapsed=$(echo "$end_time - $start_time" | bc)
+  elapsed=$(python3 -c "print(f'{$end_time - $start_time:.4f}')")
 
   # Store timing information in parallel arrays
   timing_names+=("$name")
@@ -47,18 +47,12 @@ if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
   cd "$ROOT_DIR/tests/build" || exit 2
 
   GENERATOR_BIN="make"
-  if command -v ninja; then
+  if command -v ninja >/dev/null 2>&1; then
     GENERATOR_BIN="ninja"
   fi
 
-  ls ./*
-  echo "======== Starting gcov ========"
-  find . -name "*Universe.cpp.gcov" -exec cat {} \;
   MallocNanoZone=0 ASAN_OPTIONS=detect_leaks=1:detect_container_overflow=0:strict_string_checks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1 LSAN_OPTIONS=suppressions=$ROOT_DIR/tests/lsan.supp run_timed "Run Tests (gcov)" "$GENERATOR_BIN" pylimer_tests-gcov || echo "WARNING: test or coverage target failed, see the log below"
-  find . -name "*Universe.cpp.gcov" -exec cat {} \;
-  echo "========== /ran gcov =========="
   echo "======= Analyzing output ======"
-  ls
   for of in ./*_test_output.log.txt; do
     echo "==== $of ===="
     cat "$of"
@@ -74,11 +68,10 @@ if [ "${RUN_CPP_TESTS:-1}" != "0" ]; then
     fi
   done
   echo "====== /Analyzing output ======"
-  ls ./*
 
   cd "$ROOT_DIR" || exit 8
 
-  if command -v npx; then
+  if command -v npx >/dev/null 2>&1; then
     run_timed "C++ Coverage Badge" npx -y lcov-badge2 -l "C++ Code Coverage" -o ".github/cpp-coverage.svg" tests/build/pylimer_tests-gcov.info || echo "Failed to generate coverage badge"
   fi
 else
@@ -108,10 +101,7 @@ done
 echo "================================="
 
 # Calculate total runtime
-total_time=0
-for i in "${!timing_values[@]}"; do
-  total_time=$(echo "$total_time + ${timing_values[$i]}" | bc)
-done
+total_time=$(python3 -c "print(sum(float(v) for v in '${timing_values[*]}'.split()))")
 printf "%-22s: %7.2f s\n" "Total Runtime" "$total_time"
 echo "================================="
 

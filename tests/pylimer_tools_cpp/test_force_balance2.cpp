@@ -11,9 +11,11 @@
 #include "../../src/pylimer_tools_cpp/utils/MCUniverseGenerator.h"
 #ifdef USE_METAL
 #include "../../src/pylimer_tools_cpp/sim/MetalForceBalanceSolver.h"
+#include "MetalForceBalanceBenchmarks.h"
 #endif
 #include "mehp_helpers.h"
 #include <algorithm>
+#include <atomic>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -26,6 +28,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -36,6 +39,7 @@
 #include <random>
 #include <ranges>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include <unistd.h>
@@ -43,6 +47,7 @@
 namespace pe = pylimer_tools::entities;
 namespace pu = pylimer_tools::utils;
 namespace pcm = pylimer_tools::sim::mehp;
+using pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode;
 
 #ifndef PYLIMER_TEST_FIXTURES_DIR
 #define PYLIMER_TEST_FIXTURES_DIR "../pylimer_tools/tests/fixtures"
@@ -314,7 +319,7 @@ TEST_CASE(
   std::cout << "Read file. " << std::endl;
   pcm::MEHPSimulator forceBalancer =
     pcm::MEHPSimulator::constructWithRandomEntanglements(
-      universe, 250, 2.0, 0.0, 100);
+      universe, 250, 2.0, 0.0, 100, 0.0);
   size_t nrOfAddedLinks =
     forceBalancer.getNrOfLinks() - forceBalancer.getNrOfNodes();
   CHECK(nrOfAddedLinks >= 50);
@@ -376,7 +381,7 @@ TEST_CASE("MEHP Force Balance2 can randomly add and remove entanglements",
   std::cout << "Read file. " << std::endl;
   pcm::MEHPSimulator forceBalancer =
     pcm::MEHPSimulator::constructWithRandomEntanglements(
-      universe, 1000, 2.0, 0.0, 100);
+      universe, 1000, 2.0, 0.0, 100, 0.0);
   size_t nrOfAddedLinks =
     forceBalancer.getNrOfLinks() - forceBalancer.getNrOfNodes();
   CHECK(nrOfAddedLinks >= 100);
@@ -395,7 +400,7 @@ TEST_CASE("MEHP Force Balance2 can randomly add and remove entanglements",
 
   ////////////////////////////////////////////////////////////////
   forceBalancer = pcm::MEHPSimulator::constructWithRandomEntanglements(
-    universe, 1000, 2.0, 0.0, 100);
+    universe, 1000, 2.0, 0.0, 100, 0.0);
   nrOfAddedLinks = forceBalancer.getNrOfLinks() - forceBalancer.getNrOfNodes();
   CHECK(nrOfAddedLinks >= 100);
 
@@ -571,21 +576,22 @@ TEST_CASE("MEHP Force Balance2 Entanglement Beads Are Removed",
   CAPTURE(entMode);
 
   pcm::MEHPSimulator forceBalancer =
-    pcm::MEHPSimulator::constructWithRandomEntanglements(universe,
-                                                         3,
-                                                         2.0,
-                                                         0.,
-                                                         0,
-                                                         0,
-                                                         "asdflseed",
-                                                         2,
-                                                         entMode,
-                                                         true,
-                                                         false,
-                                                         nullptr,
-                                                         false,
-                                                         false,
-                                                         false);
+    pcm::MEHPSimulator::constructWithRandomEntanglements(
+      universe,
+      3,
+      2.0,
+      0.,
+      0,
+      0,
+      "asdflseed",
+      2,
+      entMode,
+      true,
+      EntanglementFilteringMode::NONE,
+      nullptr,
+      false,
+      false,
+      false);
 
   CHECK((forceBalancer.getInitialCoordinates() +
          forceBalancer.getCurrentDisplacements())
@@ -674,21 +680,22 @@ TEST_CASE("MEHP Force Balance2 fully active chains are fully active",
       CAPTURE(entMode);
 
       pcm::MEHPSimulator forceBalancer =
-        pcm::MEHPSimulator::constructWithRandomEntanglements(universe,
-                                                             400,
-                                                             2.0,
-                                                             0.0,
-                                                             100,
-                                                             0.0,
-                                                             "a533d",
-                                                             2,
-                                                             entMode,
-                                                             true,
-                                                             false,
-                                                             nullptr,
-                                                             false,
-                                                             false,
-                                                             false);
+        pcm::MEHPSimulator::constructWithRandomEntanglements(
+          universe,
+          400,
+          2.0,
+          0.0,
+          100,
+          0.0,
+          "a533d",
+          2,
+          entMode,
+          true,
+          EntanglementFilteringMode::NONE,
+          nullptr,
+          false,
+          false,
+          false);
 
       CHECK(forceBalancer.getNrOfActiveStrands() ==
             forceBalancer.getNrOfStrands());
@@ -1145,7 +1152,7 @@ TEST_CASE(
     pcm::MEHPSimulator(universe);
   pcm::MEHPSimulator forceBalancerOldSamplingSmall =
     pcm::MEHPSimulator::constructWithRandomEntanglements(
-      universe, 1000, 6.0, 0.0, 900);
+      universe, 1000, 6.0, 0.0, 900, 0.0);
   Eigen::VectorXd springVectorsWithoutEntanglements =
     forceBalancerWithoutEntanglements.getNetwork().evaluateStrandVectors(
       forceBalancerWithoutEntanglements.getCurrentDisplacements());
@@ -1500,7 +1507,7 @@ TEST_CASE("Temporary force balance 2 test case",
       2,
       pcm::EntanglementMode::MERGED_LINKS,
       true,
-      false,
+      EntanglementFilteringMode::NONE,
       nullptr,
       false);
 
@@ -1542,8 +1549,7 @@ TEST_CASE("MEHPFB2 Basic conversion test",
   for (size_t i = 0; i < coordsX.size(); ++i) {
     ids.push_back(static_cast<pe::AtomId>(i));
   }
-  std::vector<int> types =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 1);
+  std::vector<int> types(ids.size(), 1);
   types[0] = 2;
   types[2] = 2;
   universe.addAtoms(ids,
@@ -1551,9 +1557,9 @@ TEST_CASE("MEHPFB2 Basic conversion test",
                     coordsX,
                     coordsY,
                     coordsZ,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   std::vector<pe::AtomId> bondFrom = { 0, 1,  2, 3,  4,  5,  0,  6,  7, 8,
                                        9, 10, 0, 11, 12, 13, 14, 15, 2 };
   std::vector<pe::AtomId> bondTo = { 1,  2, 3,  4,  5,  0,  6,  7, 8, 9,
@@ -1664,8 +1670,7 @@ TEST_CASE("MEHPFB2 Conversion test with PBC-breaking entanglements",
     bondFrom.push_back(static_cast<pe::AtomId>(i));
     bondTo.push_back(static_cast<pe::AtomId>((i + 1) % 40));
   }
-  std::vector<int> types =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 1);
+  std::vector<int> types(ids.size(), 1);
   types[2] = 0;
   types[2] = 2;
   universe.addAtoms(ids,
@@ -1673,9 +1678,9 @@ TEST_CASE("MEHPFB2 Conversion test with PBC-breaking entanglements",
                     coords,
                     coords,
                     coords,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   bondFrom.push_back(2);
   bondTo.push_back(0);
   bondFrom.push_back(0);
@@ -1687,8 +1692,7 @@ TEST_CASE("MEHPFB2 Conversion test with PBC-breaking entanglements",
 
   pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
     entanglements;
-  entanglements.pairOfAtom =
-    pylimer_tools::utils::initializeWithValue<long int>(ids.size(), -1);
+  entanglements.pairOfAtom = std::vector<long int>(ids.size(), -1);
 
   SECTION("Phantom")
   {
@@ -1987,8 +1991,7 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
       bondTo.push_back(static_cast<pe::AtomId>(additionalBonds[i]));
     }
   }
-  std::vector<int> types =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 1);
+  std::vector<int> types(ids.size(), 1);
   types[0] = 2;
   types[5] = 2;
   types[10] = 2;
@@ -1998,15 +2001,14 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
   coordsX[10] += 0.2;
   coordsX[15] -= 0.05;
 
-  universe.addAtoms(
-    ids,
-    types,
-    coordsX,
-    coordsY,
-    pylimer_tools::utils::initializeWithValue(coordsX.size(), 0.),
-    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+  universe.addAtoms(ids,
+                    types,
+                    coordsX,
+                    coordsY,
+                    std::vector<double>(coordsX.size(), 0.),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
 
   universe.addBonds(bondFrom, bondTo);
 
@@ -2015,8 +2017,7 @@ TEST_CASE("MEHPFB2 Conversion test of small grid",
 
   pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
     entanglements;
-  entanglements.pairOfAtom =
-    pylimer_tools::utils::initializeWithValue<long int>(ids.size(), -1);
+  entanglements.pairOfAtom = std::vector<long int>(ids.size(), -1);
 
   SECTION("Phantom")
   {
@@ -2244,11 +2245,9 @@ TEST_CASE("MEHPFB2 Basic conversion test with entanglements",
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
 
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-  std::vector<int> types =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 1);
+  std::vector<int> types(ids.size(), 1);
   std::vector<double> coordsX = { 0., 1., 2., 3., 4., 5., 6., 7., 8., 9. };
-  std::vector<int> ns =
-    pylimer_tools::utils::initializeWithValue(ids.size(), 0);
+  std::vector<int> ns(ids.size(), 0);
 
   universe.addAtoms(ids, types, coordsX, coordsX, coordsX, ns, ns, ns);
   universe.addBonds({ 0, 1, 2, 3, 4, 5, 6, 7, 8 },
@@ -2256,8 +2255,7 @@ TEST_CASE("MEHPFB2 Basic conversion test with entanglements",
 
   pylimer_tools::topo::entanglement_detection::AtomPairEntanglements
     entanglements;
-  entanglements.pairOfAtom =
-    pylimer_tools::utils::initializeWithValue<long int>(ids.size(), -1);
+  entanglements.pairOfAtom = std::vector<long int>(ids.size(), -1);
   entanglements.pairsOfAtoms.push_back(std::make_pair(1, 5));
   entanglements.pairOfAtom[1] = 0;
   entanglements.pairOfAtom[5] = 0;
@@ -2314,16 +2312,14 @@ TEST_CASE("Selective MC Generated Structure Solves",
   generator.setMeanSquaredBeadDistance(1.0647);
   generator.addRandomlyFunctionalizedStrands(
     2,
-    pylimer_tools::utils::initializeWithValue(
-      2, static_cast<int>(217 / scaleDownBy)),
+    std::vector<int>(2, static_cast<int>(217 / scaleDownBy)),
     7 * 0.9407504937458855,
     1,
     2,
     1);
   int nStrands = static_cast<int>(886 / scaleDownBy);
   generator.addStrands(static_cast<size_t>(nStrands),
-                       pylimer_tools::utils::initializeWithValue(
-                         static_cast<size_t>(nStrands), 318),
+                       std::vector<int>(static_cast<size_t>(nStrands), 318),
                        1);
   generator.useZScoreMaxDistance(2.);
   CHECK_NOTHROW(generator.linkStrandsToConversion(0.12327785585899244));
@@ -2426,7 +2422,9 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
   auto duration_fb2 =
     std::chrono::duration_cast<std::chrono::microseconds>(end_fb2 - start_fb2);
   std::cout << "Time of Force Balance 2: "
-            << pu::duration_to_string(duration_fb2) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_fb2.count()) / 1000.0)
+            << " " << std::endl;
 
   pcm::MEHPNonlinearSolverConfig nlCfg;
   nlCfg.algorithm = pcm::NonlinearSolverAlgorithm::LD_MMA;
@@ -2443,7 +2441,9 @@ TEST_CASE("All MEHP Force Balance2 vs. Force Relaxation Phantom Comparisons",
   auto duration_fr =
     std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
   std::cout << "Time of Force Relaxation: "
-            << pu::duration_to_string(duration_fr) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_fr.count()) / 1000.0)
+            << " " << std::endl;
 
   CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
                      forceRelaxation.getGammaFactors(1.).sum());
@@ -2572,7 +2572,9 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
   auto duration_fr =
     std::chrono::duration_cast<std::chrono::microseconds>(end_fr - start_fr);
   std::cout << "Time of Force Balance 1: "
-            << pu::duration_to_string(duration_fr) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_fr.count()) / 1000.0)
+            << " " << std::endl;
 
   pcm::MEHPLinearSolverConfig linCfg;
   linCfg.residualReduction = 1e-12;
@@ -2584,7 +2586,9 @@ TEST_CASE("All MEHP Force Balance 1 vs. 2 Comparisons with Entanglements and "
   auto duration_fb2 =
     std::chrono::duration_cast<std::chrono::microseconds>(end_fb2 - start_fb2);
   std::cout << "Time of Force Balance 2: "
-            << pu::duration_to_string(duration_fb2) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_fb2.count()) / 1000.0)
+            << " " << std::endl;
 
   if (forceBalance.getExitReason() != pcm::ExitReason::MAX_STEPS) {
     CHECK_THAT_OR_ZERO(forceBalance2.getGammaFactors(1.).sum(),
@@ -2639,13 +2643,13 @@ TEST_CASE("All MEHPSimulator solvers solve simple melt systems",
     std::iota(
       coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset));
     universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      std::vector<int>(nrOfBeads, 1),
                       coords,
                       coords,
                       coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0));
     std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
     std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
@@ -2714,13 +2718,13 @@ TEST_CASE("All MEHPSimulator solvers solve simple network systems",
     std::iota(
       coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset));
     universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      std::vector<int>(nrOfBeads, 1),
                       coords,
                       coords,
                       coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0));
     std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
     std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
@@ -2859,13 +2863,13 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
       }
     }
     universe.addAtoms(ids,
-                      pu::initializeWithValue(ids.size(), 3),
+                      std::vector<int>(ids.size(), 3),
                       coords,
                       coords,
                       coords,
-                      pu::initializeWithValue(ids.size(), 0),
-                      pu::initializeWithValue(ids.size(), 0),
-                      pu::initializeWithValue(ids.size(), 0));
+                      std::vector<int>(ids.size(), 0),
+                      std::vector<int>(ids.size(), 0),
+                      std::vector<int>(ids.size(), 0));
     universe.addBonds(bondFrom, bondTo);
   }
 
@@ -2910,18 +2914,16 @@ TEST_CASE("All MEHP compute correct dangling and soluble fractions",
           coordZ[danglingAtomI] += (std::rand() % 1000) / 1000.0 - 0.5;
         }
 
-        std::vector<int> atomTypes =
-          pylimer_tools::utils::initializeWithValue(nDanglingAtoms, 1);
+        std::vector<int> atomTypes(nDanglingAtoms, 1);
         atomTypes.back() = 2;
-        u2.addAtoms(
-          ids,
-          atomTypes,
-          coordX,
-          coordY,
-          coordZ,
-          pylimer_tools::utils::initializeWithValue(nDanglingAtoms, 0),
-          pylimer_tools::utils::initializeWithValue(nDanglingAtoms, 0),
-          pylimer_tools::utils::initializeWithValue(nDanglingAtoms, 0));
+        u2.addAtoms(ids,
+                    atomTypes,
+                    coordX,
+                    coordY,
+                    coordZ,
+                    std::vector<int>(nDanglingAtoms, 0),
+                    std::vector<int>(nDanglingAtoms, 0),
+                    std::vector<int>(nDanglingAtoms, 0));
       }
       u2.addBonds(bondFrom, bondTo);
 
@@ -3614,15 +3616,14 @@ TEST_CASE("MEHPForceBalance2 Metal End-to-End GPU Relaxation",
       std::iota(coords.begin(),
                 coords.end(),
                 1. + static_cast<double>(beadOffset) * 0.5);
-      universe.addAtoms(
-        atomIds,
-        pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
-        coords,
-        coords,
-        coords,
-        pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-        pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-        pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+      universe.addAtoms(atomIds,
+                        std::vector<int>(nrOfBeads, 1),
+                        coords,
+                        coords,
+                        coords,
+                        std::vector<int>(nrOfBeads, 0),
+                        std::vector<int>(nrOfBeads, 0),
+                        std::vector<int>(nrOfBeads, 0));
       std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
       std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
       std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
@@ -4142,13 +4143,13 @@ TEST_CASE("MEHPForceBalance2 in-place CSR matrix update on strand breaking",
     std::iota(
       coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset));
     universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      std::vector<int>(nrOfBeads, 1),
                       coords,
                       coords,
                       coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0));
     std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
     std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
@@ -4188,13 +4189,13 @@ TEST_CASE("MEHPForceBalance2 In-Place CSR Updates with Threshold Rebuild",
     std::iota(
       coords.begin(), coords.end(), 1.0 + static_cast<double>(beadOffset));
     universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      std::vector<int>(nrOfBeads, 1),
                       coords,
                       coords,
                       coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0));
     std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
     std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);
@@ -4251,7 +4252,7 @@ TEST_CASE("MEHPForceBalance2 Cereal Serialization (1A.10)",
   {
     pcm::MEHPSimulator fb =
       pcm::MEHPSimulator::constructWithRandomEntanglements(
-        universe, 250, 2.0, 0.0, 100);
+        universe, 250, 2.0, 0.0, 100, 0.0);
     REQUIRE(fb.getNrOfLinks() > fb.getNrOfNodes());
     fb.setForceEvaluator(std::make_shared<pcm::HookeanForceEvaluator>(2.5));
     pcm::MEHPLinearSolverConfig cfg;
@@ -4293,7 +4294,7 @@ TEST_CASE("MEHPForceBalance2 Cereal Serialization (1A.10)",
         2,
         pcm::EntanglementMode::MERGED_LINKS,
         true,
-        false,
+        EntanglementFilteringMode::NONE,
         std::make_shared<pcm::NonGaussianSpringForceEvaluator>(1.7, 0.9));
     pcm::MEHPNonlinearSolverConfig nlCfg;
     nlCfg.maxNrOfSteps = 200;
@@ -4351,7 +4352,7 @@ TEST_CASE("MEHPForceBalance2 2D Mode and Gamma Normalization (1A.5, 1A.8)",
   {
     pcm::MEHPSimulator fbWithLinks =
       pcm::MEHPSimulator::constructWithRandomEntanglements(
-        universe, 250, 2.0, 0.0, 100);
+        universe, 250, 2.0, 0.0, 100, 0.0);
     REQUIRE(fbWithLinks.getNrOfSprings() >
             fbWithLinks.getNrOfStrands()); // partial springs > strands
     double gammaAuto = fbWithLinks.getGammaFactor(1.0, -1);
@@ -4652,7 +4653,7 @@ TEST_CASE("MEHPForceEvaluator stiffness and NonGaussian fixed-entanglement "
         2,
         pcm::EntanglementMode::MERGED_LINKS,
         true,
-        false,
+        EntanglementFilteringMode::NONE,
         evaluator);
     REQUIRE(sim.getNrOfLinks() > sim.getNrOfNodes());
     REQUIRE(sim.getNrOfSprings() > sim.getNrOfStrands());
@@ -5202,33 +5203,47 @@ TEST_CASE("MEHPNetwork builders, observables, gamma, and link removal fixes",
     CHECK(activeLinks[4]); // interior MERGED_LINKS entanglement link
   }
 
-  SECTION("fromCrosslinkerUniverse flips alpha on reversed dangling strand")
+  SECTION("fromCrosslinkerUniverse preserves crosslink-anchored ordering on "
+          "dangling strands with multiple entanglements")
   {
-    pcm::CrosslinkerUniverse cu;
-    cu.xlinkTypes = { 2, 2 };
-    cu.xlinkX = { 2.0, 8.0 };
-    cu.xlinkY = { 5.0, 5.0 };
-    cu.xlinkZ = { 5.0, 5.0 };
-    cu.strandFrom = { -1, 0 };
-    cu.strandTo = { 0, 1 };
-    cu.beadsInStrand = { 10, 9 };
+    pcm::CrosslinkerUniverse cuFwd;
+    cuFwd.xlinkTypes = { 2, 2 };
+    cuFwd.xlinkX = { 2.0, 8.0 };
+    cuFwd.xlinkY = { 5.0, 5.0 };
+    cuFwd.xlinkZ = { 5.0, 5.0 };
+    cuFwd.strandFrom = { 0, 0 };
+    cuFwd.strandTo = { -1, 1 };
+    cuFwd.beadsInStrand = { 10, 9 };
+
+    pcm::CrosslinkerUniverse cuRev = cuFwd;
+    cuRev.strandFrom = { -1, 0 };
+    cuRev.strandTo = { 0, 1 };
 
     pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
-    ent.strandIdx1 = { 0 };
-    ent.strandIdx2 = { 1 };
-    ent.alpha1 = { 0.2 };
-    ent.alpha2 = { 0.5 };
-    ent.x = Eigen::VectorXd::Constant(1, 5.0);
-    ent.y = Eigen::VectorXd::Constant(1, 5.0);
-    ent.z = Eigen::VectorXd::Constant(1, 5.0);
+    ent.strandIdx1 = { 0, 0 };
+    ent.strandIdx2 = { 1, 1 };
+    ent.alpha1 = { 0.2, 0.7 };
+    ent.alpha2 = { 0.3, 0.8 };
+    ent.x = (Eigen::VectorXd(2) << 4.0, 7.0).finished();
+    ent.y = Eigen::VectorXd::Constant(2, 5.0);
+    ent.z = Eigen::VectorXd::Constant(2, 5.0);
 
-    const pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
-      box, cu, ent, pcm::EntanglementMode::MERGED_LINKS);
-    REQUIRE_NOTHROW(net.validate());
-    // Strand 0 was normalized from rawFrom=-1, rawTo=0 to nodeFrom=0 ->
-    // danglingEnd, so alpha = 0.2 flips to 0.8 from nodeFrom.
-    CHECK(net.springPartitions[0] == Catch::Approx(0.8));
-    CHECK(net.springPartitions[1] == Catch::Approx(0.2));
+    const pcm::MEHPNetwork netFwd = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cuFwd, ent, pcm::EntanglementMode::MERGED_LINKS);
+    const pcm::MEHPNetwork netRev = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cuRev, ent, pcm::EntanglementMode::MERGED_LINKS);
+    REQUIRE_NOTHROW(netFwd.validate());
+    REQUIRE_NOTHROW(netRev.validate());
+
+    // EntanglementDetector already orders dangling strands from the attached
+    // crosslink, so (from=-1, to=0) and (from=0, to=-1) produce identical
+    // partitions.
+    CHECK(netRev.springPartitions[0] == Catch::Approx(0.2));
+    CHECK(netRev.springPartitions[1] == Catch::Approx(0.5));
+    CHECK(netRev.springPartitions[2] == Catch::Approx(0.3));
+    CHECK(netRev.springPartitions.isApprox(netFwd.springPartitions, 1e-12));
+    CHECK(
+      netRev.springContourLength.isApprox(netFwd.springContourLength, 1e-12));
   }
 
   SECTION("fromUniverse visits isolated all-entangled ring and validates pairs")
@@ -6293,4 +6308,406 @@ TEST_CASE("All sliding slip-link methods find the same energy minimum",
     }
   }
   CHECK(worstTensionGap < 1e-6);
+}
+
+TEST_CASE(
+  "PBC-spanning primary loop link stress sum equals evaluateStressTensor",
+  "[analysis][MEHPSimulator][PrimaryLoop]")
+{
+  const pe::Box box(10.0, 10.0, 10.0);
+  pcm::CrosslinkerUniverse cu;
+  cu.xlinkTypes = { 2, 2 };
+  cu.xlinkX = { 1.0, 6.0 };
+  cu.xlinkY = { 5.0, 5.0 };
+  cu.xlinkZ = { 5.0, 5.0 };
+  cu.strandFrom = { 0, 0 };
+  cu.strandTo = { 0, 1 };
+  cu.beadsInStrand = { 10, 9 };
+
+  const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements
+    emptyEnt;
+  pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+    box, cu, emptyEnt, pcm::EntanglementMode::NONE);
+  REQUIRE(net.nrOfSprings == 2);
+  REQUIRE(net.isLoopingSpring(0));
+
+  // Make spring 0 a PBC-spanning self-loop wrapping +Lx across the box.
+  net.springBoxOffset.segment<3>(0) = Eigen::Vector3d(10.0, 0.0, 0.0);
+  net.assumeBoxLargeEnough = false;
+  const Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+
+  const Eigen::Matrix3d totalStress =
+    net.evaluateStressTensor(u, 1.0, false, -1.0);
+  const Eigen::Matrix3d linkStress =
+    net.evaluateStressTensorForLinks({ 0, 1 }, u, 1.0, false, -1.0);
+  CHECK(totalStress(0, 0) > 0.0);
+  CHECK(linkStress.isApprox(totalStress, 1e-12));
+}
+
+TEST_CASE("Small kappa preserves scale invariance across linear, Metal, and "
+          "slip-link solvers",
+          "[analysis][MEHPSimulator][ScaleInvariance]")
+{
+  pe::UniverseSequence universeSeq;
+  universeSeq.initializeFromDataSequence(
+    { { std::string(PYLIMER_TEST_FIXTURES_DIR) +
+        "/structure/network_100_a_46.structure.out" } });
+  const pcm::MEHPNetwork baseNet =
+    pcm::MEHPNetwork::fromUniverseWithRandomEntanglements(
+      universeSeq.atIndex(0),
+      20,
+      2.5,
+      0.0,
+      10,
+      2.0,
+      "scale_inv_seed",
+      2,
+      pcm::EntanglementMode::MERGED_LINKS);
+
+  constexpr double kSmallKappa = 1e-12;
+  const std::shared_ptr<pcm::HookeanForceEvaluator> refEvaluator =
+    std::make_shared<pcm::HookeanForceEvaluator>(1.0);
+  const std::shared_ptr<pcm::HookeanForceEvaluator> smallEvaluator =
+    std::make_shared<pcm::HookeanForceEvaluator>(kSmallKappa);
+
+  SECTION("Linear CG solver")
+  {
+    pcm::MEHPSimulator simRef(baseNet, refEvaluator);
+    pcm::MEHPSimulator simSmall(baseNet, smallEvaluator);
+
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED;
+    cfg.residualReduction = 1e-10;
+    const pcm::MEHPSolveResult resRef = simRef.run(cfg);
+    const pcm::MEHPSolveResult resSmall = simSmall.run(cfg);
+
+    CHECK(resRef.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(resSmall.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(simSmall.getCurrentDisplacements().isApprox(
+      simRef.getCurrentDisplacements(), 1e-6));
+    CHECK_THAT(resSmall.energy,
+               Catch::Matchers::WithinRel(kSmallKappa * resRef.energy, 1e-5));
+  }
+
+  SECTION("Slip-link ALTERNATING_AMG solver and clamped energy parity")
+  {
+    pcm::MEHPSimulator simRef(baseNet, refEvaluator);
+    pcm::MEHPSimulator simSmall(baseNet, smallEvaluator);
+
+    pcm::MEHPSlipLinkSolverConfig cfg;
+    cfg.method = pcm::SlipLinkRelaxationMethod::ALTERNATING_AMG;
+    cfg.xtol = 1e-8;
+    cfg.oneOverSpringPartitionUpperLimit = 1.0;
+    const pcm::MEHPSolveResult resRef = simRef.run(cfg);
+    const pcm::MEHPSolveResult resSmall = simSmall.run(cfg);
+
+    CHECK(resRef.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(resSmall.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(simSmall.getCurrentDisplacements().isApprox(
+      simRef.getCurrentDisplacements(), 1e-5));
+    CHECK_THAT(simSmall.getEnergy(),
+               Catch::Matchers::WithinRel(resSmall.energy, 1e-6));
+    CHECK_THAT(simSmall.getResidualNorm(),
+               Catch::Matchers::WithinRel(resSmall.residual, 1e-6));
+    CHECK_THAT(simRef.getEnergy(),
+               Catch::Matchers::WithinRel(resRef.energy, 1e-6));
+    CHECK_THAT(simRef.getResidualNorm(),
+               Catch::Matchers::WithinRel(resRef.residual, 1e-6));
+    CHECK_THAT(resSmall.energy,
+               Catch::Matchers::WithinRel(kSmallKappa * resRef.energy, 1e-5));
+  }
+
+#ifdef USE_METAL
+  SECTION("Metal CG solver")
+  {
+    if (!pcm::isMetalAvailable()) {
+      SKIP("Metal is unavailable on this machine");
+    }
+    pcm::MEHPSimulator simRef(baseNet, refEvaluator);
+    pcm::MEHPSimulator simSmall(baseNet, smallEvaluator);
+
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::METAL_CG;
+    cfg.residualReduction = 1e-7;
+    const pcm::MEHPSolveResult resRef = simRef.run(cfg);
+    const pcm::MEHPSolveResult resSmall = simSmall.run(cfg);
+
+    CHECK(resRef.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(resSmall.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(simSmall.getCurrentDisplacements().isApprox(
+      simRef.getCurrentDisplacements(), 1e-4));
+    CHECK_THAT(resSmall.energy,
+               Catch::Matchers::WithinRel(kSmallKappa * resRef.energy, 1e-4));
+  }
+
+  SECTION("Metal CG does not skip spring breaking when assumeBoxLargeEnough")
+  {
+    if (!pcm::isMetalAvailable()) {
+      SKIP("Metal is unavailable on this machine");
+    }
+    const pe::Box box(10.0, 10.0, 10.0);
+    pcm::CrosslinkerUniverse cu;
+    cu.xlinkTypes = { 2, 2, 2 };
+    cu.xlinkX = { 1.0, 4.0, 7.0 };
+    cu.xlinkY = { 5.0, 5.0, 5.0 };
+    cu.xlinkZ = { 5.0, 5.0, 5.0 };
+    cu.strandFrom = { 0, 1, 2 };
+    cu.strandTo = { 1, 2, 0 };
+    cu.beadsInStrand = { 1, 1, 1 };
+    const pylimer_tools::topo::entanglement_detection::StrandPairEntanglements
+      emptyEnt;
+    pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+      box, cu, emptyEnt, pcm::EntanglementMode::NONE);
+    REQUIRE(net.nrOfSprings == 3);
+    // Periodic 3-node ring spanning +Lx: under minimum-image convention each
+    // spring relaxes to length 10/3 > 1.5, so Metal must not skip breaking.
+    net.springBoxOffset.segment<3>(6) = Eigen::Vector3d(10.0, 0.0, 0.0);
+    net.assumeBoxLargeEnough = true;
+    net.springContourLength.setOnes();
+    net.strandContourLength.setOnes();
+    net.recomputeMeanContourLengths();
+
+    pcm::MEHPSimulator sim(net, refEvaluator);
+    pcm::MEHPLinearSolverConfig cfg;
+    cfg.solver = pcm::SLESolver::METAL_CG;
+    cfg.springBreakingLength = 1.5;
+    cfg.residualReduction = 1e-7;
+    const pcm::MEHPSolveResult res = sim.run(cfg);
+    CHECK(res.exitReason == pcm::ExitReason::X_TOLERANCE);
+    CHECK(sim.getNetwork().nrOfSprings < 3);
+  }
+#endif
+}
+
+namespace {
+/** @brief Custom evaluator, such as a Python one, for which only the thread
+ * that starts the evaluation may call the per-spring methods. */
+class SingleThreadedForceEvaluator : public pcm::MEHPForceEvaluator
+{
+public:
+  static constexpr double THROWING_LENGTH = 100.0;
+
+  [[nodiscard]] double evaluateSpringEnergy(
+    const Eigen::Vector3d& springVec,
+    const double contourLength) const override
+  {
+    this->recordCall();
+    return 0.5 * springVec.squaredNorm() / contourLength;
+  }
+
+  [[nodiscard]] Eigen::Vector3d evaluateSpringForce(
+    const Eigen::Vector3d& springVec,
+    const double contourLength) const override
+  {
+    this->recordCall();
+    if (springVec.norm() > THROWING_LENGTH) {
+      throw std::runtime_error("Spring is too long.");
+    }
+    return springVec / contourLength;
+  }
+
+  [[nodiscard]] double getKappa() const override { return 1.0; }
+  [[nodiscard]] bool isLinear() const override { return true; }
+
+  std::atomic<size_t> nrOfForeignCalls{ 0 };
+
+private:
+  void recordCall() const
+  {
+    if (std::this_thread::get_id() != this->owner) {
+      const_cast<std::atomic<size_t>&>(this->nrOfForeignCalls)++;
+    }
+  }
+
+  std::thread::id owner = std::this_thread::get_id();
+};
+
+/** @brief Overrides the network-level evaluation only. */
+class NetworkLevelForceEvaluator : public SingleThreadedForceEvaluator
+{
+public:
+  [[nodiscard]] double evaluateNetworkEnergyAndGradientUnchecked(
+    const pcm::MEHPNetwork& net,
+    const Eigen::VectorXd& /* springVectors */,
+    const bool /* is2D */,
+    double* const grad) const override
+  {
+    if (grad != nullptr) {
+      std::fill_n(grad, 3 * net.nrOfLinks, 7.0);
+    }
+    return 42.0;
+  }
+};
+
+/** @brief Ring of cross-links, plus one primary loop on the first one. */
+pcm::MEHPNetwork
+makeRingNetwork(const size_t nrOfLinks)
+{
+  pcm::CrosslinkerUniverse cu;
+  for (size_t i = 0; i < nrOfLinks; ++i) {
+    cu.xlinkTypes.push_back(2);
+    cu.xlinkX.push_back(static_cast<double>((7 * i) % 10));
+    cu.xlinkY.push_back(static_cast<double>((3 * i) % 10));
+    cu.xlinkZ.push_back(static_cast<double>((9 * i) % 10));
+    cu.strandFrom.push_back(static_cast<long int>(i));
+    cu.strandTo.push_back(static_cast<long int>((i + 1) % nrOfLinks));
+    cu.beadsInStrand.push_back(static_cast<int>(1 + (i % 5)));
+  }
+  cu.strandFrom.push_back(0);
+  cu.strandTo.push_back(0);
+  cu.beadsInStrand.push_back(3);
+  pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+    pe::Box(10.0, 10.0, 10.0),
+    cu,
+    pylimer_tools::topo::entanglement_detection::StrandPairEntanglements(),
+    pcm::EntanglementMode::NONE);
+  // the primary loop spans the box, and thus carries a force
+  net.springBoxOffset.tail<3>() = Eigen::Vector3d(10.0, 0.0, 0.0);
+  return net;
+}
+}
+
+TEST_CASE("Custom force evaluators are called from the calling thread only",
+          "[MEHPForceEvaluator]")
+{
+  // above all thresholds for evaluating the springs in parallel
+  const pcm::MEHPNetwork net = makeRingNetwork(10000);
+  const Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, false);
+  const SingleThreadedForceEvaluator custom;
+  const pcm::HookeanForceEvaluator reference(1.0);
+
+  Eigen::VectorXd grad(u.size());
+  Eigen::VectorXd refGrad(u.size());
+  const double energy =
+    custom.evaluateNetworkEnergyAndGradient(net, springVectors, false, nullptr);
+  const double energyWithGrad = custom.evaluateNetworkEnergyAndGradient(
+    net, springVectors, false, grad.data());
+  const double refEnergy = reference.evaluateNetworkEnergyAndGradient(
+    net, springVectors, false, refGrad.data());
+  CHECK_THAT(energy, Catch::Matchers::WithinRel(refEnergy, 1e-12));
+  CHECK_THAT(energyWithGrad, Catch::Matchers::WithinRel(refEnergy, 1e-12));
+  CHECK(grad.isApprox(refGrad, 1e-12));
+  CHECK(custom.evaluateStressTensor(net, springVectors, net.vol, false)
+          .isApprox(
+            reference.evaluateStressTensor(net, springVectors, net.vol, false),
+            1e-12));
+  CHECK(custom.nrOfForeignCalls == 0);
+
+  springVectors[3 * 5000] = 2.0 * SingleThreadedForceEvaluator::THROWING_LENGTH;
+  CHECK_THROWS_AS(custom.evaluateNetworkEnergyAndGradient(
+                    net, springVectors, false, grad.data()),
+                  std::runtime_error);
+  CHECK_THROWS_AS(
+    custom.evaluateStressTensor(net, springVectors, net.vol, false),
+    std::runtime_error);
+}
+
+TEST_CASE("Force evaluators sum the tension per link", "[MEHPForceEvaluator]")
+{
+  // evaluated sequentially and in parallel, respectively
+  const size_t nrOfLinks = GENERATE(size_t{ 5 }, size_t{ 10000 });
+  const bool is2D = GENERATE(false, true);
+  CAPTURE(nrOfLinks, is2D);
+  const pcm::MEHPNetwork net = makeRingNetwork(nrOfLinks);
+  const Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
+
+  const auto checkAgainstSprings =
+    [&](const pcm::MEHPForceEvaluator& evaluator) {
+      Eigen::VectorXd refGrad(u.size());
+      const double refEnergy = evaluator.evaluateNetworkEnergyAndGradient(
+        net, springVectors, is2D, refGrad.data());
+      Eigen::VectorXd refTension =
+        Eigen::VectorXd::Zero(static_cast<Eigen::Index>(net.nrOfLinks));
+      for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
+           ++s) {
+        if (net.springIndexA[s] != net.springIndexB[s]) {
+          const double magnitude =
+            evaluator
+              .evaluateSpringForce(springVectors.segment<3>(3 * s),
+                                   net.springContourLength[s])
+              .norm();
+          refTension[net.springIndexA[s]] += magnitude;
+          refTension[net.springIndexB[s]] += magnitude;
+        }
+      }
+
+      Eigen::VectorXd grad(u.size());
+      Eigen::VectorXd tension(refTension.size());
+      CHECK_THAT(evaluator.evaluateNetworkEnergyGradientAndTension(
+                   net, springVectors, is2D, grad.data(), tension.data()),
+                 Catch::Matchers::WithinRel(refEnergy, 1e-12));
+      CHECK((grad - refGrad).cwiseAbs().maxCoeff() < 1e-10);
+      CHECK(tension.isApprox(refTension, 1e-12));
+    };
+
+  checkAgainstSprings(pcm::HookeanForceEvaluator(1.3));
+  checkAgainstSprings(pcm::NonGaussianSpringForceEvaluator(1.3, 10.0));
+  checkAgainstSprings(SingleThreadedForceEvaluator());
+}
+
+TEST_CASE("Tension evaluation respects overridden network-level evaluation",
+          "[MEHPForceEvaluator]")
+{
+  const pcm::MEHPNetwork net = makeRingNetwork(5);
+  const Eigen::VectorXd u =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * net.nrOfLinks));
+  const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, false);
+  Eigen::VectorXd grad(u.size());
+  Eigen::VectorXd tension(static_cast<Eigen::Index>(net.nrOfLinks));
+  const NetworkLevelForceEvaluator evaluator;
+  CHECK(evaluator.evaluateNetworkEnergyGradientAndTension(
+          net, springVectors, false, grad.data(), tension.data()) == 42.0);
+  CHECK((grad.array() == 7.0).all());
+  CHECK(tension.minCoeff() > 0.0);
+}
+
+TEST_CASE("Observables and the slip-link solver clamp contour lengths alike",
+          "[analysis][MEHPSimulator]")
+{
+  // the entanglement is one bond from the end, less than the clamp of 1 / 0.2
+  pcm::CrosslinkerUniverse cu;
+  cu.xlinkTypes = { 2, 2, 2, 2 };
+  cu.xlinkX = { 1.0, 5.0, 3.0, 3.0 };
+  cu.xlinkY = { 3.0, 3.0, 1.0, 5.0 };
+  cu.xlinkZ = { 5.0, 5.0, 5.0, 5.0 };
+  cu.strandFrom = { 0, 2 };
+  cu.strandTo = { 1, 3 };
+  cu.beadsInStrand = { 19, 19 };
+  pylimer_tools::topo::entanglement_detection::StrandPairEntanglements ent;
+  ent.strandIdx1 = { 0 };
+  ent.strandIdx2 = { 1 };
+  ent.alpha1 = { 0.05 };
+  ent.alpha2 = { 0.5 };
+  ent.x = Eigen::VectorXd::Constant(1, 3.5);
+  ent.y = Eigen::VectorXd::Constant(1, 3.5);
+  ent.z = Eigen::VectorXd::Constant(1, 5.0);
+  const pcm::MEHPNetwork net = pcm::MEHPNetwork::fromCrosslinkerUniverse(
+    pe::Box(10.0, 10.0, 10.0), cu, ent, pcm::EntanglementMode::MERGED_LINKS);
+
+  pcm::MEHPSlipLinkSolverConfig cfg;
+  cfg.oneOverSpringPartitionUpperLimit = 0.2;
+  // evaluate the initial state, in which the clamp is active
+  cfg.maxNrOfSteps = 0;
+  cfg.nonConvergenceBehaviour = pcm::NonConvergenceBehaviour::RETURN;
+  pcm::MEHPSimulator simulator(net,
+                               std::make_shared<pcm::HookeanForceEvaluator>());
+  const pcm::MEHPSolveResult result = simulator.run(cfg);
+
+  const double unclampedEnergy =
+    pcm::HookeanForceEvaluator().evaluateNetworkEnergyAndGradient(
+      simulator.getNetwork(), simulator.getSpringVectors(), false, nullptr);
+  CHECK(simulator.getEnergy() < 0.9 * unclampedEnergy);
+  CHECK_THAT(result.energy,
+             Catch::Matchers::WithinRel(simulator.getEnergy(), 1e-12));
+  CHECK_THAT(result.residual,
+             Catch::Matchers::WithinRel(simulator.getResidualNorm(), 1e-12));
+  // of Hookean springs: E = V tr(stress) / 2
+  CHECK_THAT(0.5 * simulator.getNetwork().vol *
+               simulator.getStressTensor().trace(),
+             Catch::Matchers::WithinRel(simulator.getEnergy(), 1e-12));
 }

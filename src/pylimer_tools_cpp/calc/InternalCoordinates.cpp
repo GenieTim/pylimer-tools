@@ -19,16 +19,67 @@ namespace pylimer_tools::calc {
 
 namespace {
 
+  /**
+   * @brief Calls `store(i, displacement)` for every bond, in parallel, with the
+   * minimum image displacement.
+   *
+   * @param getEnds Returns the vertices (from, to) of bond `i`; may throw
+   */
+  template<typename GetEnds, typename Store>
+  void forEachBondDisplacement(const entities::Universe& u,
+                               const size_t nBonds,
+                               const GetEnds& getEnds,
+                               const Store& store)
+  {
+    const entities::AtomTable& atoms = u.atoms();
+    const entities::Box& box = u.getBox();
+    utils::ParallelExceptionGuard guard;
+#pragma omp parallel for schedule(static) if (nBonds > 50000)
+    for (size_t i = 0; i < nBonds; ++i) {
+      guard.run([&]() {
+        const std::pair<entities::VertexIdx, entities::VertexIdx> ends =
+          getEnds(i);
+        Eigen::Vector3d d =
+          atoms.position(ends.second) - atoms.position(ends.first);
+        box.handlePBC(d);
+        store(i, d);
+      });
+    }
+    guard.rethrowIfException();
+  }
+
+  /** As above, for bonds given by the ids of their atoms */
+  template<typename Store>
+  void forEachBondDisplacement(const entities::Universe& u,
+                               const std::span<const entities::AtomId> bondFrom,
+                               const std::span<const entities::AtomId> bondTo,
+                               const Store& store)
+  {
+    INVALIDARG_EXP_IFN(bondFrom.size() == bondTo.size(),
+                       "bond from and bond to must have the same size");
+    const entities::AtomTable& atoms = u.atoms();
+    forEachBondDisplacement(
+      u,
+      bondFrom.size(),
+      [&](const size_t i) {
+        return std::pair<entities::VertexIdx, entities::VertexIdx>(
+          atoms.findVertex(bondFrom[i]), atoms.findVertex(bondTo[i]));
+      },
+      store);
+  }
+
   [[nodiscard]] std::vector<double> extractDisplacementComponent(
     const entities::Universe& u,
     const std::span<const entities::AtomId> bondFrom,
     const std::span<const entities::AtomId> bondTo,
     const Eigen::Index axis)
   {
-    const Eigen::MatrixX3d displacements =
-      computeBondDisplacements(u, bondFrom, bondTo);
-    const double* const component = displacements.col(axis).data();
-    return std::vector<double>(component, component + displacements.rows());
+    std::vector<double> result(bondFrom.size());
+    forEachBondDisplacement(
+      u, bondFrom, bondTo, [&](const size_t i, const Eigen::Vector3d& d) {
+        result[i] = d[axis];
+      });
+    return result;
   }
 
   /** Neighbour slices are sorted, hence duplicates are adjacent. */
@@ -54,30 +105,11 @@ computeBondDisplacements(const entities::Universe& u,
                          const std::span<const entities::AtomId> bondFrom,
                          const std::span<const entities::AtomId> bondTo)
 {
-  INVALIDARG_EXP_IFN(bondFrom.size() == bondTo.size(),
-                     "bond from and bond to must have the same size");
-
-  const size_t nBonds = bondFrom.size();
-  Eigen::MatrixX3d displacements(static_cast<Eigen::Index>(nBonds), 3);
-  if (nBonds == 0) {
-    return displacements;
-  }
-
-  const entities::AtomTable& atoms = u.atoms();
-  const entities::Box& box = u.getBox();
-  utils::ParallelExceptionGuard guard;
-#pragma omp parallel for schedule(static) if (nBonds > 50000)
-  for (size_t i = 0; i < nBonds; ++i) {
-    guard.run([&]() {
-      const entities::VertexIdx vFrom = atoms.findVertex(bondFrom[i]);
-      const entities::VertexIdx vTo = atoms.findVertex(bondTo[i]);
-      Eigen::Vector3d d = atoms.position(vTo) - atoms.position(vFrom);
-      box.handlePBC(d);
+  Eigen::MatrixX3d displacements(static_cast<Eigen::Index>(bondFrom.size()), 3);
+  forEachBondDisplacement(
+    u, bondFrom, bondTo, [&](const size_t i, const Eigen::Vector3d& d) {
       displacements.row(static_cast<Eigen::Index>(i)) = d.transpose();
     });
-  }
-  guard.rethrowIfException();
-
   return displacements;
 }
 
@@ -108,24 +140,19 @@ computeDzs(const entities::Universe& u,
 Eigen::MatrixX3d
 computeBondVectors(const entities::Universe& u)
 {
-  const entities::AtomTable& atoms = u.atoms();
   const entities::BondGraph& graph = u.graph();
-  const entities::Box& box = u.getBox();
   const size_t nEdges = graph.nrOfEdges();
   Eigen::MatrixX3d vectors(static_cast<Eigen::Index>(nEdges), 3);
-
-  utils::ParallelExceptionGuard guard;
-#pragma omp parallel for schedule(static) if (nEdges > 50000)
-  for (size_t e = 0; e < nEdges; ++e) {
-    guard.run([&]() {
-      Eigen::Vector3d d =
-        atoms.position(graph.edgeTo[e]) - atoms.position(graph.edgeFrom[e]);
-      box.handlePBC(d);
+  forEachBondDisplacement(
+    u,
+    nEdges,
+    [&](const size_t e) {
+      return std::pair<entities::VertexIdx, entities::VertexIdx>(
+        graph.edgeFrom[e], graph.edgeTo[e]);
+    },
+    [&](const size_t e, const Eigen::Vector3d& d) {
       vectors.row(static_cast<Eigen::Index>(e)) = d.transpose();
     });
-  }
-  guard.rethrowIfException();
-
   return vectors;
 }
 
@@ -299,8 +326,7 @@ computeAngles(const entities::Universe& u)
         results[i] = 0.0;
         return;
       }
-      const double cosTheta = std::clamp(vec1.dot(vec2) / denom, -1.0, 1.0);
-      results[i] = std::acos(cosTheta);
+      results[i] = std::atan2(vec1.cross(vec2).norm(), vec1.dot(vec2));
     });
   }
   guard.rethrowIfException();

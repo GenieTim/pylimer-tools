@@ -14,13 +14,14 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.8
     hooks:
+      - id: ruff
+        files: ^(src/pylimer_tools|tests|bin|cmake|docs|examples)/
       - id: ruff-format
-        files: ^(src/pylimer_tools|tests|examples)/
+        files: ^(src/pylimer_tools|tests|bin|cmake|docs|examples)/
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v21.1.8 # the major version that check-cpp-codestyle.yml enforces
     hooks:
       - id: clang-format
-        types_or: [c++, c]
-        files: ^(src/pylimer_tools_cpp|tests/pylimer_tools_cpp)/
+        files: ^(src/pylimer_tools_cpp|tests/pylimer_tools_cpp)/.*\.(cpp|h|hpp|mm)$
         args: [--style=file, --fallback-style=Mozilla]

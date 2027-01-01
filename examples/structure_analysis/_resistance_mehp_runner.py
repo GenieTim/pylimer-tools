@@ -451,7 +451,7 @@ def _run_single_task(
         seed=f"ent_{regime.value}_{seed}",
         crosslinker_type=2,
         entanglement_mode=pt.EntanglementMode.MERGED_LINKS,
-        filter_dangling_and_soluble=True,
+        filtering_mode=pt.EntanglementFilteringMode.OMIT_INACTIVE,
         assume_box_large_enough=False,
     )
     sim_ent = pt.MEHPSimulator(net_ent)

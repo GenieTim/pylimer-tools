@@ -12,7 +12,8 @@ import tempfile
 
 import matplotlib.pyplot as plt
 
-from pylimer_tools_cpp import AtomStyle, DataFileWriter, Universe
+from pylimer_tools.io.read_lammps_output_file import read_data_file
+from pylimer_tools_cpp import AtomStyle, CompressionFormat, DataFileWriter, Universe
 
 random.seed(42)
 
@@ -63,11 +64,38 @@ with tempfile.TemporaryDirectory() as tmpdir:
     print(f"Wrote configured data file: {configured_path.name}")
 
     # %%
-    # Custom Atom Styles
-    # ------------------
-    # Specify custom atom styles and formats before calling ``write_to_file``.
-    # Note that the atom styles ``tdpd`` and ``hybrid`` require specifying a
-    # custom format string.
+    # Native ``hybrid``, ``tdpd``, and Custom Atom Styles
+    # ---------------------------------------------------
+    # ``DataFileWriter`` natively supports composite ``hybrid`` styles via
+    # ``config_atom_styles(...)`` and ``tdpd`` species concentrations via
+    # ``config_tdpd_species_count(...)`` (values ``<= 0`` auto-detect
+    # consecutive ``cc1``, ``cc2``, ... vertex properties). Custom format
+    # strings remain available when you need a non-standard column layout.
+
+    hybrid_writer = DataFileWriter(universe)
+    hybrid_writer.config_include_angles(False)
+    hybrid_writer.config_include_dihedral_angles(False)
+    hybrid_writer.config_include_velocities(False)
+    hybrid_writer.config_atom_styles(
+        [AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.CHARGE]
+    )
+    hybrid_path = out_dir / "hybrid_style_output.data"
+    hybrid_writer.write_to_file(str(hybrid_path))
+    print(f"Wrote native HYBRID data file: {hybrid_path.name}")
+
+    for vertex_idx in range(universe.get_nr_of_atoms()):
+        universe.set_vertex_property(vertex_idx, "cc1", 0.1)
+        universe.set_vertex_property(vertex_idx, "cc2", 0.2)
+
+    tdpd_writer = DataFileWriter(universe)
+    tdpd_writer.config_include_angles(False)
+    tdpd_writer.config_include_dihedral_angles(False)
+    tdpd_writer.config_include_velocities(False)
+    tdpd_writer.config_atom_style(AtomStyle.TDPD)
+    tdpd_writer.config_tdpd_species_count(2)
+    tdpd_path = out_dir / "tdpd_style_output.data"
+    tdpd_writer.write_to_file(str(tdpd_path))
+    print(f"Wrote native TDPD data file: {tdpd_path.name}")
 
     full_writer = DataFileWriter(universe)
     full_writer.config_include_angles(False)
@@ -80,6 +108,32 @@ with tempfile.TemporaryDirectory() as tmpdir:
     full_path = out_dir / "full_style_output.data"
     full_writer.write_to_file(str(full_path))
     print(f"Wrote custom-format FULL data file: {full_path.name}")
+
+    # %%
+    # Compressed Output & Round-Trip Reading
+    # --------------------------------------
+    # With ``CompressionFormat.AUTO`` (the default), ``DataFileWriter`` infers
+    # gzip (``.gz``) or zstd (``.zst``) compression from the output extension,
+    # and ``read_data_file`` auto-detects the format on read.
+
+    comp_writer = DataFileWriter(universe)
+    comp_writer.config_include_angles(False)
+    comp_writer.config_include_dihedral_angles(False)
+    comp_writer.config_include_velocities(False)
+    comp_writer.config_atom_style(AtomStyle.BOND)
+    comp_writer.config_compression(CompressionFormat.AUTO)
+    for ext in (".gz", ".zst"):
+        comp_path = out_dir / f"roundtrip_output.data{ext}"
+        try:
+            comp_writer.write_to_file(str(comp_path))
+        except RuntimeError as exc:
+            print(f"Skipping {ext} compression round-trip ({exc})")
+            continue
+        reloaded = read_data_file(str(comp_path))
+        print(
+            f"Round-tripped {comp_path.name}: {reloaded.get_nr_of_atoms()} atoms "
+            f"({comp_path.stat().st_size} bytes)"
+        )
 
     # %%
     # Molecule Indexing Control

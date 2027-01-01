@@ -6,9 +6,9 @@ from pylimer_tools_cpp import Universe
 
 
 class UniverseUsingTestCase(unittest.TestCase):
-    testUniverse: Universe
-    testUniverseSmall: Universe
-    saturatedTestUniverse: Universe
+    universe: Universe
+    small_universe: Universe
+    saturated_universe: Universe
 
     # The system looks like this (in terms of bonds, not 3D placement):
     # 1-2-3-*6
@@ -17,7 +17,7 @@ class UniverseUsingTestCase(unittest.TestCase):
     # 8
     #
     # *4
-    testAtoms = pd.DataFrame(
+    atoms = pd.DataFrame(
         [
             {"id": 1, "nx": 1, "ny": 1, "nz": 1, "type": 1, "x": 1, "y": 1, "z": 1},
             {"id": 2, "nx": 1, "ny": 1, "nz": 1, "type": 1, "x": 2, "y": 1, "z": 1},
@@ -29,7 +29,7 @@ class UniverseUsingTestCase(unittest.TestCase):
             {"id": 8, "nx": 1, "ny": 1, "nz": 1, "type": 1, "x": 2, "y": 2, "z": 2},
         ]
     )
-    testBonds = pd.DataFrame(
+    bonds = pd.DataFrame(
         [
             {"to": 1, "bondFrom": 2},
             {"to": 3, "bondFrom": 2},
@@ -48,7 +48,7 @@ class UniverseUsingTestCase(unittest.TestCase):
 
     *7-*6-5
     """
-    testAtomsSmall = pd.DataFrame(
+    small_atoms = pd.DataFrame(
         [
             {"id": 1, "nx": 1, "ny": 1, "nz": 1, "type": 1, "x": 1, "y": 1, "z": 1},
             {"id": 2, "nx": 1, "ny": 1, "nz": 1, "type": 1, "x": 2, "y": 1, "z": 1},
@@ -58,7 +58,7 @@ class UniverseUsingTestCase(unittest.TestCase):
             {"id": 7, "nx": 1, "ny": 1, "nz": 1, "type": 2, "x": 1, "y": 1, "z": 3},
         ]
     )
-    testBondsSmall = pd.DataFrame(
+    small_bonds = pd.DataFrame(
         [
             {"to": 1, "bondFrom": 2},
             {"to": 3, "bondFrom": 2},
@@ -69,42 +69,42 @@ class UniverseUsingTestCase(unittest.TestCase):
 
     def setUp(self):
         # Universe 1: empy
-        self.emptyUniverse = Universe(10, 10, 10)
+        self.empty_universe = Universe(10, 10, 10)
         # Universe 2: small (5 atoms), barely connected in two chains
-        self.testUniverseSmall = Universe(10, 10, 10)
-        self.testUniverseSmall.add_atoms(
-            self.testAtomsSmall["id"],
-            self.testAtomsSmall["type"],
-            self.testAtomsSmall["x"],
-            self.testAtomsSmall["y"],
-            self.testAtomsSmall["z"],
-            self.testAtomsSmall["nx"],
-            self.testAtomsSmall["ny"],
-            self.testAtomsSmall["nz"],
+        self.small_universe = Universe(10, 10, 10)
+        self.small_universe.add_atoms(
+            self.small_atoms["id"],
+            self.small_atoms["type"],
+            self.small_atoms["x"],
+            self.small_atoms["y"],
+            self.small_atoms["z"],
+            self.small_atoms["nx"],
+            self.small_atoms["ny"],
+            self.small_atoms["nz"],
         )
-        self.testUniverseSmall.add_bonds(
-            self.testBondsSmall["bondFrom"], self.testBondsSmall["to"]
+        self.small_universe.add_bonds(
+            self.small_bonds["bondFrom"], self.small_bonds["to"]
         )
         # Universe 3: very unsaturated
-        self.testUniverse = Universe(10, 10, 10)
-        self.testUniverse.add_atoms(
-            self.testAtoms["id"],
-            self.testAtoms["type"],
-            self.testAtoms["x"],
-            self.testAtoms["y"],
-            self.testAtoms["z"],
-            self.testAtoms["nx"],
-            self.testAtoms["ny"],
-            self.testAtoms["nz"],
+        self.universe = Universe(10, 10, 10)
+        self.universe.add_atoms(
+            self.atoms["id"],
+            self.atoms["type"],
+            self.atoms["x"],
+            self.atoms["y"],
+            self.atoms["z"],
+            self.atoms["nx"],
+            self.atoms["ny"],
+            self.atoms["nz"],
         )
-        self.testUniverse.add_bonds(self.testBonds["bondFrom"], self.testBonds["to"])
+        self.universe.add_bonds(self.bonds["bondFrom"], self.bonds["to"])
         # an additional larger test universe where the stoichiometric imbalance is < 1
         # even when imposing a crosslinker functionality of 1
         # in essence, it is one loop around 4 plus a connection to 6.
-        self.saturatedTestUniverse = Universe(10, 10, 10)
-        self.testAtomsSaturated = pd.concat(
+        self.saturated_universe = Universe(10, 10, 10)
+        self.saturated_atoms = pd.concat(
             [
-                self.testAtoms,
+                self.atoms,
                 pd.DataFrame(
                     [
                         {
@@ -231,9 +231,9 @@ class UniverseUsingTestCase(unittest.TestCase):
                 ),
             ]
         )
-        self.testBondsSaturated = pd.concat(
+        self.saturated_bonds = pd.concat(
             [
-                self.testBonds,
+                self.bonds,
                 pd.DataFrame(
                     [
                         {"to": 9, "bondFrom": 4},
@@ -254,23 +254,23 @@ class UniverseUsingTestCase(unittest.TestCase):
                 ),
             ]
         )
-        self.assertIsInstance(self.testAtomsSaturated, pd.DataFrame)
-        self.saturatedTestUniverse = self.addAtomBondData(
-            self.saturatedTestUniverse, self.testAtomsSaturated, self.testBondsSaturated
+        self.assertIsInstance(self.saturated_atoms, pd.DataFrame)
+        self.saturated_universe = self.add_atom_bond_data(
+            self.saturated_universe, self.saturated_atoms, self.saturated_bonds
         )
 
-    def addAtomBondData(
-        self, universe: Universe, atomData: pd.DataFrame, bondData: pd.DataFrame
+    def add_atom_bond_data(
+        self, universe: Universe, atom_data: pd.DataFrame, bond_data: pd.DataFrame
     ) -> Universe:
         universe.add_atoms(
-            atomData["id"].tolist(),
-            atomData["type"].tolist(),
-            atomData["x"].tolist(),
-            atomData["y"].tolist(),
-            atomData["z"].tolist(),
-            atomData["nx"].tolist(),
-            atomData["ny"].tolist(),
-            atomData["nz"].tolist(),
+            atom_data["id"].tolist(),
+            atom_data["type"].tolist(),
+            atom_data["x"].tolist(),
+            atom_data["y"].tolist(),
+            atom_data["z"].tolist(),
+            atom_data["nx"].tolist(),
+            atom_data["ny"].tolist(),
+            atom_data["nz"].tolist(),
         )
-        universe.add_bonds(bondData["bondFrom"].tolist(), bondData["to"].tolist())
+        universe.add_bonds(bond_data["bondFrom"].tolist(), bond_data["to"].tolist())
         return universe

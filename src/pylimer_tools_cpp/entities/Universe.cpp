@@ -8,6 +8,7 @@
 #include <cmath>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <random>
 #include <stdexcept>
 #include <tuple>
@@ -45,6 +46,49 @@ namespace {
     return sortedBonds;
   }
 
+  void compactEdgesByMask(
+    BondGraph& graph,
+    const std::vector<uint8_t>& edgeRemoveMask,
+    const std::vector<VertexIdx>* const oldToNewVertices = nullptr)
+  {
+    const size_t oldE = graph.nrOfEdges();
+    const bool hasEdgeTypes = graph.hasEdgeTypes();
+    for (std::pair<const std::string, std::vector<double>>& entry :
+         graph.extraEdgeProps) {
+      std::vector<double>& col = entry.second;
+      size_t writeProp = 0;
+      for (size_t e = 0; e < oldE; ++e) {
+        if (edgeRemoveMask[e] == 0) {
+          col[writeProp++] = col[e];
+        }
+      }
+      col.resize(writeProp);
+    }
+
+    size_t writeE = 0;
+    for (size_t e = 0; e < oldE; ++e) {
+      if (edgeRemoveMask[e] != 0) {
+        continue;
+      }
+      const VertexIdx u = graph.edgeFrom[e];
+      const VertexIdx v = graph.edgeTo[e];
+      graph.edgeFrom[writeE] =
+        (oldToNewVertices != nullptr) ? (*oldToNewVertices)[u] : u;
+      graph.edgeTo[writeE] =
+        (oldToNewVertices != nullptr) ? (*oldToNewVertices)[v] : v;
+      if (hasEdgeTypes) {
+        graph.edgeTypes[writeE] = graph.edgeTypes[e];
+      }
+      ++writeE;
+    }
+    graph.edgeFrom.resize(writeE);
+    graph.edgeTo.resize(writeE);
+    if (hasEdgeTypes) {
+      graph.edgeTypes.resize(writeE);
+    }
+    graph.invalidateCsr();
+  }
+
 } // namespace
 
 Universe::Universe(const double Lx, const double Ly, const double Lz)
@@ -76,19 +120,7 @@ Universe&
 Universe::operator=(const Universe& src)
 {
   if (this != &src) {
-    this->clearCaches();
-    this->state_ = src.state_;
-  }
-  return *this;
-}
-
-Universe&
-Universe::operator=(Universe&& other) noexcept
-{
-  if (this != &other) {
-    this->clearCaches();
-    other.clearCaches();
-    this->state_ = std::move(other.state_);
+    *this = Universe(src);
   }
   return *this;
 }
@@ -106,6 +138,7 @@ Universe::ensureUnique()
 void
 Universe::clearCaches() const
 {
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
   this->cachedChainsWithCrosslinker_.clear();
   this->cachedMolecules_.clear();
 }
@@ -439,39 +472,14 @@ Universe::removeAtoms(const std::vector<AtomId>& ids)
   }
 
   const size_t oldE = graph.nrOfEdges();
-  const bool hasEdgeTypes = graph.hasEdgeTypes();
-  for (std::pair<const std::string, std::vector<double>>& entry :
-       graph.extraEdgeProps) {
-    std::vector<double>& col = entry.second;
-    size_t writeProp = 0;
-    for (size_t oldEIdx = 0; oldEIdx < oldE; ++oldEIdx) {
-      if (removeMask[graph.edgeFrom[oldEIdx]] == 0 &&
-          removeMask[graph.edgeTo[oldEIdx]] == 0) {
-        col[writeProp++] = col[oldEIdx];
-      }
+  std::vector<uint8_t> edgeRemoveMask(oldE, 0);
+  for (size_t e = 0; e < oldE; ++e) {
+    if (removeMask[graph.edgeFrom[e]] != 0 ||
+        removeMask[graph.edgeTo[e]] != 0) {
+      edgeRemoveMask[e] = 1;
     }
-    col.resize(writeProp);
   }
-
-  size_t writeE = 0;
-  for (size_t oldEIdx = 0; oldEIdx < oldE; ++oldEIdx) {
-    const VertexIdx u = graph.edgeFrom[oldEIdx];
-    const VertexIdx v = graph.edgeTo[oldEIdx];
-    if (removeMask[u] != 0 || removeMask[v] != 0) {
-      continue;
-    }
-    graph.edgeFrom[writeE] = oldToNew[u];
-    graph.edgeTo[writeE] = oldToNew[v];
-    if (hasEdgeTypes) {
-      graph.edgeTypes[writeE] = graph.edgeTypes[oldEIdx];
-    }
-    ++writeE;
-  }
-  graph.edgeFrom.resize(writeE);
-  graph.edgeTo.resize(writeE);
-  if (hasEdgeTypes) {
-    graph.edgeTypes.resize(writeE);
-  }
+  compactEdgesByMask(graph, edgeRemoveMask, &oldToNew);
 
   if (!state.angles.empty() || !state.dihedrals.empty()) {
     const std::unordered_set<AtomId> removedIds(ids.begin(), ids.end());
@@ -742,36 +750,7 @@ Universe::removeBonds(const std::vector<AtomId>& atomIdsFrom,
     return;
   }
 
-  const bool hasEdgeTypes = graph.hasEdgeTypes();
-  for (std::pair<const std::string, std::vector<double>>& entry :
-       graph.extraEdgeProps) {
-    std::vector<double>& col = entry.second;
-    size_t writeProp = 0;
-    for (size_t e = 0; e < oldE; ++e) {
-      if (removeMask[e] == 0) {
-        col[writeProp++] = col[e];
-      }
-    }
-    col.resize(writeProp);
-  }
-
-  size_t writeE = 0;
-  for (size_t e = 0; e < oldE; ++e) {
-    if (removeMask[e] == 0) {
-      graph.edgeFrom[writeE] = graph.edgeFrom[e];
-      graph.edgeTo[writeE] = graph.edgeTo[e];
-      if (hasEdgeTypes) {
-        graph.edgeTypes[writeE] = graph.edgeTypes[e];
-      }
-      ++writeE;
-    }
-  }
-  graph.edgeFrom.resize(writeE);
-  graph.edgeTo.resize(writeE);
-  if (hasEdgeTypes) {
-    graph.edgeTypes.resize(writeE);
-  }
-  graph.invalidateCsr();
+  compactEdgesByMask(graph, removeMask);
 }
 
 void
@@ -795,31 +774,7 @@ Universe::removeBondsOfType(const int bondType)
     return;
   }
 
-  for (std::pair<const std::string, std::vector<double>>& entry :
-       graph.extraEdgeProps) {
-    std::vector<double>& col = entry.second;
-    size_t writeProp = 0;
-    for (size_t e = 0; e < oldE; ++e) {
-      if (removeMask[e] == 0) {
-        col[writeProp++] = col[e];
-      }
-    }
-    col.resize(writeProp);
-  }
-
-  size_t writeE = 0;
-  for (size_t e = 0; e < oldE; ++e) {
-    if (removeMask[e] == 0) {
-      graph.edgeFrom[writeE] = graph.edgeFrom[e];
-      graph.edgeTo[writeE] = graph.edgeTo[e];
-      graph.edgeTypes[writeE] = graph.edgeTypes[e];
-      ++writeE;
-    }
-  }
-  graph.edgeFrom.resize(writeE);
-  graph.edgeTo.resize(writeE);
-  graph.edgeTypes.resize(writeE);
-  graph.invalidateCsr();
+  compactEdgesByMask(graph, removeMask);
 }
 
 void
@@ -1580,14 +1535,22 @@ Universe::writeGraphToFile(const std::string& filename) const
 const std::vector<Molecule>&
 Universe::getMolecules(const int atomTypeToOmit) const
 {
-  const std::unordered_map<int, std::vector<Molecule>>::const_iterator it =
-    this->cachedMolecules_.find(atomTypeToOmit);
-  if (it != this->cachedMolecules_.end()) {
-    return it->second;
+  {
+    std::lock_guard<std::mutex> lock(this->cacheMutex_);
+    const std::unordered_map<int, std::vector<Molecule>>::const_iterator it =
+      this->cachedMolecules_.find(atomTypeToOmit);
+    if (it != this->cachedMolecules_.end()) {
+      return it->second;
+    }
   }
-  std::vector<Molecule>& cached = this->cachedMolecules_[atomTypeToOmit];
-  cached = pylimer_tools::topo::getMolecules(*this, atomTypeToOmit);
-  return cached;
+  std::vector<Molecule> computed =
+    pylimer_tools::topo::getMolecules(*this, atomTypeToOmit);
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
+  const std::pair<std::unordered_map<int, std::vector<Molecule>>::iterator,
+                  bool>
+    inserted =
+      this->cachedMolecules_.try_emplace(atomTypeToOmit, std::move(computed));
+  return inserted.first->second;
 }
 
 std::vector<Molecule>
@@ -1605,16 +1568,22 @@ Universe::getMolecules(const std::vector<int>& atomTypesToOmit) const
 const std::vector<Molecule>&
 Universe::getChainsWithCrosslinker(const int crossLinkerType) const
 {
-  const std::unordered_map<int, std::vector<Molecule>>::const_iterator it =
-    this->cachedChainsWithCrosslinker_.find(crossLinkerType);
-  if (it != this->cachedChainsWithCrosslinker_.end()) {
-    return it->second;
+  {
+    std::lock_guard<std::mutex> lock(this->cacheMutex_);
+    const std::unordered_map<int, std::vector<Molecule>>::const_iterator it =
+      this->cachedChainsWithCrosslinker_.find(crossLinkerType);
+    if (it != this->cachedChainsWithCrosslinker_.end()) {
+      return it->second;
+    }
   }
-  std::vector<Molecule>& cached =
-    this->cachedChainsWithCrosslinker_[crossLinkerType];
-  cached =
+  std::vector<Molecule> computed =
     pylimer_tools::topo::getChainsWithCrosslinker(*this, crossLinkerType);
-  return cached;
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
+  const std::pair<std::unordered_map<int, std::vector<Molecule>>::iterator,
+                  bool>
+    inserted = this->cachedChainsWithCrosslinker_.try_emplace(
+      crossLinkerType, std::move(computed));
+  return inserted.first->second;
 }
 
 } // namespace pylimer_tools::entities

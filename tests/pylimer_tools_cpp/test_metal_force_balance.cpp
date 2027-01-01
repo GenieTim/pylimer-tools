@@ -6,6 +6,7 @@
 #include <Eigen/Sparse>
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -263,6 +264,115 @@ TEST_CASE("Metal relaxation step reports convergence of the final solution",
       CHECK_FALSE(aborted.converged);
       CHECK(aborted.solverIterations == 3);
     }
+  }
+}
+
+TEST_CASE("Metal force balance handles uncompressed CSR and spring breaking "
+          "margin",
+          "[Metal][MEHPSimulator]")
+{
+  if (!pcm::isMetalAvailable()) {
+    SKIP("Metal is unavailable on this machine");
+  }
+
+  SECTION("Uncompressed sparse matrix matches compressed solve and SpMV")
+  {
+    Eigen::SparseMatrix<double> A(6, 6);
+    A.reserve(Eigen::VectorXi::Constant(6, 4));
+    for (int i = 0; i < 6; ++i) {
+      A.insert(i, i) = 4.0;
+      if (i + 1 < 6) {
+        A.insert(i, i + 1) = -1.0;
+        A.insert(i + 1, i) = -1.0;
+      }
+    }
+    REQUIRE_FALSE(A.isCompressed());
+
+    Eigen::VectorXd x = Eigen::VectorXd::LinSpaced(18, -1.0, 2.0);
+    const Eigen::VectorXd yCpu = pcm::computeScalarMatrixVector3D_f64(A, x);
+    Eigen::SparseMatrix<double> compressedA = A;
+    compressedA.makeCompressed();
+    const Eigen::VectorXd yRef =
+      pcm::computeScalarMatrixVector3D_f64(compressedA, x);
+    CHECK(yCpu.isApprox(yRef, 1e-12));
+
+    int iters = 0;
+    const Eigen::VectorXd sol =
+      pcm::solveSLEMetalCG3D(A, yRef, 1e-6, 500, iters);
+    CHECK(relativeResidual(compressedA, yRef, sol) <= 1e-5);
+  }
+
+  SECTION("Solutions do not depend on the units of the system")
+  {
+    Eigen::SparseMatrix<double> A(6, 6);
+    for (int i = 0; i < 6; ++i) {
+      A.insert(i, i) = 4.0;
+      if (i + 1 < 6) {
+        A.insert(i, i + 1) = -1.0;
+        A.insert(i + 1, i) = -1.0;
+      }
+    }
+    A.makeCompressed();
+    const double matrixScale = GENERATE(1e-20, 1e-12, 1.0, 1e12);
+    const double lengthScale = GENERATE(1e-9, 1.0, 1e9);
+    CAPTURE(matrixScale, lengthScale);
+    const Eigen::SparseMatrix<double> scaledA = matrixScale * A;
+
+    // without the CPU, which would hide that the GPU failed
+    int iters = 0;
+    const Eigen::VectorXd x3D =
+      lengthScale * Eigen::VectorXd::LinSpaced(18, -1.0, 2.0);
+    const Eigen::VectorXd b3D =
+      pcm::computeScalarMatrixVector3D_f64(scaledA, x3D);
+    for (const int pinnedNode : { -1, 0 }) {
+      CAPTURE(pinnedNode);
+      const Eigen::VectorXd initialX = pinnedNode < 0 ? Eigen::VectorXd() : x3D;
+      CHECK(pcm::solveSLEMetalCG3D(scaledA,
+                                   b3D,
+                                   1e-5,
+                                   500,
+                                   iters,
+                                   initialX,
+                                   false,
+                                   true,
+                                   pinnedNode,
+                                   false)
+              .isApprox(x3D, 1e-4));
+    }
+
+    const Eigen::VectorXd x1D =
+      lengthScale * Eigen::VectorXd::LinSpaced(6, -1.0, 2.0);
+    CHECK(pcm::solveSLEMetalCG(
+            scaledA, scaledA * x1D, 1e-5, 500, iters, {}, false, true, false)
+            .isApprox(x1D, 1e-4));
+  }
+
+  SECTION("Spring breaking uses conservative float32 margin")
+  {
+    // Spring length = 1.0, contour = 1.0 -> weightedLen = 1.0
+    // Threshold just above 1.0 within 1e-4 margin should be flagged
+    Eigen::VectorXd coords(6);
+    coords << 0.0, 0.0, 0.0, 1.0, 0.0, 0.0;
+    const int idxA[1] = { 0 };
+    const int idxB[1] = { 1 };
+    const double offsets[3] = { 0.0, 0.0, 0.0 };
+    const double contours[1] = { 1.0 };
+
+    pcm::SpringRelaxationData data;
+    data.springIndexA = idxA;
+    data.springIndexB = idxB;
+    data.springBoxOffset = offsets;
+    data.springContourLength = contours;
+    data.numSprings = 1;
+    data.breakingThreshold = 1.00005;
+    data.inactiveCutoff = 0.0;
+    data.is2D = false;
+    data.assumeBoxLargeEnough = false;
+
+    const pcm::SpringEvaluationResult res =
+      pcm::evaluateSpringStrainAndInactivityMetal(coords, data);
+    CHECK(res.numBroken == 1);
+    CHECK(res.totalFlagged == 1);
   }
 }
 

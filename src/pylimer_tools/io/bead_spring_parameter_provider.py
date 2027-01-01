@@ -39,27 +39,42 @@ class Parameters:
         :type ureg: UnitRegistry
         :param name: An optional name for this set of parameters.
         :type name: str
-        :raises AssertionError: If any value in the data dictionary is not a Quantity object,
-            or if any of the required parameters is missing.
-        :raises ValueError: If the magnitude of "distance_units" is not 1.
+        :raises TypeError: If any value in the data dictionary is not a Quantity object.
+        :raises ValueError: If any required parameter is missing, has invalid dimensions,
+            or if the magnitude of "distance_units" is not 1.
         """
         data = dict(data)
         for key, value in data.items():
-            assert isinstance(value, Quantity), (
-                f"Invalid value for parameter {key}: {value}"
-            )
+            if not isinstance(value, Quantity):
+                raise TypeError(
+                    f"Invalid value for parameter '{key}': expected pint.Quantity, got {type(value).__name__} ({value!r})"
+                )
 
         # validate parameters
         required_params = ["Mw", "<b>", "<b^2>", "rho"]
         for param in required_params:
-            assert param in data, f"Missing required parameter: {param}"
+            if param not in data:
+                raise ValueError(f"Missing required parameter: {param}")
 
-        assert data["Mw"].check("[mass]/[substance]") or data["Mw"].check("[mass]")
-        assert data["<b>"].check("[length]")
-        assert data["<b^2>"].check("[length] ** 2")
-        assert data["rho"].check("[mass]/[volume]") or data["rho"].check(
-            "[substance]/[volume]"
-        )
+        if not (data["Mw"].check("[mass]/[substance]") or data["Mw"].check("[mass]")):
+            raise ValueError(
+                f"Parameter 'Mw' must have dimensions [mass]/[substance] or [mass], got {data['Mw']}"
+            )
+        if not data["<b>"].check("[length]"):
+            raise ValueError(
+                f"Parameter '<b>' must have dimensions [length], got {data['<b>']}"
+            )
+        if not data["<b^2>"].check("[length] ** 2"):
+            raise ValueError(
+                f"Parameter '<b^2>' must have dimensions [length] ** 2, got {data['<b^2>']}"
+            )
+        if not (
+            data["rho"].check("[mass]/[volume]")
+            or data["rho"].check("[substance]/[volume]")
+        ):
+            raise ValueError(
+                f"Parameter 'rho' must have dimensions [mass]/[volume] or [substance]/[volume], got {data['rho']}"
+            )
 
         # Pint's `.to(quantity)` ignores the magnitude of the quantity
         if "distance_units" in data and data["distance_units"].magnitude != 1:
@@ -76,8 +91,10 @@ class Parameters:
 
         if "C_inf" not in data:
             data["C_inf"] = ureg.Quantity(1.0, "")
-        else:
-            assert data["C_inf"].check("")
+        elif not data["C_inf"].check(""):
+            raise ValueError(
+                f"Parameter 'C_inf' must be dimensionless, got {data['C_inf']}"
+            )
 
         self.data = data
         self.name = name
@@ -115,7 +132,7 @@ class Parameters:
         return 3 * self.get("kb") * self.get("T") / self.get("R02")
 
     def get_sampling_cutoff(self) -> float:
-        cutoff = Quantity(
+        cutoff = self.ureg.Quantity(
             -0.45 * math.log(self.get("Ge").to("MPa").magnitude) + 1.97,
             "nm",
         )
@@ -134,10 +151,11 @@ class Parameters:
         # if the density unit involves a mole, convert to number of beads
         if density.check("[substance]"):
             return (density * self.ureg.avogadro_constant).to_reduced_units().magnitude
-        else:
-            # assert dimensionless density
-            assert density.check("[dimensionless]")
-            return density.magnitude
+        if not density.check("[dimensionless]"):
+            raise ValueError(
+                f"Expected dimensionless bead density after unit reduction, got {density}"
+            )
+        return density.magnitude
 
     def get_base_distance_units(self) -> pint.Quantity:
         return self.get("distance_units")
@@ -215,13 +233,31 @@ def assemble_gaussian_parameters_from_kuhn(
 
     Returns:
     - Parameters: A Parameters object containing the calculated parameters.
+
+    Raises:
+    - ValueError: If any input quantity has incompatible physical dimensions.
     """
     alpha = 3 * math.pi / 8.0
-    assert kuhn_length.check("[length]")
-    assert kuhn_mass.check("[mass]/[substance]")
-    assert density.check("[mass]/[volume]")
-    assert entanglement_modulus.check("[pressure]")
-    assert characteristic_ratio.check("")
+    if not kuhn_length.check("[length]"):
+        raise ValueError(
+            f"Parameter 'kuhn_length' must have dimensions [length], got {kuhn_length}"
+        )
+    if not kuhn_mass.check("[mass]/[substance]"):
+        raise ValueError(
+            f"Parameter 'kuhn_mass' must have dimensions [mass]/[substance], got {kuhn_mass}"
+        )
+    if not density.check("[mass]/[volume]"):
+        raise ValueError(
+            f"Parameter 'density' must have dimensions [mass]/[volume], got {density}"
+        )
+    if not entanglement_modulus.check("[pressure]"):
+        raise ValueError(
+            f"Parameter 'entanglement_modulus' must have dimensions [pressure], got {entanglement_modulus}"
+        )
+    if not characteristic_ratio.check(""):
+        raise ValueError(
+            f"Parameter 'characteristic_ratio' must be dimensionless, got {characteristic_ratio}"
+        )
     return Parameters(
         {
             "R02": alpha * ((kuhn_length / alpha) ** 2),

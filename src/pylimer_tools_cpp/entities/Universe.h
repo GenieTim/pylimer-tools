@@ -2,6 +2,7 @@
 
 #include "Atom.h"
 #include "Box.h"
+#include "CacheMutex.h"
 #include "EntityTypes.h"
 #include "Molecule.h"
 #include "UniverseState.h"
@@ -36,7 +37,7 @@ public:
   Universe(const Universe& src);
   Universe(Universe&& other) noexcept = default;
   Universe& operator=(const Universe& src);
-  Universe& operator=(Universe&& other) noexcept;
+  Universe& operator=(Universe&& other) noexcept = default;
 
   bool operator==(const Universe& other) const;
 
@@ -246,6 +247,7 @@ private:
   UniverseState& ensureUnique();
 
   std::shared_ptr<UniverseState> state_;
+  mutable CacheMutex cacheMutex_{};
   mutable std::unordered_map<int, std::vector<Molecule>>
     cachedChainsWithCrosslinker_{};
   mutable std::unordered_map<int, std::vector<Molecule>> cachedMolecules_{};

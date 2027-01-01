@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <iostream>
 #include <numbers>
+#include <random>
 #include <set>
 #include <tuple>
 #ifdef OPENMP_FOUND
@@ -1299,7 +1300,7 @@ verifyEntanglementInvariants(
     CHECK(dist <= upperCutoff + 1e-12);
 
     Eigen::Vector3d expectedMid = p1 + 0.5 * pbcDelta;
-    box.handlePBC(expectedMid);
+    box.wrapPosition(expectedMid);
     const Eigen::Vector3d actualMid(es.x[static_cast<Eigen::Index>(e)],
                                     es.y[static_cast<Eigen::Index>(e)],
                                     es.z[static_cast<Eigen::Index>(e)]);
@@ -2344,4 +2345,306 @@ TEST_CASE("On-demand entanglement detector matches brute-force completeness on "
     verifyEntanglementInvariants(
       gen.getBox(), cu, esNone, 0.0, upperCutoff, 3.0);
   }
+}
+
+TEST_CASE("detectLoopEntanglements picks true inter-image beads on periodic "
+          "self-linked cycle",
+          "[analysis][EntanglementDetector][regression]")
+{
+  const double L = 20.0;
+  pe::Universe u(L, L, L);
+
+  // Build one contractible ring whose unwrapped copy spans x in [4, 24.5],
+  // linking with its own periodic image shifted by (-L, 0, 0) at (4.5, 10, 10)
+  // vs (4.0, 10, 10) (inter-image distance 0.5). Include a short covalent bond
+  // of length 0.3 far from the crossing so ignoring shift1To2 would falsely
+  // pick those adjacent beads.
+  const std::vector<std::array<double, 3>> rawCoords = {
+    // Left vertical edge of A (z=10, x=4)
+    { 4.0, 4.0, 10.0 },
+    { 4.0, 6.0, 10.0 },
+    { 4.0, 8.0, 10.0 },
+    { 4.0, 10.0, 10.0 }, // vA (index 3, atom ID 4)
+    { 4.0, 12.0, 10.0 },
+    { 4.0, 14.0, 10.0 },
+    { 4.0, 16.0, 10.0 },
+    // Top edge of A (y=16, z=10)
+    { 6.0, 16.0, 10.0 },
+    { 8.0, 16.0, 10.0 },
+    { 10.0, 16.0, 10.0 },
+    { 12.0, 16.0, 10.0 },
+    { 14.0, 16.0, 10.0 },
+    { 16.0, 16.0, 10.0 },
+    // Upper-right edge of A down to upper tether
+    { 16.0, 14.0, 10.0 },
+    { 16.0, 11.0, 10.0 },
+    // Upper tether out to B (y=11, z=10)
+    { 18.0, 11.0, 10.0 },
+    { 20.0, 11.0, 10.0 },
+    { 22.0, 11.0, 10.0 },
+    // Loop B in y=10 plane, piercing A's image at x=24.5 -> 4.5
+    { 22.0, 10.0, 13.0 },
+    { 24.5, 10.0, 13.0 },
+    { 24.5, 10.0, 10.0 }, // vB (index 20, atom ID 21)
+    { 24.5, 10.0, 7.0 },
+    { 22.0, 10.0, 7.0 },
+    // Lower tether back to A (y=9, z=10)
+    { 22.0, 9.0, 10.0 },
+    { 20.0, 9.0, 10.0 },
+    { 18.0, 9.0, 10.0 },
+    { 16.0, 9.0, 10.0 },
+    // Lower-right edge of A down to bottom edge
+    { 16.0, 6.0, 10.0 },
+    { 16.0, 4.0, 10.0 },
+    // Bottom edge of A (y=4, z=10) with a decoy 0.3 covalent bond
+    { 14.0, 4.0, 10.0 },
+    { 12.0, 4.0, 10.0 },
+    { 10.3, 4.0, 10.0 }, // decoy adjacent pair (IDs 32, 33)
+    { 10.0, 4.0, 10.0 },
+    { 8.0, 4.0, 10.0 },
+    { 6.0, 4.0, 10.0 }
+  };
+
+  const size_t n = rawCoords.size();
+  std::vector<pe::AtomId> ids(n);
+  std::vector<int> types(n, 1);
+  std::vector<double> xs(n);
+  std::vector<double> ys(n);
+  std::vector<double> zs(n);
+  std::vector<int> zeros(n, 0);
+  std::vector<pe::AtomId> bondFrom(n);
+  std::vector<pe::AtomId> bondTo(n);
+  for (size_t i = 0; i < n; ++i) {
+    ids[i] = static_cast<pe::AtomId>(i + 1);
+    double x = rawCoords[i][0];
+    while (x >= L) {
+      x -= L;
+    }
+    xs[i] = x;
+    ys[i] = rawCoords[i][1];
+    zs[i] = rawCoords[i][2];
+    bondFrom[i] = static_cast<pe::AtomId>(i + 1);
+    bondTo[i] = static_cast<pe::AtomId>(((i + 1) % n) + 1);
+  }
+  u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+  u.addBonds(bondFrom, bondTo);
+
+  const pt::LoopEntanglementResult res =
+    pt::detectLoopEntanglements(u,
+                                2,
+                                4,
+                                2.0,
+                                0.0,
+                                pt::LoopCycleMode::MINIMUM_CYCLE_BASIS,
+                                pt::EntanglementFilteringMode::NONE);
+  REQUIRE(res.nrOfCycles == 1);
+  REQUIRE(res.atomPairEntanglements.pairsOfAtoms.size() == 1);
+  REQUIRE(res.minPairDistances.size() == 1);
+  CHECK_THAT(res.minPairDistances[0], Catch::Matchers::WithinAbs(0.5, 1e-6));
+
+  const std::pair<size_t, size_t> pair =
+    res.atomPairEntanglements.pairsOfAtoms[0];
+  const bool matchedCrossing = (pair.first == 4 && pair.second == 21) ||
+                               (pair.first == 21 && pair.second == 4);
+  CHECK(matchedCrossing);
+}
+
+TEST_CASE("detectLoopEntanglements is invariant under periodic translations",
+          "[analysis][EntanglementDetector][regression]")
+{
+  // Two interpenetrating, noisy cubic networks. Many cycles share strands and
+  // straddle the boundary, i.e., are unwrapped from different periodic images.
+  constexpr int kCells = 4;
+  constexpr int kBeadsPerStrand = 5;
+  constexpr double kSpacing = 5.0;
+  constexpr double L = kCells * kSpacing;
+  std::mt19937 rng(20260131);
+  std::uniform_real_distribution<double> noise(-1.1, 1.1);
+
+  std::vector<Eigen::Vector3d> positions;
+  std::vector<int> types;
+  std::vector<pe::AtomId> bondFrom;
+  std::vector<pe::AtomId> bondTo;
+  for (int net = 0; net < 2; ++net) {
+    const size_t firstXlink = positions.size();
+    for (int c = 0; c < kCells * kCells * kCells; ++c) {
+      const Eigen::Vector3d cell(
+        c % kCells, (c / kCells) % kCells, c / (kCells * kCells));
+      const Eigen::Vector3d jitter(noise(rng), noise(rng), noise(rng));
+      positions.push_back(kSpacing * cell + 0.3 * jitter +
+                          Eigen::Vector3d::Constant(0.5 * kSpacing * net));
+      types.push_back(2);
+    }
+    for (int c = 0; c < kCells * kCells * kCells; ++c) {
+      const std::array<int, 3> cell = { c % kCells,
+                                        (c / kCells) % kCells,
+                                        c / (kCells * kCells) };
+      const Eigen::Vector3d start =
+        positions[firstXlink + static_cast<size_t>(c)];
+      for (size_t axis = 0; axis < 3; ++axis) {
+        std::array<int, 3> target = cell;
+        target[axis] = (cell[axis] + 1) % kCells;
+        const size_t targetIdx =
+          firstXlink + static_cast<size_t>(
+                         target[0] + kCells * (target[1] + kCells * target[2]));
+        Eigen::Vector3d step = positions[targetIdx] - start;
+        step -= L * (step / L).array().round().matrix();
+        pe::AtomId previous =
+          static_cast<pe::AtomId>(firstXlink + static_cast<size_t>(c) + 1);
+        for (int b = 1; b <= kBeadsPerStrand; ++b) {
+          const Eigen::Vector3d jitter(noise(rng), noise(rng), noise(rng));
+          positions.push_back(
+            start + step * static_cast<double>(b) / (kBeadsPerStrand + 1) +
+            jitter);
+          types.push_back(1);
+          const pe::AtomId current = static_cast<pe::AtomId>(positions.size());
+          bondFrom.push_back(previous);
+          bondTo.push_back(current);
+          previous = current;
+        }
+        bondFrom.push_back(previous);
+        bondTo.push_back(static_cast<pe::AtomId>(targetIdx + 1));
+      }
+    }
+  }
+
+  const pe::Box box(L, L, L);
+  auto detect = [&](const Eigen::Vector3d& translation) {
+    std::vector<std::tuple<int, double, double, double>> atoms;
+    atoms.reserve(positions.size());
+    for (size_t i = 0; i < positions.size(); ++i) {
+      Eigen::Vector3d p = positions[i] + translation;
+      box.wrapPosition(p);
+      atoms.emplace_back(types[i], p.x(), p.y(), p.z());
+    }
+    std::vector<std::pair<pe::AtomId, pe::AtomId>> bonds;
+    bonds.reserve(bondFrom.size());
+    for (size_t i = 0; i < bondFrom.size(); ++i) {
+      bonds.emplace_back(bondFrom[i], bondTo[i]);
+    }
+    return pt::detectLoopEntanglements(
+      buildLoopTestUniverse(box, atoms, bonds), 2, 4);
+  };
+  auto sortedPairs = [](const pt::LoopEntanglementResult& res) {
+    std::set<std::pair<size_t, size_t>> pairs;
+    for (const std::pair<size_t, size_t>& pair :
+         res.atomPairEntanglements.pairsOfAtoms) {
+      pairs.insert(std::minmax(pair.first, pair.second));
+    }
+    return pairs;
+  };
+
+  const pt::LoopEntanglementResult reference = detect(Eigen::Vector3d::Zero());
+  REQUIRE(reference.size() > 10);
+  for (const Eigen::Vector3d& translation :
+       { Eigen::Vector3d(7.3, 0.0, 0.0),
+         Eigen::Vector3d(3.1, 12.7, 5.9),
+         Eigen::Vector3d(11.2, 9.4, 16.8) }) {
+    const pt::LoopEntanglementResult shifted = detect(translation);
+    CHECK(shifted.nrOfCycles == reference.nrOfCycles);
+    CHECK(shifted.nrOfLinkedCyclePairs == reference.nrOfLinkedCyclePairs);
+    CHECK(shifted.size() == reference.size());
+    const bool samePairs = sortedPairs(shifted) == sortedPairs(reference);
+    CHECK(samePairs);
+  }
+}
+
+TEST_CASE("Networks do not depend on the periodic images of the entanglements",
+          "[analysis][EntanglementDetector][MEHPNetwork][regression]")
+{
+  namespace mehp = pylimer_tools::sim::mehp;
+  Eigen::Matrix3d cell = Eigen::Vector3d(14.0, 15.0, 16.0).asDiagonal();
+  const bool triclinic = GENERATE(false, true);
+  if (triclinic) {
+    cell(0, 1) = 4.0;
+    cell(0, 2) = -3.0;
+    cell(1, 2) = 2.0;
+  }
+  const mehp::EntanglementMode mode = GENERATE(
+    mehp::EntanglementMode::MERGED_LINKS, mehp::EntanglementMode::SPRING);
+  CAPTURE(triclinic, static_cast<int>(mode));
+
+  const pe::Box box(cell);
+  mehp::CrosslinkerUniverse cu =
+    buildSyntheticCrosslinkerUniverse(box, 40, 80, 20);
+  for (size_t i = 0; i < cu.xlinkX.size(); ++i) {
+    // avoid strands of exactly half a box length, whose image is ambiguous
+    cu.xlinkX[i] += 1.1e-3 * static_cast<double>(i);
+    cu.xlinkY[i] += 1.3e-3 * static_cast<double>(i);
+    cu.xlinkZ[i] += 1.7e-3 * static_cast<double>(i);
+  }
+  const pt::StrandPairEntanglements sampled =
+    pt::randomlyFindEntanglementsOnDemand(
+      box, cu, 60, 2.0, 0.0, 30, 3.0, "image_invariance", false);
+  REQUIRE(sampled.size() >= 30);
+
+  const auto isInside = [](const pe::Box& b, const Eigen::Vector3d& position) {
+    const Eigen::Vector3d frac = b.toFractional(position);
+    return frac.minCoeff() >= -1e-12 && frac.maxCoeff() <= 1.0 + 1e-12;
+  };
+  const auto build = [&](const pe::Box& targetBox,
+                         const pt::StrandPairEntanglements& entanglements) {
+    mehp::CrosslinkerUniverse translated = cu;
+    const Eigen::Vector3d origin = targetBox.getOrigin();
+    for (size_t i = 0; i < translated.xlinkX.size(); ++i) {
+      translated.xlinkX[i] += origin.x();
+      translated.xlinkY[i] += origin.y();
+      translated.xlinkZ[i] += origin.z();
+    }
+    const mehp::MEHPNetwork net = mehp::MEHPNetwork::fromCrosslinkerUniverse(
+      targetBox, translated, entanglements, mode);
+    bool allInside = true;
+    for (Eigen::Index i = 0; i < net.coordinates.size(); i += 3) {
+      allInside =
+        allInside && isInside(targetBox, net.coordinates.segment<3>(i));
+    }
+    CHECK(allInside);
+    CHECK(targetBox.isValidOffset(net.springBoxOffset));
+    return net;
+  };
+  const auto springVectors = [](const mehp::MEHPNetwork& net) {
+    return net.evaluateSpringVectors(
+      Eigen::VectorXd::Zero(net.coordinates.size()));
+  };
+  // move each entanglement to another image, and all to another origin
+  const auto displace = [&](const Eigen::Vector3d& origin) {
+    pt::StrandPairEntanglements result = sampled;
+    for (Eigen::Index e = 0; e < result.x.size(); ++e) {
+      const Eigen::Vector3d shift =
+        origin + box.getImageOffset(static_cast<int>(e % 5) - 2,
+                                    static_cast<int>(e % 3) - 1,
+                                    static_cast<int>(e % 7) - 3);
+      result.x[e] += shift.x();
+      result.y[e] += shift.y();
+      result.z[e] += shift.z();
+      result.position1.segment<3>(3 * e) += shift;
+      result.position2.segment<3>(3 * e) += shift;
+    }
+    return result;
+  };
+
+  bool sampledInside = true;
+  for (Eigen::Index e = 0; e < sampled.x.size(); ++e) {
+    sampledInside =
+      sampledInside &&
+      isInside(box, Eigen::Vector3d(sampled.x[e], sampled.y[e], sampled.z[e]));
+  }
+  CHECK(sampledInside);
+
+  mehp::MEHPNetwork reference = build(box, sampled);
+  const Eigen::VectorXd expected = springVectors(reference);
+  const pe::Box shiftedBox(cell, Eigen::Vector3d(103.0, -41.0, 7.5));
+  mehp::MEHPNetwork shifted =
+    build(shiftedBox, displace(shiftedBox.getOrigin()));
+  CHECK(springVectors(build(box, displace(Eigen::Vector3d::Zero())))
+          .isApprox(expected, 1e-10));
+  CHECK(springVectors(shifted).isApprox(expected, 1e-10));
+
+  // the same for slip-links added to an existing network
+  reference = mehp::MEHPNetwork::fromCrosslinkerUniverse(box, cu);
+  mehp::MEHPNetwork other = reference;
+  reference.addSlipLinks(sampled);
+  other.addSlipLinks(displace(Eigen::Vector3d::Zero()));
+  CHECK(springVectors(other).isApprox(springVectors(reference), 1e-10));
+  CHECK(other.box.isValidOffset(other.springBoxOffset));
 }

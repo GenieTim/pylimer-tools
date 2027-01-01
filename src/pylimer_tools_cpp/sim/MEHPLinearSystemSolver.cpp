@@ -1,4 +1,5 @@
 #include "MEHPLinearSystemSolver.h"
+#include "MEHPNetworkInternal.h"
 #ifdef USE_METAL
 #include "MetalForceBalanceSolver.h"
 #endif
@@ -25,7 +26,28 @@
 
 namespace pylimer_tools::sim::mehp {
 
+using detail::isEffectivelyZeroRhs;
+
 namespace {
+
+  /** @brief Throw if a (resolved) solver does not exist in this build. */
+  void requireSupportedSolver(const SLESolver solver)
+  {
+    INVALIDARG_EXP_IFN(
+      solver != SLESolver::DEFAULT && solver != SLESolver::AUTO &&
+        std::ranges::find(allSLESolvers, solver) != allSLESolvers.end(),
+      "Unsupported SLESolver enumerator.");
+#ifndef USE_METAL
+    RUNTIME_EXP_IFN(solver != SLESolver::METAL_CG,
+                    "Metal acceleration is not enabled in this build.");
+#endif
+#ifndef __APPLE__
+    INVALIDARG_EXP_IFN(solver != SLESolver::ACCELERATE_LLT &&
+                         solver != SLESolver::ACCELERATE_LDLT,
+                       std::string(SLESolverNames[solver]) +
+                         " solver is only available on Apple platforms.");
+#endif
+  }
 
   /**
    * @brief Resolve DEFAULT and AUTO to a concrete solver.
@@ -309,6 +331,25 @@ namespace {
     }
   }
 
+  [[nodiscard]] double computeZeroRhsTolerance(
+    const Eigen::SparseMatrix<double>& sysMatrix,
+    const Eigen::VectorXd& origCoords)
+  {
+    const Eigen::VectorXd diagonal = sysMatrix.diagonal();
+    return detail::computeZeroRhsTolerance(
+      detail::maxAbsCoeffOrZero(diagonal),
+      detail::maxAbsCoeffOrZero(origCoords));
+  }
+
+  [[nodiscard]] Eigen::VectorXd makeZeroDisplacementCoordinates(
+    const Eigen::VectorXd& origCoords,
+    const Eigen::Index nLinks,
+    const bool is2D)
+  {
+    Eigen::MatrixX3d zeros = Eigen::MatrixX3d::Zero(nLinks, 3);
+    return packMatrixX3ToCoordinates(zeros, origCoords, nLinks, is2D);
+  }
+
   template<typename SolverType>
   [[nodiscard]] Eigen::VectorXd solveDirectScalar(
     SolverType& solver,
@@ -321,11 +362,6 @@ namespace {
     const SLESolver effectiveSolverChoice,
     ExitReason& exitReason)
   {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     // the Laplacian is singular; solve the equivalent positive definite system
     std::vector<std::vector<size_t>> components;
     pylimer_tools::utils::computeConnectedComponents(sysMatrix, components);
@@ -373,11 +409,6 @@ namespace {
     size_t& iterationsDone,
     ExitReason& exitReason)
   {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     solver.setTolerance(residualReduction);
     solver.setMaxIterations(maxIterations);
     solver.compute(sysMatrix);
@@ -419,11 +450,6 @@ namespace {
     size_t& iterationsDone,
     ExitReason& exitReason)
   {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
     Eigen::MatrixX3d sol(nLinks, 3);
     const int numCols = is2D ? 2 : 3;
@@ -528,6 +554,7 @@ namespace {
     const Eigen::VectorXd& origCoords,
     const Eigen::Index nLinks,
     const bool is2D,
+    const double zeroRhsTol,
     const double residualReduction,
     const int maxIterations,
     const int cgFallbackMaxIterations,
@@ -536,11 +563,6 @@ namespace {
     size_t& iterationsDone,
     ExitReason& exitReason)
   {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     const int numCols = is2D ? 2 : 3;
     const Eigen::MatrixX3d rhs = unpackVectorToMatrixX3(constants, nLinks);
     Eigen::MatrixX3d sol = unpackVectorToMatrixX3(initialSolution, nLinks);
@@ -550,13 +572,11 @@ namespace {
                              ? std::min(maxIterations, cgFallbackMaxIterations)
                              : maxIterations;
 
-    // mere round-off counts as a vanishing right hand side
-    constexpr double zeroRhsTolerance = 1e-15;
     const pylimer_tools::utils::BlockCgResult cg =
       is2D ? pylimer_tools::utils::solveBlockJacobiCg<2>(
-               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTolerance)
+               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTol)
            : pylimer_tools::utils::solveBlockJacobiCg<3>(
-               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTolerance);
+               sysMatrix, rhs, sol, targetTol, cgMaxIters, zeroRhsTol);
 
     bool anyNoConvergence = !cg.allConverged;
     iterationsDone += cg.iterations;
@@ -591,11 +611,6 @@ namespace {
     size_t& iterationsDone,
     ExitReason& exitReason)
   {
-    if (constants.isZero(1e-9)) {
-      exitReason = ExitReason::X_TOLERANCE;
-      return Eigen::VectorXd::Zero(constants.size());
-    }
-
     const int numCols = is2D ? 2 : 3;
     const Eigen::MatrixXd rhs =
       unpackVectorToMatrixX3(constants, nLinks).leftCols(numCols);
@@ -632,13 +647,14 @@ namespace {
 #ifdef USE_METAL
   [[nodiscard]] SpringRelaxationData buildMetalSpringRelaxationData(
     const MEHPNetwork& net,
+    const Eigen::VectorXd& activeSpringOffsets,
     const MEHPLinearSolverConfig& cfg,
     const bool is2D)
   {
     SpringRelaxationData springData;
     springData.springIndexA = net.springIndexA.data();
     springData.springIndexB = net.springIndexB.data();
-    springData.springBoxOffset = net.springBoxOffset.data();
+    springData.springBoxOffset = activeSpringOffsets.data();
     springData.springContourLength = net.springContourLength.data();
     springData.numSprings = net.nrOfSprings;
     springData.breakingThreshold = cfg.springBreakingLength;
@@ -745,6 +761,8 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
     return result;
   }
 
+  requireSupportedSolver(effectiveSolverChoice);
+
 #ifdef USE_METAL
   const bool isMetalSolver = (effectiveSolverChoice == SLESolver::METAL_CG);
   const double initialResidual =
@@ -816,10 +834,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
 
     assembleConstants(net, springOffsets, kappa, is2D, constants);
 
-#ifndef NDEBUG
-    const bool isSelfAdjoint = Eigen::isSelfAdjoint(sysMatrix);
-    assert(isSelfAdjoint);
-#endif
+    assert(pylimer_tools::utils::isSymmetricSparseMatrix(sysMatrix));
 
     const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
     Eigen::VectorXd finalCoordinates;
@@ -849,316 +864,322 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
                                effectiveSolverChoice,
                                result.exitReason);
     };
-    switch (effectiveSolverChoice) {
-      case SLESolver::CONJUGATE_GRADIENT:
-      case SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED: {
-        finalCoordinates = solveConjugateGradientWithFallback(
-          sysMatrix,
-          constants,
-          initialSolution,
-          net.coordinates,
-          nLinks,
-          is2D,
-          this->config.residualReduction,
-          this->config.maxIterations,
-          this->config.cgFallbackMaxIterations,
-          effectiveSolverChoice,
-          result.cgFallbackTriggered,
-          iterationsDone,
-          result.exitReason);
-        break;
-      }
-      case SLESolver::CONJUGATE_GRADIENT_IDENTITY: {
-        Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                                 Eigen::Lower | Eigen::Upper,
-                                 Eigen::IdentityPreconditioner>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY: {
-        Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-                                 Eigen::Lower | Eigen::Upper,
-                                 Eigen::IncompleteCholesky<double>>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT:
-      case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: {
-        Eigen::LeastSquaresConjugateGradient<
-          Eigen::SparseMatrix<double>,
-          Eigen::LeastSquareDiagonalPreconditioner<double>>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: {
-        Eigen::LeastSquaresConjugateGradient<Eigen::SparseMatrix<double>,
-                                             Eigen::IdentityPreconditioner>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::BICGSTAB:
-      case SLESolver::BICGSTAB_DIAGONALIZED: {
-        Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
-                        Eigen::DiagonalPreconditioner<double>>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::BICGSTAB_IDENTITY: {
-        Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
-                        Eigen::IdentityPreconditioner>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::BICGSTAB_INCOMPLETE_LU: {
-        Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
-                        Eigen::IncompleteLUT<double>>
-          solver;
-        finalCoordinates = solveIterativeScalar(solver,
-                                                sysMatrix,
-                                                constants,
-                                                net.coordinates,
-                                                nLinks,
-                                                is2D,
-                                                this->config.residualReduction,
-                                                this->config.maxIterations,
-                                                effectiveSolverChoice,
-                                                iterationsDone,
-                                                result.exitReason);
-        break;
-      }
-      case SLESolver::GRADIENT_DESCENT: {
-        finalCoordinates = solveGradientDescentScalar(
-          [&](const Eigen::VectorXd& bCol,
-              const Eigen::VectorXd& initCol,
-              int& colIterations) {
-            return pylimer_tools::utils::gradientDescent(
-              sysMatrix,
-              bCol,
-              this->config.residualReduction,
-              this->config.maxIterations,
-              colIterations,
-              initCol,
-              -1.0,
-              stopIfInterrupted);
-          },
-          constants,
-          initialSolution,
-          net.coordinates,
-          nLinks,
-          is2D,
-          this->config.maxIterations,
-          iterationsDone,
-          result.exitReason);
-        break;
-      }
-      case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT:
-      case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG: {
-        const bool shortAlpha =
-          (effectiveSolverChoice ==
-           SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT);
-        finalCoordinates = solveGradientDescentScalar(
-          [&](const Eigen::VectorXd& bCol,
-              const Eigen::VectorXd& initCol,
-              int& colIterations) {
-            return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
-              sysMatrix,
-              bCol,
-              this->config.gradientDescentLearningRate,
-              this->config.residualReduction,
-              this->config.maxIterations,
-              colIterations,
-              shortAlpha,
-              initCol,
-              -1.0,
-              stopIfInterrupted);
-          },
-          constants,
-          initialSolution,
-          net.coordinates,
-          nLinks,
-          is2D,
-          this->config.maxIterations,
-          iterationsDone,
-          result.exitReason);
-        break;
-      }
-      case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM: {
-        finalCoordinates = solveGradientDescentScalar(
-          [&](const Eigen::VectorXd& bCol,
-              const Eigen::VectorXd& initCol,
-              int& colIterations) {
-            return pylimer_tools::utils::
-              gradientDescentHeavyBallBarzilaiBorwein(
+    const double zeroRhsTol =
+      computeZeroRhsTolerance(sysMatrix, net.coordinates);
+    if (isEffectivelyZeroRhs(constants, zeroRhsTol)) {
+      result.exitReason = ExitReason::X_TOLERANCE;
+      finalCoordinates =
+        makeZeroDisplacementCoordinates(net.coordinates, nLinks, is2D);
+    } else {
+      switch (effectiveSolverChoice) {
+        case SLESolver::CONJUGATE_GRADIENT:
+        case SLESolver::CONJUGATE_GRADIENT_DIAGONALIZED: {
+          finalCoordinates = solveConjugateGradientWithFallback(
+            sysMatrix,
+            constants,
+            initialSolution,
+            net.coordinates,
+            nLinks,
+            is2D,
+            zeroRhsTol,
+            this->config.residualReduction,
+            this->config.maxIterations,
+            this->config.cgFallbackMaxIterations,
+            effectiveSolverChoice,
+            result.cgFallbackTriggered,
+            iterationsDone,
+            result.exitReason);
+          break;
+        }
+        case SLESolver::CONJUGATE_GRADIENT_IDENTITY: {
+          Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
+                                   Eigen::Lower | Eigen::Upper,
+                                   Eigen::IdentityPreconditioner>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::CONJUGATE_GRADIENT_INCOMPLETE_CHOLESKY: {
+          Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
+                                   Eigen::Lower | Eigen::Upper,
+                                   Eigen::IncompleteCholesky<double>>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT:
+        case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_DIAGONALIZED: {
+          Eigen::LeastSquaresConjugateGradient<
+            Eigen::SparseMatrix<double>,
+            Eigen::LeastSquareDiagonalPreconditioner<double>>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::LEAST_SQUARES_CONJUGATE_GRADIENT_IDENTITY: {
+          Eigen::LeastSquaresConjugateGradient<Eigen::SparseMatrix<double>,
+                                               Eigen::IdentityPreconditioner>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::BICGSTAB:
+        case SLESolver::BICGSTAB_DIAGONALIZED: {
+          Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
+                          Eigen::DiagonalPreconditioner<double>>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::BICGSTAB_IDENTITY: {
+          Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
+                          Eigen::IdentityPreconditioner>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::BICGSTAB_INCOMPLETE_LU: {
+          Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
+                          Eigen::IncompleteLUT<double>>
+            solver;
+          finalCoordinates =
+            solveIterativeScalar(solver,
+                                 sysMatrix,
+                                 constants,
+                                 net.coordinates,
+                                 nLinks,
+                                 is2D,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 effectiveSolverChoice,
+                                 iterationsDone,
+                                 result.exitReason);
+          break;
+        }
+        case SLESolver::GRADIENT_DESCENT: {
+          finalCoordinates = solveGradientDescentScalar(
+            [&](const Eigen::VectorXd& bCol,
+                const Eigen::VectorXd& initCol,
+                int& colIterations) {
+              return pylimer_tools::utils::gradientDescent(
                 sysMatrix,
                 bCol,
-                this->config.gradientDescentLearningRate,
                 this->config.residualReduction,
                 this->config.maxIterations,
                 colIterations,
                 initCol,
                 -1.0,
                 stopIfInterrupted);
-          },
-          constants,
-          initialSolution,
-          net.coordinates,
-          nLinks,
-          is2D,
-          this->config.maxIterations,
-          iterationsDone,
-          result.exitReason);
-        break;
-      }
-      case SLESolver::SIMPLICIAL_LLT: {
-        Eigen::SimplicialLLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirect(solver);
-        break;
-      }
-      case SLESolver::SIMPLICIAL_LDLT: {
-        Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirect(solver);
-        break;
-      }
-      case SLESolver::SPARSE_LU: {
-        Eigen::SparseLU<Eigen::SparseMatrix<double>> solver;
-        finalCoordinates = solveDirect(solver);
-        break;
-      }
-      case SLESolver::SPARSE_QR: {
-        Eigen::SparseQR<Eigen::SparseMatrix<double>, Eigen::COLAMDOrdering<int>>
-          solver;
-        finalCoordinates = solveDirect(solver);
-        break;
-      }
-      case SLESolver::ACCELERATE_LLT:
-      case SLESolver::ACCELERATE_LDLT: {
-#ifdef __APPLE__
-        pylimer_tools::utils::SparseLDLTSolver solver(
-          effectiveSolverChoice == SLESolver::ACCELERATE_LLT
-            ? pylimer_tools::utils::SparseLDLTBackend::ACCELERATE_LLT
-            : pylimer_tools::utils::SparseLDLTBackend::PLATFORM_DEFAULT);
-        finalCoordinates = solveDirect(solver);
-        break;
-#else
-        throw std::invalid_argument(
-          std::string(SLESolverNames[effectiveSolverChoice]) +
-          " solver is only available on Apple platforms.");
-#endif
-      }
-      case SLESolver::AMG_PCG: {
-        finalCoordinates = solveAmgPcg(sysMatrix,
-                                       constants,
-                                       initialSolution,
-                                       net.coordinates,
-                                       nLinks,
-                                       is2D,
-                                       this->config.residualReduction,
-                                       this->config.maxIterations,
-                                       iterationsDone,
-                                       result.exitReason);
-        break;
-      }
-      case SLESolver::METAL_CG: {
-#ifdef USE_METAL
-        if (constants.isZero(1e-9)) {
-          finalCoordinates = Eigen::VectorXd::Zero(constants.size());
-          result.exitReason = ExitReason::X_TOLERANCE;
+            },
+            constants,
+            initialSolution,
+            net.coordinates,
+            nLinks,
+            is2D,
+            this->config.maxIterations,
+            iterationsDone,
+            result.exitReason);
           break;
         }
-        const SpringRelaxationData springData =
-          buildMetalSpringRelaxationData(net, this->config, is2D);
-        const GpuRelaxationStepResult stepResult =
-          runGpuRelaxationStep(sysMatrix,
-                               constants,
-                               this->config.residualReduction,
-                               this->config.maxIterations,
-                               springData,
-                               initialSolution,
-                               /*projectZeroModes=*/true,
-                               /*useJacobi=*/true,
-                               /*pinnedNode=*/-1,
-                               /*enableCpuFallback=*/true);
-
-        iterationsDone += static_cast<size_t>(stepResult.solverIterations);
-        result.exitReason = stepResult.converged ? ExitReason::X_TOLERANCE
-                                                 : ExitReason::MAX_STEPS;
-        hasMetalSpringEval = true;
-        metalTotalFlagged = stepResult.totalFlagged;
-        finalCoordinates = stepResult.solutionCoordinates;
-        break;
-#else
-        throw std::runtime_error(
-          "Metal acceleration is not enabled in this build.");
+        case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT:
+        case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_LONG: {
+          const bool shortAlpha =
+            (effectiveSolverChoice ==
+             SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_SHORT);
+          finalCoordinates = solveGradientDescentScalar(
+            [&](const Eigen::VectorXd& bCol,
+                const Eigen::VectorXd& initCol,
+                int& colIterations) {
+              return pylimer_tools::utils::gradientDescentBarzilaiBorwein(
+                sysMatrix,
+                bCol,
+                this->config.gradientDescentLearningRate,
+                this->config.residualReduction,
+                this->config.maxIterations,
+                colIterations,
+                shortAlpha,
+                initCol,
+                -1.0,
+                stopIfInterrupted);
+            },
+            constants,
+            initialSolution,
+            net.coordinates,
+            nLinks,
+            is2D,
+            this->config.maxIterations,
+            iterationsDone,
+            result.exitReason);
+          break;
+        }
+        case SLESolver::GRADIENT_DESCENT_BARZILAI_BORWEIN_MOMENTUM: {
+          finalCoordinates = solveGradientDescentScalar(
+            [&](const Eigen::VectorXd& bCol,
+                const Eigen::VectorXd& initCol,
+                int& colIterations) {
+              return pylimer_tools::utils::
+                gradientDescentHeavyBallBarzilaiBorwein(
+                  sysMatrix,
+                  bCol,
+                  this->config.gradientDescentLearningRate,
+                  this->config.residualReduction,
+                  this->config.maxIterations,
+                  colIterations,
+                  initCol,
+                  -1.0,
+                  stopIfInterrupted);
+            },
+            constants,
+            initialSolution,
+            net.coordinates,
+            nLinks,
+            is2D,
+            this->config.maxIterations,
+            iterationsDone,
+            result.exitReason);
+          break;
+        }
+        case SLESolver::SIMPLICIAL_LLT: {
+          Eigen::SimplicialLLT<Eigen::SparseMatrix<double>> solver;
+          finalCoordinates = solveDirect(solver);
+          break;
+        }
+        case SLESolver::SIMPLICIAL_LDLT: {
+          Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> solver;
+          finalCoordinates = solveDirect(solver);
+          break;
+        }
+        case SLESolver::SPARSE_LU: {
+          Eigen::SparseLU<Eigen::SparseMatrix<double>> solver;
+          finalCoordinates = solveDirect(solver);
+          break;
+        }
+        case SLESolver::SPARSE_QR: {
+          Eigen::SparseQR<Eigen::SparseMatrix<double>,
+                          Eigen::COLAMDOrdering<int>>
+            solver;
+          finalCoordinates = solveDirect(solver);
+          break;
+        }
+#ifdef __APPLE__
+        case SLESolver::ACCELERATE_LLT:
+        case SLESolver::ACCELERATE_LDLT: {
+          pylimer_tools::utils::SparseLDLTSolver solver(
+            effectiveSolverChoice == SLESolver::ACCELERATE_LLT
+              ? pylimer_tools::utils::SparseLDLTBackend::ACCELERATE_LLT
+              : pylimer_tools::utils::SparseLDLTBackend::PLATFORM_DEFAULT);
+          finalCoordinates = solveDirect(solver);
+          break;
+        }
 #endif
+        case SLESolver::AMG_PCG: {
+          finalCoordinates = solveAmgPcg(sysMatrix,
+                                         constants,
+                                         initialSolution,
+                                         net.coordinates,
+                                         nLinks,
+                                         is2D,
+                                         this->config.residualReduction,
+                                         this->config.maxIterations,
+                                         iterationsDone,
+                                         result.exitReason);
+          break;
+        }
+#ifdef USE_METAL
+        case SLESolver::METAL_CG: {
+          const SpringRelaxationData springData =
+            buildMetalSpringRelaxationData(
+              net, springOffsets, this->config, is2D);
+          const GpuRelaxationStepResult stepResult =
+            runGpuRelaxationStep(sysMatrix,
+                                 constants,
+                                 this->config.residualReduction,
+                                 this->config.maxIterations,
+                                 springData,
+                                 initialSolution,
+                                 /*projectZeroModes=*/true,
+                                 /*useJacobi=*/true,
+                                 /*pinnedNode=*/-1,
+                                 /*enableCpuFallback=*/true);
+
+          iterationsDone += static_cast<size_t>(stepResult.solverIterations);
+          result.exitReason = stepResult.converged ? ExitReason::X_TOLERANCE
+                                                   : ExitReason::MAX_STEPS;
+          hasMetalSpringEval = true;
+          metalTotalFlagged = stepResult.totalFlagged;
+          finalCoordinates = stepResult.solutionCoordinates;
+          break;
+        }
+#endif
+        default:
+          throw std::invalid_argument("Unsupported SLESolver enumerator.");
       }
-      default:
-        throw std::invalid_argument("Unsupported SLESolver enumerator.");
     }
 
     u = finalCoordinates - net.coordinates;
@@ -1225,6 +1246,7 @@ LinearSystemMEHPSolver::solve(MEHPNetwork& net,
 
 #ifdef USE_METAL
     if (isMetalSolver && hasMetalSpringEval && metalTotalFlagged == 0 &&
+        !net.assumeBoxLargeEnough &&
         this->config.simplificationMode ==
           StructureSimplificationMode::NO_SIMPLIFICATION) {
       const double currentResidual =

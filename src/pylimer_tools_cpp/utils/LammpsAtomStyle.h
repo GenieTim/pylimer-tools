@@ -49,7 +49,7 @@ enum class AtomStyle : int
 #undef X
 };
 
-static inline std::string
+inline std::string
 getAtomStyleString(const AtomStyle type)
 {
   switch (type) {
@@ -65,7 +65,7 @@ getAtomStyleString(const AtomStyle type)
   }
 }
 
-static inline std::vector<std::string>
+inline std::vector<std::string>
 getAtomStyleStrings()
 {
   return {
@@ -75,7 +75,7 @@ getAtomStyleStrings()
   };
 }
 
-static inline bool
+inline bool
 tryGetAtomStyleFromString(const std::string_view src, AtomStyle& out)
 {
 #define X(e, s)                                                                \
@@ -88,7 +88,7 @@ tryGetAtomStyleFromString(const std::string_view src, AtomStyle& out)
   return false;
 }
 
-static inline AtomStyle
+inline AtomStyle
 getAtomStyleFromString(const std::string_view src)
 {
   AtomStyle result = AtomStyle::NONE;
@@ -182,17 +182,13 @@ struct AtomFieldDescriptor
 
   AtomFieldDescriptor(std::initializer_list<FieldType> fieldList)
     : fields(fieldList)
-    , hasMoleculeId(std::find(fields.begin(),
-                              fields.end(),
-                              FieldType::MOLECULE_ID) != fields.end())
+    , hasMoleculeId(std::ranges::contains(fields, FieldType::MOLECULE_ID))
   {
   }
 
   explicit AtomFieldDescriptor(std::vector<FieldType> fieldList)
     : fields(std::move(fieldList))
-    , hasMoleculeId(std::find(fields.begin(),
-                              fields.end(),
-                              FieldType::MOLECULE_ID) != fields.end())
+    , hasMoleculeId(std::ranges::contains(fields, FieldType::MOLECULE_ID))
   {
   }
 };
@@ -439,7 +435,7 @@ buildHybridAtomStyleDescriptor(const std::span<const AtomStyle> subStyles)
       if (isBaseOrImageField(field)) {
         continue;
       }
-      if (std::find(fields.begin(), fields.end(), field) == fields.end()) {
+      if (!std::ranges::contains(fields, field)) {
         fields.push_back(field);
       }
     }

@@ -45,6 +45,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 )
 import pylimer_tools_cpp as pt  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
+    EntanglementFilteringMode,
     EntanglementMode,
     HookeanForceEvaluator,
     MCUniverseGenerator,
@@ -305,9 +306,11 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
         entanglement_mode=EntanglementMode.MERGED_LINKS,
         crosslinker_type=2,
         seed=f"ent_shear_{seed}",
-        filter_dangling_and_soluble=True,
+        filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
     )
-    sim_ent_fixed_eq = MEHPSimulator(sim_ent_base.get_network(), hookean_eval, False)
+    sim_ent_fixed_eq = MEHPSimulator(
+        sim_ent_base.get_network(), hookean_eval, is_2d=False
+    )
     sim_ent_fixed_eq.run(lin_cfg)
     g_ent_fixed = (
         gamma_conv * float(np.sum(sim_ent_fixed_eq.get_gamma_factors(r02))) / vol
@@ -322,7 +325,9 @@ def _run_single_seed(seed: int) -> Dict[str, Any]:
     slip_cfg.method = SlipLinkRelaxationMethod.ANDERSON_ACCELERATED
     slip_cfg.max_nr_of_steps = 100000
     slip_cfg.xtol = 1e-7
-    sim_ent_slide_eq = MEHPSimulator(sim_ent_base.get_network(), hookean_eval, False)
+    sim_ent_slide_eq = MEHPSimulator(
+        sim_ent_base.get_network(), hookean_eval, is_2d=False
+    )
     sim_ent_slide_eq.run(slip_cfg)
     g_ent_slide = (
         gamma_conv * float(np.sum(sim_ent_slide_eq.get_gamma_factors(r02))) / vol

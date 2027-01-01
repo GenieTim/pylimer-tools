@@ -143,7 +143,7 @@ def _create_equilibrated_dpd(
         slipspring_bond_type=9,
         seed=f"shear_dpd_{seed}_{spec.condition.value}",
     )
-    dpd.assume_box_large_enough()
+    dpd.config_assume_box_large_enough()
     dpd.config_a(_DPD_A)
     dpd.config_sigma(_DPD_SIGMA)
     dpd.config_spring_constant(_SPRING_K)

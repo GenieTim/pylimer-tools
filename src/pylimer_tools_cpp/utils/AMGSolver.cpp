@@ -48,10 +48,14 @@ namespace {
   /**
    * @brief Temporarily cap OpenMP threads for amgcl operations to avoid
    * thread-spawn / E-core straggler overhead on small/coarse AMG levels.
+   *
+   * Only active on OpenMP >= 4.0 POSIX runtimes where nthreads-var is strictly
+   * thread-local; disabled on MSVC / OpenMP 2.0 where omp_set_num_threads()
+   * mutates process-global state and races across concurrent threads.
    */
   struct ScopedOmpThreads
   {
-#ifdef OPENMP_FOUND
+#if defined(OPENMP_FOUND) && (_OPENMP >= 201307) && !defined(_MSC_VER)
     bool active = false;
     int prevMax = 1;
 
@@ -128,8 +132,12 @@ namespace {
     void forEachRow(const Vector& x, const RowFn& fn) const
     {
       const ptrdiff_t n = this->diagonal.size();
+      const int nThreads = selectAmgThreads(static_cast<Eigen::Index>(n));
 #ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(static) if (this->regularized->nnz > 20000)
+#pragma omp parallel for schedule(static)                                      \
+  num_threads(nThreads) if (this->regularized->nnz > 20000)
+#else
+      (void)nThreads;
 #endif
       for (ptrdiff_t i = 0; i < n; ++i) {
         fn(i, this->rowTimes(i, x));
@@ -513,7 +521,8 @@ struct AMGSolver::Impl
     return componentOffsets_.empty() ? 0 : componentOffsets_.size() - 1;
   }
 
-  void applyVcycle(const Eigen::MatrixXd& R, Eigen::MatrixXd& Z) const
+  void applyVcycle(const Eigen::Ref<const Eigen::MatrixXd>& R,
+                   Eigen::Ref<Eigen::MatrixXd> Z) const
   {
     INVALIDARG_EXP_IFN(
       isComputed_, "AMGSolver::compute() must be called before applyVcycle");
@@ -523,9 +532,9 @@ struct AMGSolver::Impl
                        "Residual matrix contains non-finite values");
 
     const Eigen::Index cols = R.cols();
-    if (Z.rows() != n_ || Z.cols() != cols) {
-      Z.resize(n_, cols);
-    }
+    INVALIDARG_EXP_IFN(
+      Z.rows() == n_ && Z.cols() == cols,
+      "Preconditioned output matrix Z must match dimensions of matrix A and R");
     if (cols == 0) {
       return;
     }
@@ -553,8 +562,8 @@ struct AMGSolver::Impl
     }
   }
 
-  bool solve(const Eigen::MatrixXd& B,
-             Eigen::MatrixXd& X,
+  bool solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+             Eigen::Ref<Eigen::MatrixXd> X,
              const double tol,
              const int maxIters,
              int& itersDone,
@@ -572,15 +581,16 @@ struct AMGSolver::Impl
 
     itersDone = 0;
     const Eigen::Index cols = B.cols();
+    INVALIDARG_EXP_IFN(
+      X.rows() == n_ && X.cols() == cols,
+      "Solution matrix X must match dimensions of matrix A and RHS B");
     if (cols == 0) {
-      X.resize(n_, 0);
       return true;
     }
 
-    const bool canWarmStart = (X.rows() == n_ && X.cols() == cols &&
-                               X.allFinite() && X.cwiseAbs().maxCoeff() > 0.0);
+    const bool canWarmStart = (X.allFinite() && X.cwiseAbs().maxCoeff() > 0.0);
     if (!canWarmStart) {
-      X = Eigen::MatrixXd::Zero(n_, cols);
+      X.setZero();
     } else {
       zeroIsolatedRows(X);
       if (projectPerComponentZeroModes) {
@@ -636,7 +646,7 @@ struct AMGSolver::Impl
     }
   }
 
-  void zeroIsolatedRows(Eigen::MatrixXd& X) const
+  void zeroIsolatedRows(Eigen::Ref<Eigen::MatrixXd> X) const
   {
     X(isolatedNodes_, Eigen::placeholders::all).setZero();
   }
@@ -661,7 +671,7 @@ struct AMGSolver::Impl
     }
   }
 
-  void projectZeroModes(Eigen::MatrixXd& X) const
+  void projectZeroModes(Eigen::Ref<Eigen::MatrixXd> X) const
   {
     for (Eigen::Index c = 0; c < X.cols(); ++c) {
       projectZeroModesVec(X.col(c).data());
@@ -687,22 +697,23 @@ AMGSolver::compute(const Eigen::SparseMatrix<double>& A)
 }
 
 void
-AMGSolver::applyVcycle(const Eigen::MatrixXd& R, Eigen::MatrixXd& Z) const
+AMGSolver::applyVcycle(const Eigen::Ref<const Eigen::MatrixXd>& R,
+                       Eigen::Ref<Eigen::MatrixXd> Z) const
 {
   impl_->applyVcycle(R, Z);
 }
 
 Eigen::MatrixXd
-AMGSolver::applyVcycle(const Eigen::MatrixXd& R) const
+AMGSolver::applyVcycle(const Eigen::Ref<const Eigen::MatrixXd>& R) const
 {
-  Eigen::MatrixXd Z;
+  Eigen::MatrixXd Z(impl_->n_, R.cols());
   impl_->applyVcycle(R, Z);
   return Z;
 }
 
 bool
-AMGSolver::solve(const Eigen::MatrixXd& B,
-                 Eigen::MatrixXd& X,
+AMGSolver::solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+                 Eigen::Ref<Eigen::MatrixXd> X,
                  const double tol,
                  const int maxIters,
                  int& itersDone,

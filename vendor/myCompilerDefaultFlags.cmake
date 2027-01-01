@@ -3,12 +3,12 @@ include_guard(GLOBAL)
 # ==============================================================================
 # Compiler Optimization and Warning Configuration
 # ==============================================================================
-# This file sets up modern, performance-oriented compiler flags for C++20
+# This file sets up modern, performance-oriented compiler flags for C++23
 # with appropriate warnings and optimization levels per build type.
 # ==============================================================================
 
-# Ensure C++20 standard (redundant but explicit)
-set(CMAKE_CXX_STANDARD 20)
+# Ensure C++23 standard (redundant but explicit)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -88,15 +88,24 @@ if (HIGH_PERFORMANCE)
     if (MSVC)
         target_compile_options(pylimer_compiler_flags INTERFACE /O2)
     else ()
-        # Enable aggressive optimizations, but be careful with -march=native in CI/packaging
+        # Enable aggressive optimizations, but be careful with native flags in CI/packaging
         target_compile_options(pylimer_compiler_flags INTERFACE -O3)
 
-        # Only use -march=native if not cross-compiling and not in CI
-        if (NOT CMAKE_CROSSCOMPILING AND NOT DEFINED ENV{CI})
-            target_compile_options(pylimer_compiler_flags INTERFACE -march=native)
-            message(STATUS "HIGH_PERFORMANCE: Enabled -march=native (detected native compilation)")
+        # On ARM, -mcpu sets both the instruction set and the tuning, while Apple
+        # Clang tunes for the M1 with -march=native. On x86, -mcpu is deprecated
+        # or not supported.
+        if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+            set(_pylimer_native_flag -mcpu=native)
         else ()
-            message(STATUS "HIGH_PERFORMANCE: Skipping -march=native (cross-compilation or CI detected)")
+            set(_pylimer_native_flag -march=native)
+        endif ()
+
+        # Only optimize for this CPU if not cross-compiling and not in CI
+        if (NOT CMAKE_CROSSCOMPILING AND NOT DEFINED ENV{CI})
+            target_compile_options(pylimer_compiler_flags INTERFACE ${_pylimer_native_flag})
+            message(STATUS "HIGH_PERFORMANCE: Enabled ${_pylimer_native_flag} (detected native compilation)")
+        else ()
+            message(STATUS "HIGH_PERFORMANCE: Skipping ${_pylimer_native_flag} (cross-compilation or CI detected)")
         endif ()
     endif ()
     message(STATUS "HIGH_PERFORMANCE: Aggressive optimizations enabled")
@@ -117,8 +126,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
     # Emscripten/WebAssembly/Pyodide-specific optimizations
     message(STATUS "Configuring Emscripten/WebAssembly optimizations")
 
-    # Core WebAssembly flags, shared with externally built vendor projects via
-    # vendorForwardArgs.cmake (which must be included after this file):
+    # Core WebAssembly flags, shared with NLopt (see nlopt.CMakeLists.cmake):
     # - Pyodide ABI: WebAssembly exception handling
     # - Hidden visibility in SIDE_MODULE builds so intra-module calls resolve
     #   directly instead of going through GOT.func / JS stubs[prop] trampolines

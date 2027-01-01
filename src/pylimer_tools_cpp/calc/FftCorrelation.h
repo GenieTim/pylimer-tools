@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 #include <Eigen/Core>
 #include <algorithm>
@@ -60,6 +61,7 @@ accumulatePowerSpectrum(const Eigen::Index numFrames,
   const Eigen::Index numBlocks =
     (numVectors + kVectorsPerBlock - 1) / kVectorsPerBlock;
 
+  utils::ParallelExceptionGuard guard;
 #ifdef OPENMP_FOUND
   const int nThreads = std::min(omp_get_max_threads(),
                                 static_cast<int>(std::min<Eigen::Index>(
@@ -68,49 +70,64 @@ accumulatePowerSpectrum(const Eigen::Index numFrames,
 #endif
   {
     Eigen::FFT<double> fft;
-    Eigen::VectorXcd timeBuf = Eigen::VectorXcd::Zero(fftLen);
-    Eigen::VectorXcd freqBuf(fftLen);
-    Eigen::VectorXd localNorms = Eigen::VectorXd::Zero(numFrames);
-    Eigen::VectorXd localPower = Eigen::VectorXd::Zero(fftLen);
-    Eigen::MatrixXd series(numFrames, 3 * kVectorsPerBlock);
+    Eigen::VectorXcd timeBuf;
+    Eigen::VectorXcd freqBuf;
+    Eigen::VectorXd localNorms;
+    Eigen::VectorXd localPower;
+    Eigen::MatrixXd series;
+    bool hasScratch = false;
+    guard.run([&]() {
+      timeBuf.setZero(fftLen);
+      freqBuf.resize(fftLen);
+      localNorms.setZero(numFrames);
+      localPower.setZero(fftLen);
+      series.resize(numFrames, 3 * kVectorsPerBlock);
+      hasScratch = true;
+    });
 
 #ifdef OPENMP_FOUND
 #pragma omp for schedule(static)
 #endif
     for (Eigen::Index block = 0; block < numBlocks; ++block) {
-      const Eigen::Index firstVector = block * kVectorsPerBlock;
-      const Eigen::Index blockSize =
-        std::min(kVectorsPerBlock, numVectors - firstVector);
-      const Eigen::Index numCols = 3 * blockSize;
-      fillBlock(firstVector, blockSize, series);
-      if (outSquaredNorms != nullptr) {
-        localNorms += series.leftCols(numCols).rowwise().squaredNorm();
-      }
-
-      // Transform two real series a, b at once: the real part of the
-      // autocorrelation of a + ib is the sum of both autocorrelations
-      for (Eigen::Index q = 0; q < numCols; q += 2) {
-        timeBuf.head(numFrames).real() = series.col(q);
-        if (q + 1 < numCols) {
-          timeBuf.head(numFrames).imag() = series.col(q + 1);
-        } else {
-          timeBuf.head(numFrames).imag().setZero();
+      guard.run([&]() {
+        if (!hasScratch) {
+          return;
         }
-        fft.fwd(freqBuf, timeBuf);
-        localPower += freqBuf.cwiseAbs2();
-      }
+        const Eigen::Index firstVector = block * kVectorsPerBlock;
+        const Eigen::Index blockSize =
+          std::min(kVectorsPerBlock, numVectors - firstVector);
+        const Eigen::Index numCols = 3 * blockSize;
+        fillBlock(firstVector, blockSize, series);
+        if (outSquaredNorms != nullptr) {
+          localNorms += series.leftCols(numCols).rowwise().squaredNorm();
+        }
+
+        // Transform two real series a, b at once: the real part of the
+        // autocorrelation of a + ib is the sum of both autocorrelations
+        for (Eigen::Index q = 0; q < numCols; q += 2) {
+          timeBuf.head(numFrames).real() = series.col(q);
+          if (q + 1 < numCols) {
+            timeBuf.head(numFrames).imag() = series.col(q + 1);
+          } else {
+            timeBuf.head(numFrames).imag().setZero();
+          }
+          fft.fwd(freqBuf, timeBuf);
+          localPower += freqBuf.cwiseAbs2();
+        }
+      });
     }
 
 #ifdef OPENMP_FOUND
 #pragma omp critical(pylimer_fft_power_reduce)
 #endif
-    {
+    if (hasScratch) {
       powerSum += localPower;
       if (outSquaredNorms != nullptr) {
         *outSquaredNorms += localNorms;
       }
     }
   }
+  guard.rethrowIfException();
 
   return powerSum;
 }

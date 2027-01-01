@@ -22,7 +22,7 @@ init_pylimer_bound_topo(py::module_&);
 void
 init_pylimer_bound_writers(py::module_&);
 
-PYBIND11_MODULE(pylimer_tools_cpp, m)
+PYBIND11_MODULE(pylimer_tools_cpp, m, py::mod_gil_not_used())
 {
   m.doc() = R"pbdoc(
     pylimer_tools_cpp

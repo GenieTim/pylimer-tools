@@ -6,6 +6,7 @@
 #include "../topo/LoopAnalysis.h"
 #include "../utils/CrosslinkerUniverseStats.h"
 #include "ArrayConversions.h"
+#include "GilRelease.h"
 
 #include <map>
 #include <pybind11/eigen.h>
@@ -13,15 +14,42 @@
 #include <pybind11/operators.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace py = pybind11;
 using namespace pylimer_tools::entities;
+using pylimer_tools::bindings::ArrayLike;
 using pylimer_tools::bindings::bondListToDict;
+using pylimer_tools::bindings::copyToArray;
 using pylimer_tools::bindings::edgeListToDict;
+using pylimer_tools::bindings::makeReadOnly;
+using pylimer_tools::bindings::ReleaseGil;
+using pylimer_tools::bindings::toIntArray;
+using pylimer_tools::bindings::toVector;
 
 namespace {
+
+template<typename T>
+void
+bindCrosslinkerVectorProperty(
+  py::class_<pylimer_tools::sim::mehp::CrosslinkerUniverse, py::smart_holder>&
+    cls,
+  const char* name,
+  std::vector<T> pylimer_tools::sim::mehp::CrosslinkerUniverse::* member)
+{
+  cls.def_property(
+    name,
+    [member](const pylimer_tools::sim::mehp::CrosslinkerUniverse& self)
+      -> py::array_t<T> { return makeReadOnly(copyToArray(self.*member)); },
+    [member, name](pylimer_tools::sim::mehp::CrosslinkerUniverse& self,
+                   const ArrayLike& values) {
+      self.*member = toVector<T>(values, name);
+    });
+}
 
 struct MoleculeIterator
 {
@@ -55,8 +83,7 @@ init_pylimer_bound_molecule(py::module_& m)
        An iterator to iterate through the atoms in :class:`~pylimer_tools_cpp.Molecule`.
   )pbdoc",
                                                  py::module_local())
-    .def("__iter__",
-         [](MoleculeIterator& it) -> MoleculeIterator& { return it; })
+    .def("__iter__", [](py::object self) -> py::object { return self; })
     .def("__next__", &MoleculeIterator::next);
 
   py::native_enum<MoleculeType>(
@@ -211,6 +238,10 @@ init_pylimer_bound_molecule(py::module_& m)
                Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx` to translate them to atom ids, or 
                :meth:`~pylimer_tools_cpp.Molecule.get_bonds` to have that done for you.
                
+            .. note::
+               'edge_from' and 'edge_to' are unsigned 32-bit integers. Convert them, e.g., with
+               ``.astype(np.int64)``, before computing differences or products, which wrap around otherwise.
+
             :return: Dictionary with edge information
             )pbdoc")
     .def(
@@ -221,12 +252,13 @@ init_pylimer_bound_molecule(py::module_& m)
             
             :return: Dictionary with bond information
             )pbdoc")
-    .def("get_atom_types",
-         &Molecule::getAtomTypes,
-         R"pbdoc(
+    .def(
+      "get_atom_types",
+      [](const Molecule& mol) { return toIntArray(mol.getAtomTypes()); },
+      R"pbdoc(
          Query all types (each one for each atom) ordered by atom vertex id.
          
-         :return: A vector of atom types in vertex order
+         :return: A NumPy array of atom types in vertex order
          )pbdoc")
     .def("get_atom_by_vertex_idx",
          &Molecule::getAtomByVertexIdx,
@@ -439,15 +471,20 @@ init_pylimer_bound_molecule(py::module_& m)
     .def(pybind11::self == pybind11::self)
     .def(
       "__getitem__",
-      [](const Molecule& molecule, const size_t index) {
-        if (index >= static_cast<size_t>(molecule.getLength())) {
+      [](const Molecule& molecule, py::ssize_t index) {
+        const py::ssize_t len = static_cast<py::ssize_t>(molecule.getLength());
+        if (index < 0) {
+          index += len;
+        }
+        if (index < 0 || index >= len) {
           throw py::index_error();
         }
-        return molecule[index];
+        return molecule[static_cast<size_t>(index)];
       },
       R"pbdoc(
-       Access an atom by its vertex index.
-  )pbdoc")
+       Access an atom by its vertex index (supports negative indexing).
+  )pbdoc",
+      py::arg("index"))
     .def("__contains__", &Molecule::containsAtom, R"pbdoc(
           Check whether a particular atom is contained in this molecule.
      )pbdoc")
@@ -463,6 +500,20 @@ init_pylimer_bound_molecule(py::module_& m)
        Iterate through the atoms in this molecule.
        No specific order is guaranteed.
   )pbdoc")
+    .def(
+      "__repr__",
+      [](const Molecule& molecule) {
+        std::ostringstream oss;
+        oss << "Molecule(nr_of_atoms=" << molecule.getNrOfAtoms()
+            << ", nr_of_bonds=" << molecule.getNrOfBonds()
+            << ", type=" << static_cast<int>(molecule.getType()) << ")";
+        return oss.str();
+      },
+      R"pbdoc(
+         Return a string representation of this Molecule.
+
+         :return: String representation showing atom count, bond count, and type
+         )pbdoc")
     .def(
       "__copy__",
       [](const Molecule& molecule) { return Molecule(molecule); },
@@ -499,7 +550,7 @@ init_pylimer_bound_molecule(py::module_& m)
            "Strands with both ends connected to the same crosslinker")
     .finalize();
 
-  py::class_<BondLengthStats>(m, "BondLengthStats", R"pbdoc(
+  py::class_<BondLengthStats, py::smart_holder>(m, "BondLengthStats", R"pbdoc(
     Summary statistics for realized bond lengths.
   )pbdoc")
     .def(py::init<>())
@@ -530,6 +581,10 @@ init_pylimer_bound_molecule(py::module_& m)
                               s.maxBondLength);
       },
       [](const py::tuple& t) {
+        if (t.size() != 5) {
+          throw std::invalid_argument(
+            "Invalid state for BondLengthStats! Expected 5 elements.");
+        }
         return BondLengthStats{ t[0].cast<size_t>(),
                                 t[1].cast<double>(),
                                 t[2].cast<double>(),
@@ -537,7 +592,7 @@ init_pylimer_bound_molecule(py::module_& m)
                                 t[4].cast<double>() };
       }));
 
-  py::class_<EndToEndStats>(m, "EndToEndStats", R"pbdoc(
+  py::class_<EndToEndStats, py::smart_holder>(m, "EndToEndStats", R"pbdoc(
     Summary statistics for realized end-to-end distances.
   )pbdoc")
     .def(py::init<>())
@@ -569,53 +624,58 @@ init_pylimer_bound_molecule(py::module_& m)
                               s.meanSquaredEndToEndDistance);
       },
       [](const py::tuple& t) {
+        if (t.size() != 4) {
+          throw std::invalid_argument(
+            "Invalid state for EndToEndStats! Expected 4 elements.");
+        }
         return EndToEndStats{ t[0].cast<size_t>(),
                               t[1].cast<size_t>(),
                               t[2].cast<double>(),
                               t[3].cast<double>() };
       }));
 
-  py::class_<pylimer_tools::sim::mehp::CrosslinkerUniverse, py::smart_holder>(
+  using CrosslinkerUniverse = pylimer_tools::sim::mehp::CrosslinkerUniverse;
+  py::class_<CrosslinkerUniverse, py::smart_holder> cuClass(
     m, "CrosslinkerUniverse", py::module_local(), R"pbdoc(
       A struct representing the topological and spatial state of crosslinkers and strands
       without explicitly instantiating all individual strand beads.
-    )pbdoc")
-    .def(py::init<>(), "Get an instance of this struct")
-    .def_readwrite("xlink_types",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::xlinkTypes)
-    .def_readwrite("xlink_x",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::xlinkX)
-    .def_readwrite("xlink_y",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::xlinkY)
-    .def_readwrite("xlink_z",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::xlinkZ)
-    .def_readwrite(
-      "strands_of_xlink",
-      &pylimer_tools::sim::mehp::CrosslinkerUniverse::strandsOfXlink)
-    .def_readwrite("xlink_chain_id",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::xlinkChainId)
-    .def_readwrite("strand_from",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::strandFrom)
-    .def_readwrite("strand_to",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::strandTo)
-    .def_readwrite(
-      "beads_in_strand",
-      &pylimer_tools::sim::mehp::CrosslinkerUniverse::beadsInStrand)
-    .def_readwrite(
-      "strand_bead_type",
-      &pylimer_tools::sim::mehp::CrosslinkerUniverse::strandBeadType)
-    .def_readwrite(
-      "bead_distance_in_strand",
-      &pylimer_tools::sim::mehp::CrosslinkerUniverse::beadDistanceInStrand)
-    .def_readwrite("mean_squared_bead_distance_in_strand",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::
-                     meanSquaredBeadDistanceInStrand)
-    .def_readwrite("strand_seeds",
-                   &pylimer_tools::sim::mehp::CrosslinkerUniverse::strandSeeds)
+
+      The array properties are read-only copies; assign a whole array to change them.
+    )pbdoc");
+  cuClass.def(py::init<>(), "Get an instance of this struct");
+  bindCrosslinkerVectorProperty(
+    cuClass, "xlink_types", &CrosslinkerUniverse::xlinkTypes);
+  bindCrosslinkerVectorProperty(
+    cuClass, "xlink_x", &CrosslinkerUniverse::xlinkX);
+  bindCrosslinkerVectorProperty(
+    cuClass, "xlink_y", &CrosslinkerUniverse::xlinkY);
+  bindCrosslinkerVectorProperty(
+    cuClass, "xlink_z", &CrosslinkerUniverse::xlinkZ);
+  cuClass.def_readwrite("strands_of_xlink",
+                        &CrosslinkerUniverse::strandsOfXlink);
+  bindCrosslinkerVectorProperty(
+    cuClass, "xlink_chain_id", &CrosslinkerUniverse::xlinkChainId);
+  bindCrosslinkerVectorProperty(
+    cuClass, "strand_from", &CrosslinkerUniverse::strandFrom);
+  bindCrosslinkerVectorProperty(
+    cuClass, "strand_to", &CrosslinkerUniverse::strandTo);
+  bindCrosslinkerVectorProperty(
+    cuClass, "beads_in_strand", &CrosslinkerUniverse::beadsInStrand);
+  bindCrosslinkerVectorProperty(
+    cuClass, "strand_bead_type", &CrosslinkerUniverse::strandBeadType);
+  bindCrosslinkerVectorProperty(cuClass,
+                                "bead_distance_in_strand",
+                                &CrosslinkerUniverse::beadDistanceInStrand);
+  bindCrosslinkerVectorProperty(
+    cuClass,
+    "mean_squared_bead_distance_in_strand",
+    &CrosslinkerUniverse::meanSquaredBeadDistanceInStrand);
+  bindCrosslinkerVectorProperty(
+    cuClass, "strand_seeds", &CrosslinkerUniverse::strandSeeds);
+  cuClass
     .def(
       "classify_strand",
-      [](const pylimer_tools::sim::mehp::CrosslinkerUniverse& self,
-         const size_t strandIdx) {
+      [](const CrosslinkerUniverse& self, const size_t strandIdx) {
         return pylimer_tools::utils::classifyStrand(self, strandIdx);
       },
       py::arg("strand_idx"),
@@ -627,14 +687,13 @@ init_pylimer_bound_molecule(py::module_& m)
     )pbdoc")
     .def(
       "compute_bond_length_stats",
-      [](const pylimer_tools::sim::mehp::CrosslinkerUniverse& self,
-         const Box& box,
-         const int nMcSteps) {
+      [](const CrosslinkerUniverse& self, const Box& box, const int nMcSteps) {
         return pylimer_tools::utils::computeBondLengthStats(
           box, self, nMcSteps);
       },
       py::arg("box"),
       py::arg("n_mc_steps") = 0,
+      ReleaseGil(),
       R"pbdoc(
       Stream over all strands in O(1) strand memory to compute realized bond length statistics.
 
@@ -644,7 +703,7 @@ init_pylimer_bound_molecule(py::module_& m)
     )pbdoc")
     .def(
       "compute_end_to_end_stats",
-      [](const pylimer_tools::sim::mehp::CrosslinkerUniverse& self,
+      [](const CrosslinkerUniverse& self,
          const Box& box,
          const StrandCategory category,
          const int nMcSteps) {
@@ -656,6 +715,7 @@ init_pylimer_bound_molecule(py::module_& m)
                 StrandCategory::NETWORK_STRAND,
                 "StrandCategory.NETWORK_STRAND"),
       py::arg("n_mc_steps") = 0,
+      ReleaseGil(),
       R"pbdoc(
       Stream over strands matching `category` to compute realized end-to-end distance statistics.
       Zero-length strands are included in the count and in the means.
@@ -675,6 +735,7 @@ init_pylimer_bound_molecule(py::module_& m)
     )pbdoc")
     .def("count_atom_types",
          &pylimer_tools::utils::countAtomTypes,
+         ReleaseGil(),
          R"pbdoc(
       Count atoms per atom type in O(N_xlinks + N_strands).
 
@@ -682,6 +743,7 @@ init_pylimer_bound_molecule(py::module_& m)
     )pbdoc")
     .def("count_atoms_by_degree",
          &pylimer_tools::utils::countAtomsByDegree,
+         ReleaseGil(),
          R"pbdoc(
       Count atoms per bond degree in O(N_xlinks + N_strands).
 
@@ -689,6 +751,7 @@ init_pylimer_bound_molecule(py::module_& m)
     )pbdoc")
     .def("determine_effective_functionality_per_type",
          &pylimer_tools::utils::determineEffectiveFunctionalityPerType,
+         ReleaseGil(),
          R"pbdoc(
       Compute effective functionality (mean degree) per atom type in O(N_xlinks + N_strands).
 
@@ -697,12 +760,64 @@ init_pylimer_bound_molecule(py::module_& m)
     .def("compute_strand_bond_counts",
          &pylimer_tools::utils::computeStrandBondCounts,
          py::arg_v("category", StrandCategory::ALL, "StrandCategory.ALL"),
+         ReleaseGil(),
          R"pbdoc(
       Return the number of bonds for each strand matching `category`.
 
       :param category: StrandCategory filter (default: ALL).
       :return: List of bond counts per matching strand.
-    )pbdoc");
+    )pbdoc")
+    .def("__repr__",
+         [](const CrosslinkerUniverse& cu) {
+           std::ostringstream oss;
+           oss << "CrosslinkerUniverse(nr_of_xlinks=" << cu.xlinkTypes.size()
+               << ", nr_of_strands=" << cu.strandFrom.size() << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const CrosslinkerUniverse& cu) {
+        return py::make_tuple(copyToArray(cu.xlinkTypes),
+                              copyToArray(cu.xlinkX),
+                              copyToArray(cu.xlinkY),
+                              copyToArray(cu.xlinkZ),
+                              cu.strandsOfXlink,
+                              copyToArray(cu.xlinkChainId),
+                              copyToArray(cu.strandFrom),
+                              copyToArray(cu.strandTo),
+                              copyToArray(cu.beadsInStrand),
+                              copyToArray(cu.strandBeadType),
+                              copyToArray(cu.beadDistanceInStrand),
+                              copyToArray(cu.meanSquaredBeadDistanceInStrand),
+                              copyToArray(cu.strandSeeds));
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 13) {
+          throw std::invalid_argument(
+            "Invalid state for CrosslinkerUniverse! Expected 13 elements.");
+        }
+        CrosslinkerUniverse cu;
+        cu.xlinkTypes = toVector<int>(t[0].cast<ArrayLike>(), "xlink_types");
+        cu.xlinkX = toVector<double>(t[1].cast<ArrayLike>(), "xlink_x");
+        cu.xlinkY = toVector<double>(t[2].cast<ArrayLike>(), "xlink_y");
+        cu.xlinkZ = toVector<double>(t[3].cast<ArrayLike>(), "xlink_z");
+        cu.strandsOfXlink = t[4].cast<std::vector<std::vector<long int>>>();
+        cu.xlinkChainId =
+          toVector<int>(t[5].cast<ArrayLike>(), "xlink_chain_id");
+        cu.strandFrom =
+          toVector<long int>(t[6].cast<ArrayLike>(), "strand_from");
+        cu.strandTo = toVector<long int>(t[7].cast<ArrayLike>(), "strand_to");
+        cu.beadsInStrand =
+          toVector<int>(t[8].cast<ArrayLike>(), "beads_in_strand");
+        cu.strandBeadType =
+          toVector<int>(t[9].cast<ArrayLike>(), "strand_bead_type");
+        cu.beadDistanceInStrand =
+          toVector<double>(t[10].cast<ArrayLike>(), "bead_distance_in_strand");
+        cu.meanSquaredBeadDistanceInStrand = toVector<double>(
+          t[11].cast<ArrayLike>(), "mean_squared_bead_distance_in_strand");
+        cu.strandSeeds =
+          toVector<uint64_t>(t[12].cast<ArrayLike>(), "strand_seeds");
+        return cu;
+      }));
 
   using pylimer_tools::topo::LoopIntersectionInfo;
 
@@ -718,5 +833,35 @@ init_pylimer_bound_molecule(py::module_& m)
     .def_readonly("edge_2", &LoopIntersectionInfo::edge2)
     .def_readonly("intersection_point",
                   &LoopIntersectionInfo::intersectionPoint)
-    .def_readonly("direction", &LoopIntersectionInfo::direction);
+    .def_readonly("direction", &LoopIntersectionInfo::direction)
+    .def("__repr__",
+         [](const LoopIntersectionInfo& info) -> std::string {
+           std::ostringstream oss;
+           oss << "LoopIntersectionInfo(direction=" << info.direction
+               << ", point=[" << info.intersectionPoint.x() << ", "
+               << info.intersectionPoint.y() << ", "
+               << info.intersectionPoint.z() << "])";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const LoopIntersectionInfo& info) {
+        return py::make_tuple(info.involvedAtoms,
+                              info.edge1,
+                              info.edge2,
+                              info.intersectionPoint,
+                              info.direction);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 5) {
+          throw std::invalid_argument(
+            "Invalid state tuple size for LoopIntersectionInfo (expected 5).");
+        }
+        LoopIntersectionInfo info;
+        info.involvedAtoms = t[0].cast<decltype(info.involvedAtoms)>();
+        info.edge1 = t[1].cast<decltype(info.edge1)>();
+        info.edge2 = t[2].cast<decltype(info.edge2)>();
+        info.intersectionPoint = t[3].cast<decltype(info.intersectionPoint)>();
+        info.direction = t[4].cast<decltype(info.direction)>();
+        return info;
+      }));
 }

@@ -16,8 +16,9 @@ on:
       - "src/**"
       - "examples/**"
       - "requirements.txt"
-      - "setup.py"
+      - "pyproject.toml"
       - "CMakeLists.txt"
+      - "cmake/**"
       - "vendor/**"
       - "bin/make-docs.sh"
       - ".github/workflows/publish-documentation-html.yml"
@@ -56,15 +57,6 @@ jobs:
         with:
           python-version: "3.13"
           cache: "pip"
-
-      # No restore-keys: the build reuses whatever is there, also if it is outdated
-      - name: Cache vendored libraries
-        uses: actions/cache@v6
-        with:
-          path: |
-            ./vendor/nlopt-skbuild-*
-            ./vendor/cereal-skbuild-*
-          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
 
       - name: Cache Sphinx-Gallery outputs
         uses: actions/cache@v6

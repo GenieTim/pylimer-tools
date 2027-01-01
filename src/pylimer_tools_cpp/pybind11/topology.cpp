@@ -2,20 +2,25 @@
 #define PYBIND_ENTANGLEMENT_DETECT_H
 
 #include "../entities/Universe.h"
+#include "../sim/MEHPUtilityStructures.h"
 #include "../topo/EntanglementDetector.h"
 #include "../topo/ResistanceDistanceAnalysis.h"
 #include "../utils/CrosslinkerUniverseStats.h"
+#include "ArrayConversions.h"
 #include "GilRelease.h"
 
 #include <pybind11/eigen.h>
 #include <pybind11/native_enum.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
+#include <stdexcept>
 
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 
 using namespace pylimer_tools::topo::entanglement_detection;
+using pylimer_tools::bindings::defEigenVectorProperty;
 using pylimer_tools::bindings::ReleaseGil;
 
 // namespace pylimer_tools::calc {
@@ -65,7 +70,8 @@ init_pylimer_bound_topo(py::module_& m)
     :param crosslinker_universe: The CrosslinkerUniverse representation.
     :return: Boolean vector of ignored/pruned strands.
   )pbdoc",
-        py::arg("crosslinker_universe"));
+        py::arg("crosslinker_universe"),
+        ReleaseGil());
 
   py::class_<AtomPairEntanglements, py::smart_holder>(
     m, "AtomPairEntanglements", py::module_local(), R"pbdoc(
@@ -80,12 +86,34 @@ init_pylimer_bound_topo(py::module_& m)
                    &AtomPairEntanglements::pairOfAtom,
                    R"pbdoc(
       An index in the pairs_of_atoms if the atom is part of a pair, -1 else.
-    )pbdoc");
-
-  py::class_<StrandPairEntanglements, py::smart_holder>(
-    m, "StrandPairEntanglements", py::module_local(), R"pbdoc(
-      A struct to store sampled entanglements on strands (without requiring an explicit Universe of all beads).
     )pbdoc")
+    .def("__repr__",
+         [](const AtomPairEntanglements& e) -> std::string {
+           std::ostringstream oss;
+           oss << "AtomPairEntanglements(num_pairs=" << e.pairsOfAtoms.size()
+               << ", num_atoms=" << e.pairOfAtom.size() << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const AtomPairEntanglements& e) {
+        return py::make_tuple(e.pairsOfAtoms, e.pairOfAtom);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 2) {
+          throw std::invalid_argument(
+            "Invalid pickle state for AtomPairEntanglements.");
+        }
+        return AtomPairEntanglements(
+          t[0].cast<std::vector<std::pair<size_t, size_t>>>(),
+          t[1].cast<std::vector<long int>>());
+      }));
+
+  py::class_<StrandPairEntanglements, py::smart_holder>
+    strandPairEntanglementsClass(
+      m, "StrandPairEntanglements", py::module_local(), R"pbdoc(
+      A struct to store sampled entanglements on strands (without requiring an explicit Universe of all beads).
+    )pbdoc");
+  strandPairEntanglementsClass
     .def(py::init<>(), "Get an instance of this struct")
     .def_readwrite(
       "strand_idx_1", &StrandPairEntanglements::strandIdx1, R"pbdoc(
@@ -106,40 +134,95 @@ init_pylimer_bound_topo(py::module_& m)
     )pbdoc")
     .def_readwrite("bead_idx_2", &StrandPairEntanglements::beadIdx2, R"pbdoc(
       Bead index along the second strand in [0, beads_in_strand - 1].
-    )pbdoc")
-    .def_readwrite("x", &StrandPairEntanglements::x, R"pbdoc(
-      X-coordinates of the sampled entanglement midpoints.
-    )pbdoc")
-    .def_readwrite("y", &StrandPairEntanglements::y, R"pbdoc(
-      Y-coordinates of the sampled entanglement midpoints.
-    )pbdoc")
-    .def_readwrite("z", &StrandPairEntanglements::z, R"pbdoc(
-      Z-coordinates of the sampled entanglement midpoints.
-    )pbdoc")
-    .def_readwrite("position_1", &StrandPairEntanglements::position1, R"pbdoc(
-      Sampled 3D positions of the first entangled beads.
-    )pbdoc")
-    .def_readwrite("position_2", &StrandPairEntanglements::position2, R"pbdoc(
-      Sampled 3D positions of the second entangled beads.
-    )pbdoc")
-    .def_readwrite(
-      "contour_vector_1", &StrandPairEntanglements::contourVector1, R"pbdoc(
-      Vectors from the start of the first strand to its entangled bead, following the contour
-      (not reduced to the minimum image). They select the periodic image of the entanglement.
-      If empty, the image closest to the straight line between the strand ends is used.
-    )pbdoc")
-    .def_readwrite(
-      "contour_vector_2", &StrandPairEntanglements::contourVector2, R"pbdoc(
-      Same as ``contour_vector_1``, for the second strand.
-    )pbdoc")
-    .def("size", &StrandPairEntanglements::size)
+    )pbdoc");
+  defEigenVectorProperty(
+    strandPairEntanglementsClass,
+    "x",
+    &StrandPairEntanglements::x,
+    "X-coordinates of the sampled entanglement midpoints.");
+  defEigenVectorProperty(
+    strandPairEntanglementsClass,
+    "y",
+    &StrandPairEntanglements::y,
+    "Y-coordinates of the sampled entanglement midpoints.");
+  defEigenVectorProperty(
+    strandPairEntanglementsClass,
+    "z",
+    &StrandPairEntanglements::z,
+    "Z-coordinates of the sampled entanglement midpoints.");
+  defEigenVectorProperty(strandPairEntanglementsClass,
+                         "position_1",
+                         &StrandPairEntanglements::position1,
+                         "Sampled 3D positions of the first entangled beads.");
+  defEigenVectorProperty(strandPairEntanglementsClass,
+                         "position_2",
+                         &StrandPairEntanglements::position2,
+                         "Sampled 3D positions of the second entangled beads.");
+  defEigenVectorProperty(
+    strandPairEntanglementsClass,
+    "contour_vector_1",
+    &StrandPairEntanglements::contourVector1,
+    "Vectors from the start of the first strand to its entangled bead, "
+    "following the contour (not reduced to the minimum image). They select the "
+    "periodic image of the entanglement. If empty, the image closest to the "
+    "straight line between the strand ends is used.");
+  defEigenVectorProperty(
+    strandPairEntanglementsClass,
+    "contour_vector_2",
+    &StrandPairEntanglements::contourVector2,
+    "Same as ``contour_vector_1``, for the second strand.");
+  strandPairEntanglementsClass.def("size", &StrandPairEntanglements::size)
     .def("__len__", &StrandPairEntanglements::size)
     .def("to_atom_pair_entanglements",
          &StrandPairEntanglements::toAtomPairEntanglements,
          py::arg("crosslinker_universe"),
          R"pbdoc(
       Convert the strand pair entanglements to AtomPairEntanglements using the deterministic atom indexing of CrosslinkerUniverse.
-    )pbdoc");
+    )pbdoc",
+         ReleaseGil())
+    .def("__repr__",
+         [](const StrandPairEntanglements& e) -> std::string {
+           std::ostringstream oss;
+           oss << "StrandPairEntanglements(size=" << e.size() << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const StrandPairEntanglements& e) {
+        return py::make_tuple(e.strandIdx1,
+                              e.strandIdx2,
+                              e.alpha1,
+                              e.alpha2,
+                              e.beadIdx1,
+                              e.beadIdx2,
+                              e.x,
+                              e.y,
+                              e.z,
+                              e.position1,
+                              e.position2,
+                              e.contourVector1,
+                              e.contourVector2);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 13) {
+          throw std::invalid_argument(
+            "Invalid pickle state for StrandPairEntanglements.");
+        }
+        StrandPairEntanglements e;
+        e.strandIdx1 = t[0].cast<std::vector<size_t>>();
+        e.strandIdx2 = t[1].cast<std::vector<size_t>>();
+        e.alpha1 = t[2].cast<std::vector<double>>();
+        e.alpha2 = t[3].cast<std::vector<double>>();
+        e.beadIdx1 = t[4].cast<std::vector<size_t>>();
+        e.beadIdx2 = t[5].cast<std::vector<size_t>>();
+        e.x = t[6].cast<Eigen::VectorXd>();
+        e.y = t[7].cast<Eigen::VectorXd>();
+        e.z = t[8].cast<Eigen::VectorXd>();
+        e.position1 = t[9].cast<Eigen::VectorXd>();
+        e.position2 = t[10].cast<Eigen::VectorXd>();
+        e.contourVector1 = t[11].cast<Eigen::VectorXd>();
+        e.contourVector2 = t[12].cast<Eigen::VectorXd>();
+        return e;
+      }));
 
   py::native_enum<pylimer_tools::sim::ChainEquilibrationMode>(
     m, "ChainEquilibrationMode", "enum.Enum", R"pbdoc(
@@ -216,9 +299,11 @@ init_pylimer_bound_topo(py::module_& m)
         py::arg("crosslinker_universe"),
         py::arg("nr_of_samples"),
         py::arg("upper_cutoff"),
+        py::kw_only(),
         py::arg("lower_cutoff") = 0.,
         py::arg("minimum_nr_of_samples") = 0,
-        py::arg("same_strand_cutoff") = 3.,
+        py::arg("same_strand_cutoff") =
+          pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
         py::arg("seed") = "",
         py::arg_v("filtering_mode",
                   EntanglementFilteringMode::OMIT_INACTIVE,
@@ -258,9 +343,11 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg("box"),
     py::arg("nr_of_samples"),
     py::arg("upper_cutoff"),
+    py::kw_only(),
     py::arg("lower_cutoff") = 0.,
     py::arg("minimum_nr_of_samples") = 0,
-    py::arg("same_strand_cutoff") = 3.,
+    py::arg("same_strand_cutoff") =
+      pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
     py::arg("seed") = "",
     py::arg_v("filtering_mode",
               EntanglementFilteringMode::OMIT_INACTIVE,
@@ -300,9 +387,11 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg("universe"),
     py::arg("nr_of_samples"),
     py::arg("upper_cutoff"),
+    py::kw_only(),
     py::arg("lower_cutoff") = 0.0,
     py::arg("minimum_nr_of_samples") = 0,
-    py::arg("same_strand_cutoff") = 3.0,
+    py::arg("same_strand_cutoff") =
+      pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
     py::arg("seed") = "",
     py::arg("crosslinker_type") = 2,
     py::arg("ignore_crosslinks") = true,
@@ -328,9 +417,11 @@ init_pylimer_bound_topo(py::module_& m)
         py::arg("crosslinker_universe"),
         py::arg("nr_of_samples"),
         py::arg("upper_cutoff"),
+        py::kw_only(),
         py::arg("lower_cutoff") = 0.,
         py::arg("minimum_nr_of_samples") = 0,
-        py::arg("same_strand_cutoff") = 3.,
+        py::arg("same_strand_cutoff") =
+          pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
         py::arg("seed") = "",
         py::arg_v("filtering_mode",
                   EntanglementFilteringMode::OMIT_INACTIVE,
@@ -370,9 +461,11 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg("box"),
     py::arg("nr_of_samples"),
     py::arg("upper_cutoff"),
+    py::kw_only(),
     py::arg("lower_cutoff") = 0.,
     py::arg("minimum_nr_of_samples") = 0,
-    py::arg("same_strand_cutoff") = 3.,
+    py::arg("same_strand_cutoff") =
+      pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
     py::arg("seed") = "",
     py::arg_v("filtering_mode",
               EntanglementFilteringMode::OMIT_INACTIVE,
@@ -400,9 +493,11 @@ init_pylimer_bound_topo(py::module_& m)
     py::arg("universe"),
     py::arg("nr_of_samples"),
     py::arg("upper_cutoff"),
+    py::kw_only(),
     py::arg("lower_cutoff") = 0.0,
     py::arg("minimum_nr_of_samples") = 0,
-    py::arg("same_strand_cutoff") = 3.0,
+    py::arg("same_strand_cutoff") =
+      pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
     py::arg("seed") = "",
     py::arg("crosslinker_type") = 2,
     py::arg("ignore_crosslinks") = true,
@@ -446,7 +541,43 @@ init_pylimer_bound_topo(py::module_& m)
     .def_readonly("nr_of_linked_cycle_pairs",
                   &LoopEntanglementResult::nrOfLinkedCyclePairs)
     .def("size", &LoopEntanglementResult::size)
-    .def("__len__", &LoopEntanglementResult::size);
+    .def("__len__", &LoopEntanglementResult::size)
+    .def("__repr__",
+         [](const LoopEntanglementResult& r) -> std::string {
+           std::ostringstream oss;
+           oss << "LoopEntanglementResult(size=" << r.size()
+               << ", nr_of_cycles=" << r.nrOfCycles
+               << ", nr_of_linked_cycle_pairs=" << r.nrOfLinkedCyclePairs
+               << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const LoopEntanglementResult& r) {
+        return py::make_tuple(r.atomPairEntanglements,
+                              r.strandIdx1,
+                              r.strandIdx2,
+                              r.linkingNumbers,
+                              r.minPairDistances,
+                              r.nrOfCycles,
+                              r.nrOfUnsignedIntersections,
+                              r.nrOfLinkedCyclePairs);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 8) {
+          throw std::invalid_argument(
+            "Invalid pickle state for LoopEntanglementResult.");
+        }
+        LoopEntanglementResult r;
+        r.atomPairEntanglements = t[0].cast<AtomPairEntanglements>();
+        r.strandIdx1 = t[1].cast<std::vector<size_t>>();
+        r.strandIdx2 = t[2].cast<std::vector<size_t>>();
+        r.linkingNumbers = t[3].cast<std::vector<int>>();
+        r.minPairDistances = t[4].cast<std::vector<double>>();
+        r.nrOfCycles = t[5].cast<size_t>();
+        r.nrOfUnsignedIntersections = t[6].cast<size_t>();
+        r.nrOfLinkedCyclePairs = t[7].cast<size_t>();
+        return r;
+      }));
 
   m.def("detect_loop_entanglements",
         &detectLoopEntanglements,
@@ -470,7 +601,8 @@ init_pylimer_bound_topo(py::module_& m)
         py::arg("crosslinker_type") = 2,
         py::arg("max_cycle_order") = 8,
         py::arg("upper_cutoff") = -1.0,
-        py::arg("same_strand_cutoff") = 3.0,
+        py::arg("same_strand_cutoff") =
+          pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
         py::arg_v("cycle_mode",
                   LoopCycleMode::MINIMUM_CYCLE_BASIS,
                   "LoopCycleMode.MINIMUM_CYCLE_BASIS"),
@@ -489,6 +621,7 @@ init_pylimer_bound_topo(py::module_& m)
                   const std::vector<size_t>&,
                   const std::vector<double>&,
                   size_t>(),
+         ReleaseGil(),
          R"pbdoc(
            Construct from edge lists (spring_from, spring_to), optional edge weights,
            and optional number of nodes.
@@ -503,6 +636,7 @@ init_pylimer_bound_topo(py::module_& m)
          py::arg("weights") = std::vector<double>{},
          py::arg("num_nodes") = 0)
     .def(py::init<const Eigen::SparseMatrix<double>&>(),
+         ReleaseGil(),
          R"pbdoc(
            Construct from a pre-assembled sparse scalar graph Laplacian matrix L.
 
@@ -510,6 +644,7 @@ init_pylimer_bound_topo(py::module_& m)
          )pbdoc",
          py::arg("L"))
     .def(py::init<const pe::Universe&>(),
+         ReleaseGil(),
          R"pbdoc(
            Construct from a Universe's atom-bond graph.
 
@@ -518,6 +653,7 @@ init_pylimer_bound_topo(py::module_& m)
          py::arg("universe"))
     .def_static("from_matrix",
                 &pylimer_tools::topo::ResistanceDistanceAnalysis::fromMatrix,
+                ReleaseGil(),
                 R"pbdoc(
         Construct a ResistanceDistanceAnalysis instance from a sparse graph Laplacian matrix L.
 
@@ -527,6 +663,7 @@ init_pylimer_bound_topo(py::module_& m)
                 py::arg("L"))
     .def_static("from_universe",
                 &pylimer_tools::topo::ResistanceDistanceAnalysis::fromUniverse,
+                ReleaseGil(),
                 R"pbdoc(
         Construct a ResistanceDistanceAnalysis instance from a Universe's atom-bond graph.
 
@@ -537,6 +674,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def_static(
       "create_linear_chain",
       &pylimer_tools::topo::ResistanceDistanceAnalysis::createLinearChain,
+      ReleaseGil(),
       R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a linear chain of num_nodes nodes.
 
@@ -546,6 +684,7 @@ init_pylimer_bound_topo(py::module_& m)
       py::arg("num_nodes"))
     .def_static("create_ring",
                 &pylimer_tools::topo::ResistanceDistanceAnalysis::createRing,
+                ReleaseGil(),
                 R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a ring graph of num_nodes nodes.
 
@@ -556,6 +695,7 @@ init_pylimer_bound_topo(py::module_& m)
     .def_static(
       "create_complete",
       &pylimer_tools::topo::ResistanceDistanceAnalysis::createComplete,
+      ReleaseGil(),
       R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a complete graph K_N.
 
@@ -565,6 +705,7 @@ init_pylimer_bound_topo(py::module_& m)
       py::arg("num_nodes"))
     .def_static("create_star",
                 &pylimer_tools::topo::ResistanceDistanceAnalysis::createStar,
+                ReleaseGil(),
                 R"pbdoc(
         Create a ResistanceDistanceAnalysis instance for a star graph.
 
@@ -762,7 +903,17 @@ init_pylimer_bound_topo(py::module_& m)
            :return: N x N matrix of commute times
          )pbdoc",
          py::arg("chunk_size") =
-           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE);
+           pylimer_tools::topo::ResistanceDistanceAnalysis::DEFAULT_CHUNK_SIZE)
+    .def("__repr__",
+         [](const pylimer_tools::topo::ResistanceDistanceAnalysis& r)
+           -> std::string {
+           std::ostringstream oss;
+           oss << "ResistanceDistanceAnalysis(nr_of_nodes=" << r.getNrOfNodes()
+               << ", nr_of_edges=" << r.getNrOfEdges()
+               << ", nr_of_connected_components="
+               << r.getNrOfConnectedComponents() << ")";
+           return oss.str();
+         });
 };
 // }
 

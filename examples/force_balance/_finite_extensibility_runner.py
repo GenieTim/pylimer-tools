@@ -38,7 +38,6 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
     ParameterType,
     get_parameters_for_polymer,
 )
-import pylimer_tools_cpp as pt  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
     Box,
     EntanglementMode,
@@ -136,7 +135,7 @@ class SoftenedLangevinForceEvaluator(MEHPForceEvaluator):
       representing sacrificial strand rupture and load transfer.
     """
 
-    l: float
+    kuhn_length: float
     one_over_l: float
     x_c: float
     regularization_mode: RegularizationMode
@@ -149,15 +148,15 @@ class SoftenedLangevinForceEvaluator(MEHPForceEvaluator):
 
     def __init__(
         self,
-        l: float = 1.0,
+        kuhn_length: float = 1.0,
         x_c: float = 0.88,
         regularization_mode: RegularizationMode = RegularizationMode.BOUNDED_SATURATION,
         saturation_factor: float = 0.5,
         scission_width: float = 0.06,
     ) -> None:
         super().__init__()
-        if not math.isfinite(l) or l <= 0.0:
-            raise ValueError("Kuhn segment length l must be finite and positive.")
+        if not math.isfinite(kuhn_length) or kuhn_length <= 0.0:
+            raise ValueError("The Kuhn segment length must be finite and positive.")
         if not (0.1 < x_c < 0.99):
             raise ValueError(
                 "Critical fractional extension x_c must be in (0.1, 0.99)."
@@ -167,8 +166,8 @@ class SoftenedLangevinForceEvaluator(MEHPForceEvaluator):
         if not math.isfinite(scission_width) or scission_width <= 0.0:
             raise ValueError("scission_width must be finite and positive.")
 
-        self.l = float(l)
-        self.one_over_l = 1.0 / self.l
+        self.kuhn_length = float(kuhn_length)
+        self.one_over_l = 1.0 / self.kuhn_length
         self.x_c = float(x_c)
         self.regularization_mode = regularization_mode
         self.saturation_factor = float(saturation_factor)
@@ -183,7 +182,7 @@ class SoftenedLangevinForceEvaluator(MEHPForceEvaluator):
         return False
 
     def get_kappa(self) -> float:
-        return 3.0 / (self.l * self.l)
+        return 3.0 / (self.kuhn_length * self.kuhn_length)
 
     def evaluate_dimensionless_curve(
         self, x: np.ndarray
@@ -485,12 +484,14 @@ def _simulate_part1_seed(
     for tag, topo, u_lams, b_lams in specs:
         net, box_l, vol = _build_pdms_network(topo, seed=seed)
 
-        sim_hook = MEHPSimulator(net, HookeanForceEvaluator(kappa_hook), False)
+        sim_hook = MEHPSimulator(net, HookeanForceEvaluator(kappa_hook), is_2d=False)
         sim_hook.run(linear_cfg)
         g_eq_mpa = float(gamma_conv * np.sum(sim_hook.get_gamma_factors(r02)) / vol)
         w_active = float(sim_hook.get_active_weight_fraction())
 
-        sim_ng = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), False)
+        sim_ng = MEHPSimulator(
+            net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), is_2d=False
+        )
         sim_ng.run(nonlinear_cfg)
 
         out[f"{tag}_g_eq"] = g_eq_mpa
@@ -543,7 +544,7 @@ def _simulate_part2_reg_seed(
 
     net, box_l, _ = _build_pdms_network(NetworkTopology.BIMODAL, seed=seed)
 
-    sim_hook = MEHPSimulator(net, HookeanForceEvaluator(kappa_hook), False)
+    sim_hook = MEHPSimulator(net, HookeanForceEvaluator(kappa_hook), is_2d=False)
     sim_hook.run(linear_cfg)
     res_hook = _run_stepwise_curve(
         sim_hook,
@@ -556,7 +557,9 @@ def _simulate_part2_reg_seed(
         average_axes=True,
     )
 
-    sim_pade = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), False)
+    sim_pade = MEHPSimulator(
+        net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), is_2d=False
+    )
     sim_pade.run(nonlinear_cfg)
     res_pade = _run_stepwise_curve(
         sim_pade,
@@ -570,9 +573,11 @@ def _simulate_part2_reg_seed(
     )
 
     ev_sat = SoftenedLangevinForceEvaluator(
-        l=l_kuhn, x_c=x_c, regularization_mode=RegularizationMode.BOUNDED_SATURATION
+        kuhn_length=l_kuhn,
+        x_c=x_c,
+        regularization_mode=RegularizationMode.BOUNDED_SATURATION,
     )
-    sim_sat = MEHPSimulator(net, ev_sat, False)
+    sim_sat = MEHPSimulator(net, ev_sat, is_2d=False)
     sim_sat.run(nonlinear_cfg)
     res_sat = _run_stepwise_curve(
         sim_sat,
@@ -586,9 +591,11 @@ def _simulate_part2_reg_seed(
     )
 
     ev_sci = SoftenedLangevinForceEvaluator(
-        l=l_kuhn, x_c=x_c, regularization_mode=RegularizationMode.BOND_SCISSION
+        kuhn_length=l_kuhn,
+        x_c=x_c,
+        regularization_mode=RegularizationMode.BOND_SCISSION,
     )
-    sim_sci = MEHPSimulator(net, ev_sci, False)
+    sim_sci = MEHPSimulator(net, ev_sci, is_2d=False)
     sim_sci.run(nonlinear_cfg)
     res_sci = _run_stepwise_curve(
         sim_sci,
@@ -627,7 +634,9 @@ def _run_solver_tolerance_benchmark(
     results: Dict[str, Any] = {}
     for preset in SolverPreset:
         cfg = _make_nonlinear_config(preset)
-        sim = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), False)
+        sim = MEHPSimulator(
+            net, NonGaussianSpringForceEvaluator(1.0, l_kuhn), is_2d=False
+        )
         sim.run(cfg)
         curve = _run_stepwise_curve(
             sim,
@@ -878,10 +887,12 @@ def run_finite_extensibility_study(
     x_curve = np.linspace(0.0, 1.25, 251)
     x_pade = x_curve[x_curve < 0.985]
     ev_sat_ref = SoftenedLangevinForceEvaluator(
-        l=1.0, x_c=x_c, regularization_mode=RegularizationMode.BOUNDED_SATURATION
+        kuhn_length=1.0,
+        x_c=x_c,
+        regularization_mode=RegularizationMode.BOUNDED_SATURATION,
     )
     ev_sci_ref = SoftenedLangevinForceEvaluator(
-        l=1.0, x_c=x_c, regularization_mode=RegularizationMode.BOND_SCISSION
+        kuhn_length=1.0, x_c=x_c, regularization_mode=RegularizationMode.BOND_SCISSION
     )
     _, f_sat_curve = ev_sat_ref.evaluate_dimensionless_curve(x_curve)
     _, f_sci_curve = ev_sci_ref.evaluate_dimensionless_curve(x_curve)

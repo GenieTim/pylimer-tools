@@ -2,6 +2,7 @@
 #ifdef USE_METAL
 #include "./MetalDPDBackend.h"
 #endif
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/PerformanceTimer.h"
 #include "../utils/PeriodicGridUtils.h"
 #include "../utils/StringUtils.h"
@@ -1319,46 +1320,50 @@ DPDSimulator::rebuildVerletList(const Eigen::VectorXd& coords,
           : size_t{ 1 };
       std::vector<std::vector<int32_t>> chunkPartners(nChunks);
 
+      pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
 #pragma omp parallel for schedule(static, 1) if (nChunks > 1)                  \
   num_threads(static_cast<int>(nChunks))
       for (size_t t = 0; t < nChunks; ++t) {
-        const size_t cBegin = (nCells * t) / nChunks;
-        const size_t cEnd = (nCells * (t + 1)) / nChunks;
-        std::vector<int32_t>& localPartners = chunkPartners[t];
-        localPartners.reserve(
-          (this->verletCellOffsets[cEnd] - this->verletCellOffsets[cBegin]) *
-          16);
-        std::vector<size_t> cells;
-        for (size_t c = cBegin; c < cEnd; ++c) {
-          const size_t pStart = this->verletCellOffsets[c];
-          const size_t pEnd = this->verletCellOffsets[c + 1];
-          if (pStart == pEnd) {
-            continue;
-          }
-          collectCells(c, cells);
-          for (size_t p = pStart; p < pEnd; ++p) {
-            const double px = sCoordsPtr[3 * p];
-            const double py = sCoordsPtr[3 * p + 1];
-            const double pz = sCoordsPtr[3 * p + 2];
-            const size_t beforeSize = localPartners.size();
-            const auto addPartnersInRange = [&](const size_t qStart,
-                                                const size_t qEnd) {
-              for (size_t q = qStart; q < qEnd; ++q) {
-                if (withinListCutoff(px, py, pz, q)) {
-                  localPartners.push_back(static_cast<int32_t>(q));
-                }
-              }
-            };
-            addPartnersInRange(p + 1, pEnd);
-            for (const size_t nc : cells) {
-              addPartnersInRange(this->verletCellOffsets[nc],
-                                 this->verletCellOffsets[nc + 1]);
+        exceptionGuard.run([&]() {
+          const size_t cBegin = (nCells * t) / nChunks;
+          const size_t cEnd = (nCells * (t + 1)) / nChunks;
+          std::vector<int32_t>& localPartners = chunkPartners[t];
+          localPartners.reserve(
+            (this->verletCellOffsets[cEnd] - this->verletCellOffsets[cBegin]) *
+            16);
+          std::vector<size_t> cells;
+          for (size_t c = cBegin; c < cEnd; ++c) {
+            const size_t pStart = this->verletCellOffsets[c];
+            const size_t pEnd = this->verletCellOffsets[c + 1];
+            if (pStart == pEnd) {
+              continue;
             }
-            this->verletPairOffsets[p + 1] =
-              static_cast<uint64_t>(localPartners.size() - beforeSize);
+            collectCells(c, cells);
+            for (size_t p = pStart; p < pEnd; ++p) {
+              const double px = sCoordsPtr[3 * p];
+              const double py = sCoordsPtr[3 * p + 1];
+              const double pz = sCoordsPtr[3 * p + 2];
+              const size_t beforeSize = localPartners.size();
+              const auto addPartnersInRange = [&](const size_t qStart,
+                                                  const size_t qEnd) {
+                for (size_t q = qStart; q < qEnd; ++q) {
+                  if (withinListCutoff(px, py, pz, q)) {
+                    localPartners.push_back(static_cast<int32_t>(q));
+                  }
+                }
+              };
+              addPartnersInRange(p + 1, pEnd);
+              for (const size_t nc : cells) {
+                addPartnersInRange(this->verletCellOffsets[nc],
+                                   this->verletCellOffsets[nc + 1]);
+              }
+              this->verletPairOffsets[p + 1] =
+                static_cast<uint64_t>(localPartners.size() - beforeSize);
+            }
           }
-        }
+        });
       }
+      exceptionGuard.rethrowIfException();
 
       std::partial_sum(this->verletPairOffsets.begin(),
                        this->verletPairOffsets.end(),
@@ -2435,6 +2440,7 @@ DPDSimulator::accumulatePairForces(Eigen::VectorXd& forces,
   } else {
     // summed up in the order of the threads, for reproducible rounding
     std::vector<SymmetricSum> threadStress(maxThreadsU);
+    pylimer_tools::utils::ParallelExceptionGuard exceptionGuard;
 #pragma omp parallel num_threads(maxThreads)
     {
 #ifdef OPENMP_FOUND
@@ -2455,28 +2461,32 @@ DPDSimulator::accumulatePairForces(Eigen::VectorXd& forces,
       for (const std::vector<CellBlock>& colorBlocks : this->colorGroupBlocks) {
 #pragma omp for schedule(static, 1)
         for (size_t bIdx = 0; bIdx < colorBlocks.size(); ++bIdx) {
-          const CellBlock& blk = colorBlocks[bIdx];
-          for (size_t cz = blk.z0; cz < blk.z1; ++cz) {
-            const size_t zOff = cz * nxy;
-            for (size_t cy = blk.y0; cy < blk.y1; ++cy) {
-              const size_t yzOff = zOff + cy * nx;
-              for (size_t cx = blk.x0; cx < blk.x1; ++cx) {
-                evaluateCell(yzOff + cx,
-                             cx,
-                             cy,
-                             cz,
-                             nbrCells,
-                             localRng,
-                             localDist,
-                             localStress);
+          // collecting the neighbour cells can allocate
+          exceptionGuard.run([&]() {
+            const CellBlock& blk = colorBlocks[bIdx];
+            for (size_t cz = blk.z0; cz < blk.z1; ++cz) {
+              const size_t zOff = cz * nxy;
+              for (size_t cy = blk.y0; cy < blk.y1; ++cy) {
+                const size_t yzOff = zOff + cy * nx;
+                for (size_t cx = blk.x0; cx < blk.x1; ++cx) {
+                  evaluateCell(yzOff + cx,
+                               cx,
+                               cy,
+                               cz,
+                               nbrCells,
+                               localRng,
+                               localDist,
+                               localStress);
+                }
               }
             }
-          }
+          });
         }
       }
 
       threadStress[static_cast<size_t>(tid)] = localStress;
     }
+    exceptionGuard.rethrowIfException();
     for (const SymmetricSum& threadSum : threadStress) {
       virial += threadSum.toMatrix();
     }

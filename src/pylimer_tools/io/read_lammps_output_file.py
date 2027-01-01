@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import os
 import re
-import warnings
 from collections.abc import Sequence
 
 import pandas as pd
@@ -45,10 +44,17 @@ def read_log_file(
     )
 
 
+def _as_atom_styles(
+    atom_style: AtomStyle | Sequence[AtomStyle],
+) -> Sequence[AtomStyle]:
+    """Wrap a single atom style into a list."""
+    return [atom_style] if isinstance(atom_style, AtomStyle) else atom_style
+
+
 def read_dump_file(
     data_file: PathLike,
     dump_file: PathLike,
-    atom_style: Sequence[AtomStyle] | None = None,
+    atom_style: AtomStyle | Sequence[AtomStyle] | None = None,
 ) -> UniverseSequence:
     """
     Read a file with LAMMPS' dump of snapshots of structures into a Universe.
@@ -58,19 +64,20 @@ def read_dump_file(
     :param dump_file: Path to the LAMMPS dump file containing trajectory information
     :type dump_file: PathLike
     :param atom_style: The atom style(s) used in the data file
-    :type atom_style: Optional[Sequence[AtomStyle]]
+    :type atom_style: Optional[AtomStyle | Sequence[AtomStyle]]
     :return: Sequence of Universe objects representing the trajectory
     :rtype: UniverseSequence
     """
     u_s = UniverseSequence()
     if atom_style is not None:
-        u_s.set_data_file_atom_style(atom_style)
+        u_s.set_data_file_atom_style(_as_atom_styles(atom_style))
     u_s.initialize_from_dump_file(os.fspath(data_file), os.fspath(dump_file))
     return u_s
 
 
 def read_data_file(
-    structure_file: PathLike, atom_style: Sequence[AtomStyle] | None = None
+    structure_file: PathLike,
+    atom_style: AtomStyle | Sequence[AtomStyle] | None = None,
 ) -> Universe:
     """
     Read a file with LAMMPS' data type of structure into a Universe.
@@ -78,7 +85,7 @@ def read_data_file(
     :param structure_file: Path to the structure file
     :type structure_file: PathLike
     :param atom_style: The atom style(s) in the structure file (defaults to AtomStyle.ANGLE if None)
-    :type atom_style: Optional[Sequence[AtomStyle]]
+    :type atom_style: Optional[AtomStyle | Sequence[AtomStyle]]
     :return: Universe object representing the molecular structure
     :rtype: Universe
     :raises FileNotFoundError: If the structure file does not exist
@@ -88,7 +95,7 @@ def read_data_file(
         raise FileNotFoundError(f"Structure-file '{structure_file_str}' not found.")
     u_s = UniverseSequence()
     if atom_style is not None:
-        u_s.set_data_file_atom_style(atom_style)
+        u_s.set_data_file_atom_style(_as_atom_styles(atom_style))
     u_s.initialize_from_data_sequence([structure_file_str])
     universe = u_s.at_index(0)
     del u_s
@@ -216,7 +223,11 @@ def read_sectioned_averages_file(
         for line in f:
             split_line = line.split()
             if current_key is None:
-                assert len(split_line) == len(header_line1_split)
+                if len(split_line) != len(header_line1_split):
+                    raise ValueError(
+                        f"Expected {len(header_line1_split)} values in section header line "
+                        f"of '{filepath_str}', got {len(split_line)}: {line.strip()!r}"
+                    )
                 current_key = line
                 continue
             if len(split_line) == len(header_line1_split):
@@ -224,7 +235,11 @@ def read_sectioned_averages_file(
                 current_data = []
                 current_key = line
             else:
-                assert len(split_line) == len(header_line2_split)
+                if len(split_line) != len(header_line2_split):
+                    raise ValueError(
+                        f"Expected {len(header_line2_split)} values in data line "
+                        f"of '{filepath_str}', got {len(split_line)}: {line.strip()!r}"
+                    )
                 current_data.append(split_line)
         if current_key is not None:
             data[current_key] = current_data
@@ -343,18 +358,25 @@ def read_correlation_file(
     correlated_data_assembled = []
     timestep_regex = re.compile(rf"{re.escape(group_key)}:? (\d+)")
     for key in data.keys():
-        assert group_key in str(key)
+        if group_key not in str(key):
+            raise ValueError(
+                f"Expected group key {group_key!r} in section header {key!r} "
+                f"when reading {filepath_str}"
+            )
         results = timestep_regex.search(key)
         if results is None:
-            warnings.warn(
-                f"Did not find {group_key} with number in {key} when reading "
+            raise ValueError(
+                f"Did not find {group_key!r} with number in {key!r} when reading "
                 f"{filepath_str}"
             )
-        assert results is not None
         timestep = int(results.group(1))
         for row in data[key]:
             row.append(timestep)
-            assert len(row) == len(cols)
+            if len(row) != len(cols):
+                raise ValueError(
+                    f"Expected {len(cols)} values in correlation row when reading "
+                    f"{filepath_str}, got {len(row)}"
+                )
             correlated_data_assembled.append(row)
 
     correlated_data = pd.DataFrame(correlated_data_assembled, columns=cols)

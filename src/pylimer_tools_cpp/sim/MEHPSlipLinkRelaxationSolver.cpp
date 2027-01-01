@@ -1,6 +1,7 @@
 #include "MEHPSlipLinkRelaxationSolver.h"
 #include "../utils/AMGSolver.h"
 #include "../utils/utilityMacros.h"
+#include "MEHPNetworkInternal.h"
 #include <Eigen/Cholesky>
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,58 @@
 #include <vector>
 
 namespace pylimer_tools::sim::mehp {
+
+namespace detail {
+
+  void computeClampedHookeanForces(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& u,
+    const double kappa,
+    const bool is2D,
+    const double oneOverSpringPartitionUpperLimit,
+    Eigen::VectorXd& forces)
+  {
+    forces.setZero(3 * static_cast<Eigen::Index>(net.nrOfLinks));
+
+    // The force of each spring is independent of all others, whereas adding it
+    // to the links is a scatter, which stays serial (and thus reproducible).
+    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
+    Eigen::VectorXd springForces(3 * nSprings);
+#pragma omp parallel for schedule(static) if (nSprings > kMinSpringsForOpenMP)
+    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
+      const int idxA = net.springIndexA[sE];
+      const int idxB = net.springIndexB[sE];
+      if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        springForces.segment<3>(3 * sE).setZero();
+        continue;
+      }
+
+      const Eigen::Vector3d springVec =
+        net.computeSpringVectorUnchecked(u,
+                                         sE,
+                                         static_cast<Eigen::Index>(idxA),
+                                         static_cast<Eigen::Index>(idxB),
+                                         is2D);
+
+      const double invContour =
+        computeSpringStiffness(net, sE, oneOverSpringPartitionUpperLimit);
+      springForces.segment<3>(3 * sE) = (kappa * invContour) * springVec;
+    }
+
+    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
+      const int idxA = net.springIndexA[sE];
+      const int idxB = net.springIndexB[sE];
+      if (idxA < 0 || idxB < 0 || idxA == idxB) {
+        continue;
+      }
+      forces.segment<3>(3 * static_cast<Eigen::Index>(idxA)) +=
+        springForces.segment<3>(3 * sE);
+      forces.segment<3>(3 * static_cast<Eigen::Index>(idxB)) -=
+        springForces.segment<3>(3 * sE);
+    }
+  }
+
+} // namespace detail
 
 namespace {
 
@@ -149,15 +202,18 @@ namespace {
     const double kappa,
     const bool is2D,
     const double oneOverSpringPartitionUpperLimit,
-    Eigen::SparseMatrix<double>& outL,
+    Eigen::SparseMatrix<double>* const outL,
     Eigen::MatrixXd& outB)
   {
     const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
     const int numCols = is2D ? 2 : 3;
 
     std::vector<Eigen::Triplet<double>> triplets;
-    triplets.reserve(net.nrOfLinks + net.nrOfSprings * 2);
-    std::vector<double> diag(net.nrOfLinks, 0.0);
+    std::vector<double> diag;
+    if (outL != nullptr) {
+      triplets.reserve(net.nrOfLinks + net.nrOfSprings * 2);
+      diag.assign(net.nrOfLinks, 0.0);
+    }
     outB = Eigen::MatrixXd::Zero(nLinks, numCols);
 
     for (size_t s = 0; s < net.nrOfSprings; ++s) {
@@ -171,24 +227,16 @@ namespace {
       const Eigen::Index idxA = static_cast<Eigen::Index>(idxAInt);
       const Eigen::Index idxB = static_cast<Eigen::Index>(idxBInt);
 
-      const int strandIdxInt = net.strandIndexOfSpring[sE];
-      const bool isPartial =
-        (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
-         net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-           1);
-      const double strandN = strandContourLengthOfSpring(net, sE);
-      const double invContour =
-        MEHPNetwork::computeClampedInverseSpringContourLength(
-          isPartial,
-          net.springContourLength[sE],
-          strandN,
-          oneOverSpringPartitionUpperLimit);
+      const double invContour = detail::computeSpringStiffness(
+        net, sE, oneOverSpringPartitionUpperLimit);
       const double w = kappa * invContour;
 
-      triplets.emplace_back(idxAInt, idxBInt, -w);
-      triplets.emplace_back(idxBInt, idxAInt, -w);
-      diag[static_cast<size_t>(idxA)] += w;
-      diag[static_cast<size_t>(idxB)] += w;
+      if (outL != nullptr) {
+        triplets.emplace_back(idxAInt, idxBInt, -w);
+        triplets.emplace_back(idxBInt, idxAInt, -w);
+        diag[static_cast<size_t>(idxA)] += w;
+        diag[static_cast<size_t>(idxB)] += w;
+      }
 
       Eigen::Vector3d offset = net.springBoxOffset.segment<3>(3 * sE);
       if (net.assumeBoxLargeEnough) {
@@ -208,16 +256,19 @@ namespace {
       }
     }
 
-    for (size_t i = 0; i < net.nrOfLinks; ++i) {
-      triplets.emplace_back(static_cast<int>(i), static_cast<int>(i), diag[i]);
-    }
+    if (outL != nullptr) {
+      for (size_t i = 0; i < net.nrOfLinks; ++i) {
+        triplets.emplace_back(
+          static_cast<int>(i), static_cast<int>(i), diag[i]);
+      }
 
-    outL.resize(nLinks, nLinks);
-    if (triplets.empty()) {
-      outL.setZero();
-    } else {
-      outL.setFromTriplets(triplets.begin(), triplets.end());
-      outL.makeCompressed();
+      outL->resize(nLinks, nLinks);
+      if (triplets.empty()) {
+        outL->setZero();
+      } else {
+        outL->setFromTriplets(triplets.begin(), triplets.end());
+        outL->makeCompressed();
+      }
     }
   }
 
@@ -268,64 +319,8 @@ namespace {
       return 0.0;
     }
 
-    const Eigen::Index nForceEntries =
-      3 * static_cast<Eigen::Index>(net.nrOfLinks);
-    forcesScratch.resize(nForceEntries);
-    forcesScratch.setZero();
-
-    // The force of each spring is independent of all others, whereas adding it
-    // to the links is a scatter, which stays serial (and thus reproducible).
-    const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
-    Eigen::VectorXd springForces(3 * nSprings);
-#pragma omp parallel for schedule(static) if (nSprings > kMinSpringsForOpenMP)
-    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
-      const int idxA = net.springIndexA[sE];
-      const int idxB = net.springIndexB[sE];
-      if (idxA < 0 || idxB < 0 || idxA == idxB) {
-        springForces.segment<3>(3 * sE).setZero();
-        continue;
-      }
-
-      const Eigen::Index a3 = 3 * static_cast<Eigen::Index>(idxA);
-      const Eigen::Index b3 = 3 * static_cast<Eigen::Index>(idxB);
-      Eigen::Vector3d springVec =
-        (net.coordinates.segment<3>(b3) + u.segment<3>(b3)) -
-        (net.coordinates.segment<3>(a3) + u.segment<3>(a3)) +
-        net.springBoxOffset.segment<3>(3 * sE);
-      if (net.assumeBoxLargeEnough) {
-        net.box.handlePBC(springVec);
-      }
-      if (is2D) {
-        springVec[2] = 0.0;
-      }
-
-      const int strandIdxInt = net.strandIndexOfSpring[sE];
-      const bool isPartial =
-        (strandIdxInt >= 0 && !net.springIsEntanglement[sE] &&
-         net.springIndicesOfStrand[static_cast<size_t>(strandIdxInt)].size() >
-           1);
-      const double strandN = strandContourLengthOfSpring(net, sE);
-      const double invContour =
-        MEHPNetwork::computeClampedInverseSpringContourLength(
-          isPartial,
-          net.springContourLength[sE],
-          strandN,
-          oneOverSpringPartitionUpperLimit);
-      springForces.segment<3>(3 * sE) = (kappa * invContour) * springVec;
-    }
-
-    for (Eigen::Index sE = 0; sE < nSprings; ++sE) {
-      const int idxA = net.springIndexA[sE];
-      const int idxB = net.springIndexB[sE];
-      if (idxA < 0 || idxB < 0 || idxA == idxB) {
-        continue;
-      }
-      forcesScratch.segment<3>(3 * static_cast<Eigen::Index>(idxA)) +=
-        springForces.segment<3>(3 * sE);
-      forcesScratch.segment<3>(3 * static_cast<Eigen::Index>(idxB)) -=
-        springForces.segment<3>(3 * sE);
-    }
-
+    detail::computeClampedHookeanForces(
+      net, u, kappa, is2D, oneOverSpringPartitionUpperLimit, forcesScratch);
     return forcesScratch.norm();
   }
 
@@ -631,6 +626,7 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
   pylimer_tools::utils::AMGSolver amgSolver;
   Eigen::VectorXd lastAmgContourLengths;
   bool amgNeedsRebuild = true;
+  double lastAmgDiagMax = 0.0;
 
   if (this->config.maxNrOfSteps > 0) {
     do {
@@ -745,6 +741,8 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
           (maxContourRelChange > contourRebuildTol);
 
         Eigen::SparseMatrix<double> laplacian;
+        Eigen::SparseMatrix<double>* const outLaplacian =
+          shouldRecomputeAmg ? &laplacian : nullptr;
         Eigen::MatrixXd rhsB;
         assembleClampedLaplacianSystem(
           net,
@@ -752,11 +750,18 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
           kappa,
           is2D,
           this->config.oneOverSpringPartitionUpperLimit,
-          laplacian,
+          outLaplacian,
           rhsB);
 
+        if (shouldRecomputeAmg) {
+          const Eigen::VectorXd laplacianDiagonal = laplacian.diagonal();
+          lastAmgDiagMax = detail::maxAbsCoeffOrZero(laplacianDiagonal);
+        }
+        const double zeroRhsTol = detail::computeZeroRhsTolerance(
+          lastAmgDiagMax, detail::maxAbsCoeffOrZero(net.coordinates));
+
         Eigen::VectorXd gOut = u;
-        if (rhsB.isZero(1e-15)) {
+        if (detail::isEffectivelyZeroRhs(rhsB, zeroRhsTol)) {
           gOut = -net.coordinates;
           zeroZComponentsIf2D(gOut, net.nrOfLinks, is2D);
         } else {
@@ -894,10 +899,22 @@ SlipLinkRelaxationSolver::solve(MEHPNetwork& net,
   result.residual = currentResidual;
   result.nrOfRelocations = totalRelocations;
   result.nrOfShifts = totalShifts;
-  result.energy = (net.nrOfSprings > 0)
-                    ? forceEvaluator.evaluateNetworkEnergyAndGradient(
-                        net, net.evaluateSpringVectors(u, is2D), is2D, nullptr)
-                    : 0.0;
+  if (net.nrOfSprings == 0) {
+    result.energy = 0.0;
+  } else {
+    const Eigen::VectorXd springVectors = net.evaluateSpringVectors(u, is2D);
+    // consistent with the residual, and with the simulator's observables
+    result.energy =
+      detail::usesClampedContourLengths(
+        &forceEvaluator, this->config.oneOverSpringPartitionUpperLimit)
+        ? detail::computeClampedHookeanEnergy(
+            net,
+            springVectors,
+            kappa,
+            this->config.oneOverSpringPartitionUpperLimit)
+        : forceEvaluator.evaluateNetworkEnergyAndGradient(
+            net, springVectors, is2D, nullptr);
+  }
 
   if (wasInterrupted) {
     result.exitReason = ExitReason::INTERRUPT;

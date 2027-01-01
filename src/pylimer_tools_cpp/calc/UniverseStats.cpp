@@ -9,9 +9,11 @@
 #include "../utils/utilityMacros.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <optional>
 #include <stdexcept>
@@ -35,12 +37,89 @@ namespace {
     return distance.norm();
   }
 
-  double massOfTypeOrDefault(const std::map<int, double>& massPerType,
-                             const int type)
+  /**
+   * One value per atom type. Small types, i.e., practically all, take an array
+   * access only, which matters in loops over all atoms.
+   */
+  template<typename T>
+  class PerTypeTable
   {
-    const std::map<int, double>::const_iterator it = massPerType.find(type);
-    return (it != massPerType.end()) ? it->second : 1.0;
-  }
+  public:
+    PerTypeTable() = default;
+
+    explicit PerTypeTable(const std::map<int, T>& values)
+    {
+      for (const std::pair<const int, T>& entry : values) {
+        (*this)[entry.first] = entry.second;
+      }
+    }
+
+    /** The value of a type, added (as zero) if there is none yet */
+    T& operator[](const int type)
+    {
+      if (!isInArray(type)) {
+        return overflow_[type];
+      }
+      const size_t idx = static_cast<size_t>(type);
+      isPresent_[idx] = true;
+      return values_[idx];
+    }
+
+    /** nullptr if there is no value for this type */
+    [[nodiscard]] const T* find(const int type) const
+    {
+      if (isInArray(type)) {
+        const size_t idx = static_cast<size_t>(type);
+        return isPresent_[idx] ? &values_[idx] : nullptr;
+      }
+      const typename std::map<int, T>::const_iterator it = overflow_.find(type);
+      return it != overflow_.end() ? &it->second : nullptr;
+    }
+
+    [[nodiscard]] std::map<int, T> toMap() const
+    {
+      std::map<int, T> result = overflow_;
+      for (size_t idx = 0; idx < kArraySize; ++idx) {
+        if (isPresent_[idx]) {
+          result.emplace(static_cast<int>(idx), values_[idx]);
+        }
+      }
+      return result;
+    }
+
+  private:
+    static constexpr size_t kArraySize = 256;
+
+    static bool isInArray(const int type)
+    {
+      return type >= 0 && static_cast<size_t>(type) < kArraySize;
+    }
+
+    std::array<T, kArraySize> values_{};
+    std::array<bool, kArraySize> isPresent_{};
+    std::map<int, T> overflow_;
+  };
+
+  /** Masses per type; throws for types without a mass */
+  class MassLookup
+  {
+  public:
+    explicit MassLookup(const std::map<int, double>& massPerType)
+      : massPerType_(massPerType)
+      , table_(massPerType)
+    {
+    }
+
+    [[nodiscard]] double operator()(const int type) const
+    {
+      const double* const mass = table_.find(type);
+      return mass != nullptr ? *mass : entities::massOfType(massPerType_, type);
+    }
+
+  private:
+    const std::map<int, double>& massPerType_;
+    PerTypeTable<double> table_;
+  };
 
   /** Atoms omitted from the decomposition do not count */
   std::vector<double> computeMassPerComponent(
@@ -48,14 +127,13 @@ namespace {
     const topo::ComponentDecomposition& decomp)
   {
     const std::vector<int32_t>& types = u.atoms().types;
-    const std::map<int, double>& massPerType = u.getMasses();
+    const MassLookup massLookup(u.getMasses());
     std::vector<double> masses(decomp.nComponents, 0.0);
     for (size_t v = 0; v < types.size(); ++v) {
       if (decomp.compOfVertex[v] == topo::kOmittedComp) {
         continue;
       }
-      masses[decomp.compOfVertex[v]] +=
-        entities::massOfType(massPerType, static_cast<int>(types[v]));
+      masses[decomp.compOfVertex[v]] += massLookup(static_cast<int>(types[v]));
     }
     return masses;
   }
@@ -536,15 +614,16 @@ computeDanglingChainWeightFraction(const entities::Universe& u,
   }
 
   const std::vector<int32_t>& types = u.atoms().types;
-  const std::map<int, double>& massPerType = u.getMasses();
+  const PerTypeTable<double> massPerType(u.getMasses());
   const std::vector<uint8_t> isDangling = markDanglingAtoms(u, crossLinkerType);
 
   double weightTotal = 0.0;
   double weightDangling = 0.0;
   size_t numDangling = 0;
   for (size_t v = 0; v < nAtoms; ++v) {
-    const double mass =
-      massOfTypeOrDefault(massPerType, static_cast<int>(types[v]));
+    const double* const massOfType =
+      massPerType.find(static_cast<int>(types[v]));
+    const double mass = massOfType != nullptr ? *massOfType : 1.0;
     weightTotal += mass;
     if (isDangling[v] != 0) {
       weightDangling += mass;
@@ -581,14 +660,13 @@ computeBackboneWeightFraction(const entities::Universe& u,
     solubleRelTol * *std::ranges::max_element(clusterMass));
 
   const std::vector<int32_t>& types = u.atoms().types;
-  const std::map<int, double>& massPerType = u.getMasses();
+  const MassLookup massLookup(u.getMasses());
   const std::vector<uint8_t> isDangling = markDanglingAtoms(u, crossLinkerType);
   double inactiveMass = 0.0;
   for (size_t v = 0; v < types.size(); ++v) {
     if (isDangling[v] != 0 ||
         clusterMass[clusters.compOfVertex[v]] < threshold) {
-      inactiveMass +=
-        entities::massOfType(massPerType, static_cast<int>(types[v]));
+      inactiveMass += massLookup(static_cast<int>(types[v]));
     }
   }
   return 1.0 - inactiveMass / totalMass;
@@ -678,48 +756,43 @@ computeClusterMasses(const entities::Universe& u)
 std::map<int, int>
 determineFunctionalityPerType(const entities::Universe& u)
 {
-  std::map<int, int> result;
   const entities::BondGraph& g = u.graph();
   const std::vector<int32_t>& types = u.atoms().types;
 
-  for (const int32_t type : types) {
-    result[static_cast<int>(type)] = 0;
-  }
+  PerTypeTable<int> functionality;
   for (const std::pair<const int, double>& entry : u.getMasses()) {
-    result[entry.first] = 0;
+    functionality[entry.first] = 0;
   }
-
   const size_t nAtoms = u.getNrOfAtoms();
   for (size_t v = 0; v < nAtoms; ++v) {
-    const int type = static_cast<int>(types[v]);
     const int deg =
       static_cast<int>(g.degreeNoLoops(static_cast<entities::VertexIdx>(v)));
-    result[type] = std::max(deg, result[type]);
+    int& maxDeg = functionality[static_cast<int>(types[v])];
+    maxDeg = std::max(deg, maxDeg);
   }
-
-  return result;
+  return functionality.toMap();
 }
 
 std::map<int, double>
 determineEffectiveFunctionalityPerType(const entities::Universe& u)
 {
-  std::map<int, double> result;
   const entities::BondGraph& g = u.graph();
   const std::vector<int32_t>& types = u.atoms().types;
   const size_t nAtoms = u.getNrOfAtoms();
 
-  std::map<int, int> typeCounts;
+  PerTypeTable<double> degreeSums;
+  PerTypeTable<int> counts;
   for (size_t v = 0; v < nAtoms; ++v) {
     const int type = static_cast<int>(types[v]);
-    result[type] +=
+    degreeSums[type] +=
       static_cast<double>(g.degreeNoLoops(static_cast<entities::VertexIdx>(v)));
-    typeCounts[type] += 1;
+    counts[type] += 1;
   }
 
-  for (const std::pair<const int, int>& typePair : typeCounts) {
-    result[typePair.first] /= static_cast<double>(typePair.second);
+  std::map<int, double> result = degreeSums.toMap();
+  for (std::pair<const int, double>& entry : result) {
+    entry.second /= static_cast<double>(counts[entry.first]);
   }
-
   return result;
 }
 
@@ -815,7 +888,7 @@ countStrandsByFunctionality(const entities::Universe& u,
     const int type = static_cast<int>(types[v]);
     if (type != previousType) {
       previousType = type;
-      isIgnored = std::ranges::find(ignoreTypes, type) != ignoreTypes.end();
+      isIgnored = std::ranges::contains(ignoreTypes, type);
       const std::map<int, int>::const_iterator it =
         functionalityPerType.find(type);
       functionality =
@@ -856,7 +929,7 @@ countBondsBetweenCrosslinkersAndStrands(const entities::Universe& u,
       continue;
     }
     const int strandType = (typeFrom == crossLinkerType) ? typeTo : typeFrom;
-    if (std::ranges::find(ignoreTypes, strandType) == ignoreTypes.end()) {
+    if (!std::ranges::contains(ignoreTypes, strandType)) {
       ++nrOfBonds;
     }
   }
@@ -897,14 +970,12 @@ computeTemperature(const entities::Universe& u,
       "Velocity property length does not match number of atoms.");
   }
 
-  const std::map<int, double>& massPerType = u.getMasses();
+  const MassLookup massLookup(u.getMasses());
   double kineticEnergy = 0.0;
   for (size_t i = 0; i < nAtoms; ++i) {
     const double vSq = vx[i] * vx[i] + vy[i] * vy[i] +
                        (vz != nullptr ? (*vz)[i] * (*vz)[i] : 0.0);
-    kineticEnergy +=
-      0.5 *
-      entities::massOfType(massPerType, static_cast<int>(atoms.types[i])) * vSq;
+    kineticEnergy += 0.5 * massLookup(static_cast<int>(atoms.types[i])) * vSq;
   }
 
   return kineticEnergy / ((static_cast<double>(dimensions) / 2.0) *
@@ -922,9 +993,10 @@ computeTotalMassWithMasses(const entities::Universe& u,
                            const std::map<int, double>& massPerTypeToUse)
 {
   const std::vector<int32_t>& types = u.atoms().types;
+  const MassLookup massLookup(massPerTypeToUse);
   double weight = 0.0;
   for (const int32_t type : types) {
-    weight += entities::massOfType(massPerTypeToUse, static_cast<int>(type));
+    weight += massLookup(static_cast<int>(type));
   }
   return weight;
 }
@@ -932,11 +1004,11 @@ computeTotalMassWithMasses(const entities::Universe& u,
 std::map<int, int>
 countAtomTypes(const entities::Universe& u)
 {
-  std::map<int, int> result;
+  PerTypeTable<int> counts;
   for (const int32_t atomType : u.atoms().types) {
-    result[static_cast<int>(atomType)] += 1;
+    counts[static_cast<int>(atomType)] += 1;
   }
-  return result;
+  return counts.toMap();
 }
 
 std::vector<size_t>
@@ -1006,78 +1078,91 @@ countAtomsInSkinDistance(const entities::Universe& u,
     }
   }
 
+  utils::ParallelExceptionGuard guard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel if (nAtoms > 64)
 #endif
   {
-    std::vector<size_t> localResult(nBins, 0);
-    Eigen::ArrayXi neighbours = Eigen::ArrayXi::Zero(32);
+    std::vector<size_t> localResult;
+    Eigen::ArrayXi neighbours;
+    bool hasScratch = false;
+    guard.run([&]() {
+      localResult.assign(nBins, 0);
+      neighbours.setZero(32);
+      hasScratch = true;
+    });
 
 #ifdef OPENMP_FOUND
 #pragma omp for schedule(guided)
 #endif
     for (size_t a = 0; a < nAtoms; ++a) {
-      const Eigen::Vector3d posA =
-        coordinates.segment<3>(static_cast<Eigen::Index>(3 * a));
-      const size_t nFound =
-        static_cast<size_t>(neighbourList.getIndicesCloseToCoordinates(
-          neighbours, posA, listCutoff, true));
-      for (size_t k = 0; k < nFound; ++k) {
-        const size_t b =
-          static_cast<size_t>(neighbours[static_cast<Eigen::Index>(k)]);
-        if (b <= a) {
-          continue;
+      guard.run([&]() {
+        if (!hasScratch) {
+          return;
         }
-        Eigen::Vector3d d =
-          coordinates.segment<3>(static_cast<Eigen::Index>(3 * b)) - posA;
-        if (!unwrapped) {
-          currentBox.handlePBC(d);
-        }
-        const double d2 = d.squaredNorm();
-        if (d2 < minDistSq || d2 > maxDistSq) {
-          continue;
-        }
-        if (nBins == 1) {
-          localResult[0] += 2;
-          continue;
-        }
-        size_t idx = 0;
-        if (isUniform) {
-          idx = static_cast<size_t>(std::clamp(
-            (std::sqrt(d2) - r0) * invDr, 0.0, static_cast<double>(nBins)));
-          while (idx > 0 && d2 < distSquared[idx]) {
-            --idx;
+        const Eigen::Vector3d posA =
+          coordinates.segment<3>(static_cast<Eigen::Index>(3 * a));
+        const size_t nFound =
+          static_cast<size_t>(neighbourList.getIndicesCloseToCoordinates(
+            neighbours, posA, listCutoff, true));
+        for (size_t k = 0; k < nFound; ++k) {
+          const size_t b =
+            static_cast<size_t>(neighbours[static_cast<Eigen::Index>(k)]);
+          if (b <= a) {
+            continue;
           }
-          while (idx < nBins && d2 >= distSquared[idx + 1]) {
-            ++idx;
+          Eigen::Vector3d d =
+            coordinates.segment<3>(static_cast<Eigen::Index>(3 * b)) - posA;
+          if (!unwrapped) {
+            currentBox.handlePBC(d);
           }
-        } else {
-          idx =
-            static_cast<size_t>(
-              std::upper_bound(distSquared.begin() + 1, distSquared.end(), d2) -
-              distSquared.begin()) -
-            1;
-        }
-        if (idx == nBins) {
-          localResult[nBins - 1] += 2;
-        } else {
-          localResult[idx] += 2;
-          if (idx > 0 && d2 == distSquared[idx]) {
-            localResult[idx - 1] += 2;
+          const double d2 = d.squaredNorm();
+          if (d2 < minDistSq || d2 > maxDistSq) {
+            continue;
+          }
+          if (nBins == 1) {
+            localResult[0] += 2;
+            continue;
+          }
+          size_t idx = 0;
+          if (isUniform) {
+            idx = static_cast<size_t>(std::clamp(
+              (std::sqrt(d2) - r0) * invDr, 0.0, static_cast<double>(nBins)));
+            while (idx > 0 && d2 < distSquared[idx]) {
+              --idx;
+            }
+            while (idx < nBins && d2 >= distSquared[idx + 1]) {
+              ++idx;
+            }
+          } else {
+            idx = static_cast<size_t>(std::upper_bound(distSquared.begin() + 1,
+                                                       distSquared.end(),
+                                                       d2) -
+                                      distSquared.begin()) -
+                  1;
+          }
+          if (idx == nBins) {
+            localResult[nBins - 1] += 2;
+          } else {
+            localResult[idx] += 2;
+            if (idx > 0 && d2 == distSquared[idx]) {
+              localResult[idx - 1] += 2;
+            }
           }
         }
-      }
+      });
     }
 
 #ifdef OPENMP_FOUND
 #pragma omp critical
 #endif
-    {
+    if (hasScratch) {
       for (size_t i = 0; i < nBins; ++i) {
         result[i] += localResult[i];
       }
     }
   }
+  guard.rethrowIfException();
 
   return result;
 }

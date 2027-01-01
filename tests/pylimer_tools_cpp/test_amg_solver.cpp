@@ -4,13 +4,18 @@
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 #include <algorithm>
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <cmath>
 #include <cstddef>
+#ifdef OPENMP_FOUND
+#include <omp.h>
+#endif
 #include <random>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -125,7 +130,7 @@ TEST_CASE("AMGSolver solves 3D cubic lattice Laplacians efficiently",
     }
     const Eigen::MatrixXd B = L * Xtrue;
 
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(1000, 3);
     int itersDone = 0;
     const bool converged = solver.solve(B, X, 1e-10, 100, itersDone);
 
@@ -157,7 +162,7 @@ TEST_CASE("AMGSolver solves 3D cubic lattice Laplacians efficiently",
     }
     const Eigen::MatrixXd B = L * Xtrue;
 
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(8000, 3);
     int itersDone = 0;
     const bool converged = solver.solve(B, X, 1e-10, 100, itersDone);
 
@@ -192,7 +197,7 @@ TEST_CASE("AMGSolver solves heterogeneous weighted polymer-like Laplacians",
   }
   const Eigen::MatrixXd B = L * Xtrue;
 
-  Eigen::MatrixXd X;
+  Eigen::MatrixXd X = Eigen::MatrixXd::Zero(n, 3);
   int itersDone = 0;
   const bool converged = solver.solve(B, X, 1e-10, 100, itersDone, true);
 
@@ -206,7 +211,7 @@ TEST_CASE("AMGSolver solves heterogeneous weighted polymer-like Laplacians",
   saConfig.smoothProlongator = true;
   AMGSolver saSolver(saConfig);
   saSolver.compute(L);
-  Eigen::MatrixXd Xsa;
+  Eigen::MatrixXd Xsa = Eigen::MatrixXd::Zero(n, 3);
   int saIters = 0;
   const bool saConverged = saSolver.solve(B, Xsa, 1e-10, 100, saIters, true);
   INFO("Heterogeneous polymer graph (SA-AMG) saIters = " << saIters);
@@ -273,7 +278,8 @@ TEST_CASE("AMGSolver handles disconnected components and isolated zero nodes",
   const Eigen::MatrixXd B = L * Xtrue;
 
   for (const bool projectZero : { false, true }) {
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X =
+      Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(totalNodes), 3);
     int itersDone = 0;
     const bool converged =
       solver.solve(B, X, 1e-10, 100, itersDone, projectZero);
@@ -317,7 +323,7 @@ TEST_CASE("AMGSolver single/2-RHS solves and V-cycle symmetry/SPD properties",
     }
     const Eigen::MatrixXd B1 = L * Xtrue1;
 
-    Eigen::MatrixXd X1;
+    Eigen::MatrixXd X1 = Eigen::MatrixXd::Zero(n, 1);
     int iters1 = 0;
     REQUIRE(solver.solve(B1, X1, 1e-10, 100, iters1));
     CHECK(iters1 < 35);
@@ -327,7 +333,7 @@ TEST_CASE("AMGSolver single/2-RHS solves and V-cycle symmetry/SPD properties",
     Eigen::MatrixXd B2 = Eigen::MatrixXd::Zero(n, 2);
     B2.col(0) = B1.col(0);
 
-    Eigen::MatrixXd X2;
+    Eigen::MatrixXd X2 = Eigen::MatrixXd::Zero(n, 2);
     int iters2 = 0;
     REQUIRE(solver.solve(B2, X2, 1e-10, 100, iters2));
     CHECK(iters2 < 35);
@@ -367,7 +373,7 @@ TEST_CASE("AMGSolver single/2-RHS solves and V-cycle symmetry/SPD properties",
       solver.compute(L);
 
       const Eigen::MatrixXd MinvX = solver.applyVcycle(x);
-      Eigen::MatrixXd MinvY;
+      Eigen::MatrixXd MinvY(n, 1);
       solver.applyVcycle(y, MinvY);
 
       const double xMinvY = (x.transpose() * MinvY)(0, 0);
@@ -383,7 +389,7 @@ TEST_CASE("AMGSolver single/2-RHS solves and V-cycle symmetry/SPD properties",
 
       // Verify PCG also converges with this smoother
       const Eigen::MatrixXd B = L * x;
-      Eigen::MatrixXd sol;
+      Eigen::MatrixXd sol = Eigen::MatrixXd::Zero(n, 1);
       int itersDone = 0;
       REQUIRE(solver.solve(B, sol, 1e-10, 100, itersDone));
       CHECK(itersDone < 40);
@@ -409,7 +415,7 @@ TEST_CASE("AMGSolver single/2-RHS solves and V-cycle symmetry/SPD properties",
       }
     }
 
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(n, 3);
     int itersDone = 0;
     REQUIRE(solver.solve(B, X, 1e-10, 100, itersDone));
     CHECK(itersDone < 35);
@@ -462,7 +468,7 @@ TEST_CASE("AMGSolver validates inputs and handles degenerate matrices",
   {
     AMGSolver solver;
     const Eigen::MatrixXd B = Eigen::MatrixXd::Ones(4, 1);
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(4, 1);
     int iters = 0;
     CHECK_THROWS_AS(solver.applyVcycle(B), std::invalid_argument);
     CHECK_THROWS_AS(solver.solve(B, X, 1e-8, 10, iters), std::invalid_argument);
@@ -475,7 +481,7 @@ TEST_CASE("AMGSolver validates inputs and handles degenerate matrices",
     solver.compute(zeroMat);
     REQUIRE(solver.numIsolatedNodes() == 10);
     const Eigen::MatrixXd B = Eigen::MatrixXd::Zero(10, 2);
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(10, 2);
     int iters = 0;
     REQUIRE(solver.solve(B, X, 1e-8, 10, iters));
     CHECK(iters == 0);
@@ -544,10 +550,103 @@ TEST_CASE("AMGSolver smoothing steps take effect with every smoother",
     cfg.smoothingSteps = steps;
     AMGSolver solver(cfg);
     solver.compute(L);
-    Eigen::MatrixXd X;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(L.rows(), 1);
     iterations.push_back(0);
     REQUIRE(solver.solve(B, X, 1e-10, 200, iterations.back()));
     CHECK((L * X - B).norm() < 1e-9 * B.norm());
   }
   CHECK(iterations[1] < iterations[0]);
+}
+
+TEST_CASE("AMGSolver accepts Eigen::Ref views and preserves thread count "
+          "concurrently",
+          "[AMGSolver]")
+{
+  using pylimer_tools::utils::AMGSolver;
+
+  const Eigen::SparseMatrix<double> L = build3DCubicLatticeLaplacian(8, 8, 8);
+  const Eigen::Index n = L.rows();
+
+  SECTION("Non-owning column-slice Ref arguments")
+  {
+    AMGSolver solver;
+    solver.compute(L);
+
+    std::mt19937_64 rng(42);
+    std::normal_distribution<double> dist(0.0, 1.0);
+    Eigen::MatrixXd Xtrue(n, 4);
+    for (Eigen::Index c = 0; c < 4; ++c) {
+      for (Eigen::Index i = 0; i < n; ++i) {
+        Xtrue(i, c) = dist(rng);
+      }
+    }
+    const Eigen::MatrixXd B = L * Xtrue;
+    Eigen::MatrixXd X = Eigen::MatrixXd::Zero(n, 4);
+    int iters = 0;
+    REQUIRE(
+      solver.solve(B.middleCols(1, 2), X.middleCols(1, 2), 1e-10, 100, iters));
+    CHECK((L * X.middleCols(1, 2) - B.middleCols(1, 2)).norm() /
+            B.middleCols(1, 2).norm() <
+          1e-8);
+    CHECK(X.col(0).norm() == 0.0);
+    CHECK(X.col(3).norm() == 0.0);
+
+    // Mismatched output size throws
+    Eigen::MatrixXd badX = Eigen::MatrixXd::Zero(n, 1);
+    CHECK_THROWS_AS(solver.solve(B.middleCols(1, 2), badX, 1e-10, 10, iters),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(solver.applyVcycle(B.middleCols(1, 2), badX),
+                    std::invalid_argument);
+  }
+
+  SECTION("Concurrent multi-threaded solves preserve omp_get_max_threads()")
+  {
+#ifdef OPENMP_FOUND
+    const int initialMaxThreads = omp_get_max_threads();
+#else
+    const int initialMaxThreads = 1;
+#endif
+    constexpr size_t kNumThreads = 4;
+    std::atomic<bool> allOk{ true };
+    std::atomic<bool> threadsStable{ true };
+
+    std::vector<std::thread> workers;
+    workers.reserve(kNumThreads);
+    for (size_t t = 0; t < kNumThreads; ++t) {
+      workers.emplace_back([&, t]() {
+        AMGSolver localSolver;
+        localSolver.compute(L);
+        Eigen::MatrixXd xTrue(n, 1);
+        std::mt19937_64 rng(1000 + t);
+        std::normal_distribution<double> dist(0.0, 1.0);
+        for (Eigen::Index i = 0; i < n; ++i) {
+          xTrue(i, 0) = dist(rng);
+        }
+        const Eigen::MatrixXd b = L * xTrue;
+        Eigen::MatrixXd x = Eigen::MatrixXd::Zero(n, 1);
+        for (int iter = 0; iter < 10; ++iter) {
+          x.setZero();
+          int itersDone = 0;
+          const bool ok = localSolver.solve(b, x, 1e-9, 100, itersDone);
+          if (!ok || (L * x - b).norm() / b.norm() > 1e-7) {
+            allOk.store(false);
+          }
+#ifdef OPENMP_FOUND
+          if (omp_get_max_threads() != initialMaxThreads) {
+            threadsStable.store(false);
+          }
+#endif
+        }
+      });
+    }
+    for (std::thread& w : workers) {
+      w.join();
+    }
+
+    CHECK(allOk.load());
+    CHECK(threadsStable.load());
+#ifdef OPENMP_FOUND
+    CHECK(omp_get_max_threads() == initialMaxThreads);
+#endif
+  }
 }

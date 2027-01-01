@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <ctime>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <map>
 #include <memory>
 #include <optional>
@@ -198,8 +200,9 @@ DataFileWriter::setCustomAtomFormat(const std::string& atomFormat)
   }
 }
 
-long int
-DataFileWriter::mapAtomId(const long int originalId) const
+pylimer_tools::entities::AtomId
+DataFileWriter::mapAtomId(
+  const pylimer_tools::entities::AtomId originalId) const
 {
   if (!this->reindexAtoms) {
     return originalId;
@@ -209,7 +212,7 @@ DataFileWriter::mapAtomId(const long int originalId) const
       const size_t idx =
         static_cast<size_t>(originalId - this->flatAtomIdOffset);
       if (idx < this->flatAtomIdMap.size()) {
-        const long int mapped = this->flatAtomIdMap[idx];
+        const pylimer_tools::entities::AtomId mapped = this->flatAtomIdMap[idx];
         if (mapped >= 0) {
           return mapped;
         }
@@ -461,38 +464,42 @@ DataFileWriter::writeAtoms(std::ostream& file)
       this->flatAtomIdOffset = 1;
       this->flatAtomIdMap.assign(nrOfAtoms, -1);
       for (size_t i = 0; i < outputItems.size(); ++i) {
-        const long int origId =
-          static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
+        const pylimer_tools::entities::AtomId origId =
+          atomTable.ids[outputItems[i].vertexIdx];
         this->flatAtomIdMap[static_cast<size_t>(origId - 1)] =
-          static_cast<long int>(i + 1);
+          static_cast<pylimer_tools::entities::AtomId>(i + 1);
       }
     } else {
-      long int minId = std::numeric_limits<long int>::max();
-      long int maxId = std::numeric_limits<long int>::min();
+      pylimer_tools::entities::AtomId minId =
+        std::numeric_limits<pylimer_tools::entities::AtomId>::max();
+      pylimer_tools::entities::AtomId maxId =
+        std::numeric_limits<pylimer_tools::entities::AtomId>::min();
       for (size_t i = 0; i < nrOfAtoms; ++i) {
-        const long int id = static_cast<long int>(atomTable.ids[i]);
+        const pylimer_tools::entities::AtomId id = atomTable.ids[i];
         minId = std::min(minId, id);
         maxId = std::max(maxId, id);
       }
-      const long int maxSpan =
-        static_cast<long int>(std::max<size_t>(nrOfAtoms * 4, 1024));
+      const pylimer_tools::entities::AtomId maxSpan =
+        static_cast<pylimer_tools::entities::AtomId>(
+          std::max<size_t>(nrOfAtoms * 4, 1024));
       if (minId >= 0 && (maxId - minId) <= maxSpan) {
         this->useFlatIdMap = true;
         this->flatAtomIdOffset = minId;
         this->flatAtomIdMap.assign(static_cast<size_t>(maxId - minId + 1), -1);
         for (size_t i = 0; i < outputItems.size(); ++i) {
-          const long int origId =
-            static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
+          const pylimer_tools::entities::AtomId origId =
+            atomTable.ids[outputItems[i].vertexIdx];
           this->flatAtomIdMap[static_cast<size_t>(origId - minId)] =
-            static_cast<long int>(i + 1);
+            static_cast<pylimer_tools::entities::AtomId>(i + 1);
         }
       } else {
         this->useFlatIdMap = false;
         this->oldNewAtomIdMap.reserve(nrOfAtoms);
         for (size_t i = 0; i < outputItems.size(); ++i) {
-          const long int origId =
-            static_cast<long int>(atomTable.ids[outputItems[i].vertexIdx]);
-          this->oldNewAtomIdMap[origId] = static_cast<long int>(i + 1);
+          const pylimer_tools::entities::AtomId origId =
+            atomTable.ids[outputItems[i].vertexIdx];
+          this->oldNewAtomIdMap[origId] =
+            static_cast<pylimer_tools::entities::AtomId>(i + 1);
         }
       }
     }
@@ -510,9 +517,9 @@ DataFileWriter::writeAtoms(std::ostream& file)
     [&](const size_t outIdx, std::string& outBuf) {
       const AtomOutputItem& item = outputItems[outIdx];
       const size_t vertexIdx = item.vertexIdx;
-      const long int atomId =
-        doReindex ? static_cast<long int>(outIdx + 1)
-                  : static_cast<long int>(atomTable.ids[vertexIdx]);
+      const pylimer_tools::entities::AtomId atomId =
+        doReindex ? static_cast<pylimer_tools::entities::AtomId>(outIdx + 1)
+                  : atomTable.ids[vertexIdx];
       const int atomType = static_cast<int>(atomTable.types[vertexIdx]);
 
       double x = item.x;
@@ -615,19 +622,19 @@ DataFileWriter::writeToFile(const std::string& filePath)
   const std::vector<pylimer_tools::entities::AtomId>& bondTo = bonds.to;
   const size_t nrOfBonds = bondFrom.size();
 
-  long int nrOfBondTypes = 0;
+  int64_t nrOfBondTypes = 0;
   if (nrOfBonds > 0) {
-    nrOfBondTypes = static_cast<long int>(std::max<int32_t>(
+    nrOfBondTypes = static_cast<int64_t>(std::max<int32_t>(
       1, pylimer_tools::utils::max_element<int32_t>(bondTypes, 1)));
   }
 
   const pylimer_tools::entities::AngleList& angles = this->universe.getAngles();
   size_t nrOfAngles = 0;
-  long int nrOfAngleTypes = 0;
+  int64_t nrOfAngleTypes = 0;
   if (this->includeAngles) {
     nrOfAngles = angles.size();
     if (nrOfAngles > 0) {
-      nrOfAngleTypes = static_cast<long int>(std::max<int32_t>(
+      nrOfAngleTypes = static_cast<int64_t>(std::max<int32_t>(
         1, pylimer_tools::utils::max_element<int32_t>(angles.type, 0)));
     }
   }
@@ -635,12 +642,12 @@ DataFileWriter::writeToFile(const std::string& filePath)
   const pylimer_tools::entities::DihedralList& dihedralAngles =
     this->universe.getDihedralAngles();
   size_t nrOfDihedrals = 0;
-  long int nrOfDihedralAngleTypes = 0;
+  int64_t nrOfDihedralAngleTypes = 0;
   if (this->includeDihedralAngles) {
     nrOfDihedrals = dihedralAngles.size();
     if (nrOfDihedrals > 0) {
-      nrOfDihedralAngleTypes = static_cast<long int>(std::max<int64_t>(
-        1, pylimer_tools::utils::max_element<int64_t>(dihedralAngles.type, 0)));
+      nrOfDihedralAngleTypes = std::max<int64_t>(
+        1, pylimer_tools::utils::max_element<int64_t>(dihedralAngles.type, 0));
     }
   }
 
@@ -654,8 +661,10 @@ DataFileWriter::writeToFile(const std::string& filePath)
 
   const CompressionFormat resolvedFormat =
     resolveOutputCompression(filePath, this->compressionFormat);
-  std::ofstream plainFile;
+  // Declare ioBuffer before plainFile so plainFile is destroyed while ioBuffer
+  // is still alive.
   std::vector<char> ioBuffer;
+  std::ofstream plainFile;
   std::unique_ptr<CompressedOStream> compressedFile;
   std::ostream* filePtr = nullptr;
 
@@ -663,6 +672,7 @@ DataFileWriter::writeToFile(const std::string& filePath)
     ioBuffer.resize(WRITE_IO_BUFFER_SIZE);
     plainFile.rdbuf()->pubsetbuf(ioBuffer.data(),
                                  static_cast<std::streamsize>(ioBuffer.size()));
+    plainFile.imbue(std::locale::classic());
     plainFile.open(filePath, std::ios::out | std::ios::trunc);
     if (!plainFile.is_open()) {
       throw std::invalid_argument("Failed to open '" + filePath +
@@ -672,10 +682,12 @@ DataFileWriter::writeToFile(const std::string& filePath)
   } else {
     compressedFile = std::make_unique<CompressedOStream>(
       filePath, resolvedFormat, this->compressionLevel);
+    compressedFile->imbue(std::locale::classic());
     filePtr = compressedFile.get();
   }
 
   std::ostream& file = *filePtr;
+  file.imbue(std::locale::classic());
   file << std::setprecision(std::numeric_limits<double>::digits10 + 1);
 
   // write header
@@ -736,8 +748,7 @@ DataFileWriter::writeToFile(const std::string& filePath)
     writeFormattedRows(
       file, nrOfAtoms, 64, [&](const size_t i, std::string& outBuf) {
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(atomIds[i])));
+        appendInteger(outBuf, this->mapAtomId(atomIds[i]));
         outBuf.push_back('\t');
         appendDouble(outBuf, vx[i]);
         outBuf.push_back('\t');
@@ -763,11 +774,9 @@ DataFileWriter::writeToFile(const std::string& filePath)
         outBuf.push_back('\t');
         appendInteger(outBuf, bondType);
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(bondFrom[i])));
+        appendInteger(outBuf, this->mapAtomId(bondFrom[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(bondTo[i])));
+        appendInteger(outBuf, this->mapAtomId(bondTo[i]));
         outBuf.push_back('\n');
       });
     file << '\n';
@@ -788,14 +797,11 @@ DataFileWriter::writeToFile(const std::string& filePath)
         outBuf.push_back('\t');
         appendInteger(outBuf, angleTypes[i]);
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(angleFrom[i])));
+        appendInteger(outBuf, this->mapAtomId(angleFrom[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(angleVia[i])));
+        appendInteger(outBuf, this->mapAtomId(angleVia[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(angleTo[i])));
+        appendInteger(outBuf, this->mapAtomId(angleTo[i]));
         outBuf.push_back('\n');
       });
     file << '\n';
@@ -821,26 +827,32 @@ DataFileWriter::writeToFile(const std::string& filePath)
         outBuf.push_back('\t');
         appendInteger(outBuf, dihedralTypes[i]);
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(dihedralFrom[i])));
+        appendInteger(outBuf, this->mapAtomId(dihedralFrom[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(dihedralVia1[i])));
+        appendInteger(outBuf, this->mapAtomId(dihedralVia1[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(dihedralVia2[i])));
+        appendInteger(outBuf, this->mapAtomId(dihedralVia2[i]));
         outBuf.push_back('\t');
-        appendInteger(outBuf,
-                      this->mapAtomId(static_cast<long int>(dihedralTo[i])));
+        appendInteger(outBuf, this->mapAtomId(dihedralTo[i]));
         outBuf.push_back('\n');
       });
     file << '\n';
   }
 
   if (compressedFile != nullptr) {
+    const bool streamFailed = !file || file.fail() || file.bad();
     compressedFile->close();
+    if (streamFailed) {
+      throw std::runtime_error("Failed to write compressed data file '" +
+                               filePath + "'.");
+    }
   } else {
+    const bool failedBeforeClose =
+      !plainFile || plainFile.fail() || plainFile.bad();
     plainFile.close();
+    if (failedBeforeClose || plainFile.fail() || plainFile.bad()) {
+      throw std::runtime_error("Failed to write data file '" + filePath + "'.");
+    }
   }
 }
 

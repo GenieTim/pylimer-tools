@@ -1,17 +1,13 @@
 #pragma once
 
-#include <Eigen/Dense>
 #include <algorithm>
 #include <cctype>
 #include <charconv>
-#include <chrono>
 #include <cmath>
 #include <concepts>
 #include <cstring>
 #include <fast_float/fast_float.h>
-#include <iomanip>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -40,13 +36,6 @@ to_string(const char* const input)
   return input != nullptr ? std::string(input) : std::string();
 }
 
-inline std::string
-to_string(const Eigen::Vector3d& input)
-{
-  return std::to_string(input[0]) + ", " + std::to_string(input[1]) + ", " +
-         std::to_string(input[2]);
-}
-
 template<typename T1, typename T2>
 inline std::string
 to_string(const std::pair<T1, T2>& pair)
@@ -56,38 +45,10 @@ to_string(const std::pair<T1, T2>& pair)
   return "(" + to_string(pair.first) + ", " + to_string(pair.second) + ")";
 }
 
-template<typename Duration>
-std::string
-duration_to_string(const Duration duration)
-{
-  const std::chrono::hh_mm_ss<std::chrono::milliseconds> hms(
-    std::chrono::duration_cast<std::chrono::milliseconds>(duration));
-
-  std::ostringstream oss;
-  if (hms.is_negative()) {
-    oss << '-';
-  }
-  oss << hms.hours().count() << ":" << std::setw(2) << std::setfill('0')
-      << hms.minutes().count() << ":" << std::setw(2) << std::setfill('0')
-      << hms.seconds().count() << "." << std::setw(3) << std::setfill('0')
-      << hms.subseconds().count();
-
-  return oss.str();
-}
-
-inline static bool
-isUpper(const std::string& str)
-{
-  return !str.empty() &&
-         std::ranges::all_of(str, [](const unsigned char c) -> bool {
-           return std::isupper(c) != 0;
-         });
-}
-
-static inline bool
+inline bool
 contains(const std::string_view haystack, const std::string_view needle)
 {
-  return haystack.find(needle) != std::string_view::npos;
+  return haystack.contains(needle);
 }
 
 template<class T, class A>
@@ -111,7 +72,7 @@ inline constexpr std::string_view WHITESPACE_VIEW = " \n\r\t\f\v";
 /**
  * @brief Drop the first occurrence of `needle` and everything after it.
  */
-static inline std::string
+inline std::string
 truncateAtFirst(std::string haystack, const std::string_view needle)
 {
   const size_t pos = haystack.find(needle);
@@ -119,12 +80,6 @@ truncateAtFirst(std::string haystack, const std::string_view needle)
     haystack.erase(pos);
   }
   return haystack;
-}
-
-static inline bool
-startsWith(const std::string_view haystack, const std::string_view needle)
-{
-  return haystack.starts_with(needle);
 }
 
 inline bool
@@ -140,7 +95,7 @@ endsWithCaseInsensitive(const std::string_view text,
                     });
 }
 
-static inline std::string_view
+inline std::string_view
 trimWhitespaceView(std::string_view sv)
 {
   const size_t start = sv.find_first_not_of(WHITESPACE_VIEW);
@@ -151,13 +106,13 @@ trimWhitespaceView(std::string_view sv)
   return sv.substr(start, end - start + 1);
 }
 
-static inline std::string
+inline std::string
 trim(const std::string_view s)
 {
   return std::string(trimWhitespaceView(s));
 }
 
-static inline void
+inline void
 splitWhitespaceViewInto(const std::string_view sv,
                         std::vector<std::string_view>& out)
 {
@@ -178,7 +133,7 @@ splitWhitespaceViewInto(const std::string_view sv,
   }
 }
 
-static inline std::vector<std::string_view>
+inline std::vector<std::string_view>
 splitWhitespaceView(const std::string_view sv)
 {
   std::vector<std::string_view> tokens;
@@ -216,28 +171,7 @@ nextLineView(const char*& cursor,
   return true;
 }
 
-inline bool
-nextTokenView(std::string_view& sv, std::string_view& tokenOut) noexcept
-{
-  const size_t start = sv.find_first_not_of(WHITESPACE_VIEW);
-  if (start == std::string_view::npos) {
-    sv = std::string_view();
-    tokenOut = std::string_view();
-    return false;
-  }
-  sv.remove_prefix(start);
-  const size_t end = sv.find_first_of(WHITESPACE_VIEW);
-  if (end == std::string_view::npos) {
-    tokenOut = sv;
-    sv = std::string_view();
-    return true;
-  }
-  tokenOut = sv.substr(0, end);
-  sv.remove_prefix(end + 1);
-  return true;
-}
-
-static inline std::string_view
+inline std::string_view
 trimLineOmitCommentView(std::string_view line)
 {
   const size_t start = line.find_first_not_of(WHITESPACE_VIEW);
@@ -255,22 +189,10 @@ trimLineOmitCommentView(std::string_view line)
   return line;
 }
 
-static inline std::string_view
+inline std::string_view
 trimLineOmitCommentAndWhitespaceView(const std::string_view line)
 {
   return trimWhitespaceView(trimLineOmitCommentView(line));
-}
-
-static inline std::string
-trimLineOmitComment(std::string_view line)
-{
-  return std::string(trimLineOmitCommentView(line));
-}
-
-static inline std::string
-trimLineOmitComment(const char* line)
-{
-  return std::string(trimLineOmitCommentView(std::string_view(line)));
 }
 
 /**
@@ -280,7 +202,7 @@ trimLineOmitComment(const char* line)
  * @param res overwritten with the tokens
  * @return the number of tokens
  */
-static inline int
+inline int
 split(std::vector<std::string>& res,
       const std::string_view s,
       const std::string_view delimiter)
@@ -526,9 +448,7 @@ public:
       }
       return val;
     } else {
-      []<bool flag = false>() {
-        static_assert(flag, "Unsupported type for CsvTokenizer::get<OUT>");
-      }();
+      static_assert(false, "Unsupported type for CsvTokenizer::get<OUT>");
     }
   }
 
@@ -547,22 +467,4 @@ private:
   std::string source;
   std::vector<std::pair<size_t, size_t>> tokenSpans;
 };
-
-template<typename OUT>
-inline std::vector<OUT>
-parseTypesInLine(const std::string& line, const int nToRead = -1)
-{
-  if (nToRead == 0) {
-    return {};
-  }
-  std::vector<OUT> resultnumbers;
-  const CsvTokenizer tokenizer =
-    (nToRead > 0) ? CsvTokenizer(line, static_cast<size_t>(nToRead))
-                  : CsvTokenizer(line);
-  resultnumbers.reserve(tokenizer.getLength());
-  for (size_t i = 0; i < tokenizer.getLength(); ++i) {
-    resultnumbers.push_back(tokenizer.get<OUT>(i));
-  }
-  return resultnumbers;
-}
 } // namespace pylimer_tools::utils

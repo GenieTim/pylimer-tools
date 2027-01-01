@@ -1,37 +1,49 @@
-attrs>=26.1.0
-click>=8.5.1
+# Runtime dependencies are declared in pyproject.toml ([project.dependencies]).
+# Optional groups are defined as extras:
+#   pip install -e ".[dev]"   # development & test tools
+#   pip install -e ".[docs]"  # documentation build tools
+#   pip install -e ".[data]"  # Excel conversion tools
+#
+# This file is retained for CI workflows that install dependencies before
+# invoking the package build.
+
+# Build & runtime
+scikit-build-core>=1.0
 cmake>=4.4.4
-coverage>=7.17.3
-docutils>=0.23.2
-fs>=2.4.16
-furo>=2025.12.19
-matplotlib>=3.10.9
-mypy-extensions>=1.2.0
 ninja>=1.13.2
+build>=1.6.1
+wheel>=0.48.0
+click>=8.5.1
 numpy>=2.2.6
+pandas>=2.3.3
+pint>=0.26.2
+scipy>=1.15.3
+termcolor>=3.3.0
+
+# Dev / tests
+coverage>=7.17.3
+matplotlib>=3.10.9
 openpyxl>=3.1.5
 packaging>=26.4
-pandas>=2.3.3
-pdoc>=16.0.0
-sphinx-click>=6.2.0
-pint>=0.26.2
+psutil>=7.2.2
 pybind11-stubgen>=3.0.0
-ruff>=0.17.8
+# pinned for a stable formatting, keep in sync with .pre-commit-config.yaml
+ruff==0.17.8
 scikit-learn>=1.7.2
-scipy>=1.15.3
-sphinx-automodapi>=0.22.1
-sphinx-copybutton>=0.5.2
-sphinx-paramlinks>=0.6.1
-sphinx>=8.1.3
-sphinxext-opengraph>=0.13.0
 twine>=7.0.0
 unittest-xml-reporting>=4.0.0
-wheel>=0.48.0
-rstcheck>=6.3.1
-sphinx-gallery>=0.22.1
-psutil>=7.2.2
+
+# Docs
+docutils>=0.23.2
+furo>=2025.12.19
 intersphinx_registry>=0.2612.24
-sphinxcontrib-bibtex>=2.7.0
-build>=1.6.1
+rstcheck>=6.3.1
+sphinx>=8.1.3
+sphinx-automodapi>=0.22.1
+sphinx-click>=6.2.0
+sphinx-copybutton>=0.5.2
+sphinx-gallery>=0.22.1
 sphinx-llm>=1.2.0
-termcolor>=3.3.0
+sphinx-paramlinks>=0.6.1
+sphinxcontrib-bibtex>=2.7.0
+sphinxext-opengraph>=0.13.0

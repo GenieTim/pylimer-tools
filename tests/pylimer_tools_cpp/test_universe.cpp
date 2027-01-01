@@ -23,6 +23,7 @@
 #include <iostream>
 #include <map>
 #include <set>
+#include <thread>
 #include <tuple>
 #include <vector>
 #ifdef CEREALIZABLE
@@ -1297,17 +1298,16 @@ TEST_CASE("Large universe can be used", "[Universe][entity]")
 TEST_CASE("Free & Dangling Chains are identified", "[Universe][entity]")
 {
   pe::Universe universe = pe::Universe(10.0, 10.0, 10.0);
-  std::vector<double> coord =
-    pylimer_tools::utils::initializeWithValue(12, 0.0);
+  std::vector<double> coord(12, 0.0);
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
   universe.addAtoms(ids,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
                     coord,
                     coord,
                     coord,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1));
+                    std::vector<int>(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1));
   // make a four-end-star structure
   // 0-2, 2-5, 6-2, 9-11
   universe.addBonds(
@@ -1415,13 +1415,13 @@ TEST_CASE("Vertex coordinates are assumed for tree-like structures",
   std::vector<double> coords = { 0.0, 1.0, 10.0, 21.0, 22.0, 3.0, 2.0, 3.0 };
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7 };
   universe.addAtoms(ids,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
                     coords,
                     coords,
                     coords,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   std::vector<pe::AtomId> bondFrom = { 0, 1, 2, 3, 3, 4, 6 };
   std::vector<pe::AtomId> bondTo = { 1, 2, 3, 4, 6, 5, 7 };
   universe.addBonds(bondFrom, bondTo);
@@ -1457,13 +1457,13 @@ TEST_CASE("Parts can be removed and added to the universe",
                                  5.0, 6.0, 7.0, 8.0, 9.0 };
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
   universe.addAtoms(ids,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
                     coords,
                     coords,
                     coords,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   universe.addBonds({ 0, 1, 2 }, { 1, 2, 3 }, { 1, 1, 1 });
 
   CHECK(universe.getNrOfAtoms() == ids.size());
@@ -1540,13 +1540,13 @@ TEST_CASE("Querying the universe", "[Universe][entity]")
                                  5.0, 6.0, 7.0, 8.0, 9.0 };
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
   universe.addAtoms(ids,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
                     coords,
                     coords,
                     coords,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   universe.addBonds({ 0, 1, 2 }, { 1, 2, 3 }, { 1, 1, 1 });
   CHECK_NOTHROW(universe.simplify());
   CHECK(universe.getAtomIdByIdx(0) == 0);
@@ -1592,13 +1592,13 @@ TEST_CASE("Universe can contract vertices", "[Universe][entity]")
                                  5.0, 6.0, 7.0, 8.0, 9.0 };
   std::vector<pe::AtomId> ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
   universe.addAtoms(ids,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 1),
+                    std::vector<int>(ids.size(), 1),
                     coords,
                     coords,
                     coords,
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0),
-                    pylimer_tools::utils::initializeWithValue(ids.size(), 0));
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0),
+                    std::vector<int>(ids.size(), 0));
   /**
    * Coordinates don't mattter.
    * Connectivity:
@@ -2276,4 +2276,58 @@ TEST_CASE("Universe::hashDihedralAngleType avoids 32-bit shift truncation and "
     CHECK(remainingDihedrals.to == std::vector<pe::AtomId>{ 7 });
     CHECK(remainingDihedrals.type == std::vector<int64_t>{ 21 });
   }
+}
+
+TEST_CASE("Universe cache access is thread-safe", "[entity][Universe]")
+{
+  pe::Universe u(20.0, 20.0, 20.0);
+  u.addAtoms({ 1, 2, 3, 4, 5, 6 },
+             { 2, 1, 2, 1, 1, 2 },
+             { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+             { 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0, 0 });
+  u.addBonds({ 1, 2, 3, 4, 5 }, { 2, 3, 4, 5, 6 });
+
+  constexpr size_t kNumThreads = 8;
+  std::vector<const std::vector<pe::Molecule>*> molPtrs(kNumThreads, nullptr);
+  std::vector<const std::vector<pe::Molecule>*> chainPtrs(kNumThreads, nullptr);
+  std::vector<std::thread> threads;
+  threads.reserve(kNumThreads);
+
+  for (size_t t = 0; t < kNumThreads; ++t) {
+    threads.emplace_back([&u, &molPtrs, &chainPtrs, t]() {
+      molPtrs[t] = &u.getMolecules(2);
+      chainPtrs[t] = &u.getChainsWithCrosslinker(2);
+    });
+  }
+  for (std::thread& th : threads) {
+    th.join();
+  }
+
+  REQUIRE(molPtrs[0] != nullptr);
+  REQUIRE(chainPtrs[0] != nullptr);
+  for (size_t t = 1; t < kNumThreads; ++t) {
+    CHECK(molPtrs[t] == molPtrs[0]);
+    CHECK(chainPtrs[t] == chainPtrs[0]);
+  }
+  CHECK(molPtrs[0]->size() == 2);
+  CHECK(chainPtrs[0]->size() == 2);
+
+  // Move constructor / assignment keep cache valid and clean
+  const std::string key = molPtrs[0]->front().getKey();
+  pe::Molecule molecule = molPtrs[0]->front();
+  CHECK(molecule.getKey() == key);
+  pe::Molecule movedMolecule(std::move(molecule));
+  CHECK(movedMolecule.getKey() == key);
+  molecule = molPtrs[0]->back();
+  CHECK(molecule.getKey() == molPtrs[0]->back().getKey());
+  molecule = std::move(movedMolecule);
+  CHECK(molecule.getKey() == key);
+
+  pe::Universe moved(std::move(u));
+  CHECK(moved.getMolecules(2).size() == 2);
+  CHECK(moved.getChainsWithCrosslinker(2).size() == 2);
 }

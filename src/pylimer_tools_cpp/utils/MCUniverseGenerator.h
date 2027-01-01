@@ -199,6 +199,55 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(
 #endif
 
 namespace pylimer_tools::utils {
+/**
+ * @brief Value-semantic owning pointer for polymorphic types implementing
+ *        `clone()`, enabling defaulted Rule-of-Five special members.
+ */
+template<typename T>
+class ClonePtr
+{
+public:
+  ClonePtr() = default;
+
+  explicit ClonePtr(std::unique_ptr<T> ptr) noexcept
+    : ptr_(std::move(ptr))
+  {
+  }
+
+  ClonePtr(const ClonePtr& other)
+    : ptr_(other.ptr_ ? other.ptr_->clone() : nullptr)
+  {
+  }
+
+  ClonePtr(ClonePtr&& other) noexcept = default;
+
+  ClonePtr& operator=(const ClonePtr& other)
+  {
+    if (this != &other) {
+      this->ptr_ = other.ptr_ ? other.ptr_->clone() : nullptr;
+    }
+    return *this;
+  }
+
+  ClonePtr& operator=(ClonePtr&& other) noexcept = default;
+  ~ClonePtr() = default;
+
+  T& operator*() const { return *this->ptr_; }
+  T* operator->() const noexcept { return this->ptr_.get(); }
+  T* get() const noexcept { return this->ptr_.get(); }
+  std::unique_ptr<T>& raw() noexcept { return this->ptr_; }
+  const std::unique_ptr<T>& raw() const noexcept { return this->ptr_; }
+  void reset(T* ptr = nullptr) noexcept { this->ptr_.reset(ptr); }
+  void reset(std::unique_ptr<T> ptr) noexcept { this->ptr_ = std::move(ptr); }
+  explicit operator bool() const noexcept
+  {
+    return static_cast<bool>(this->ptr_);
+  }
+
+private:
+  std::unique_ptr<T> ptr_;
+};
+
 class MCUniverseGenerator
 {
 public:
@@ -210,7 +259,7 @@ public:
                          std::isfinite(Lz) && Lx > 0. && Ly > 0. && Lz > 0.,
                        "Box lengths must be positive and finite.");
     std::random_device rd{};
-    this->maxDistanceProvider = std::make_unique<NoMaxDistanceProvider>();
+    this->maxDistanceProvider.reset(std::make_unique<NoMaxDistanceProvider>());
     this->rng = std::mt19937(rd());
     this->strandSeedRng = std::mt19937(rd());
     this->distX = std::uniform_real_distribution<double>(0.0, Lx);
@@ -226,35 +275,11 @@ public:
     this->box = box;
   }
 
-  // copy constructor
-  MCUniverseGenerator(const MCUniverseGenerator& other)
-    : beadDistance(other.beadDistance)
-    , meanSquaredBeadDistance(other.meanSquaredBeadDistance)
-    , primaryLoopProbability(other.primaryLoopProbability)
-    , secondaryLoopProbability(other.secondaryLoopProbability)
-    , nMcSteps(other.nMcSteps)
-    , chainEquilibrationMode(other.chainEquilibrationMode)
-    , rng(other.rng)
-    , strandSeedRng(other.strandSeedRng)
-    , distX(other.distX)
-    , distY(other.distY)
-    , distZ(other.distZ)
-    , simplifiedUniverse(other.simplifiedUniverse)
-    , originalNrOfAvailableCrosslinkSites(
-        other.originalNrOfAvailableCrosslinkSites)
-    , nrOfAvailableCrosslinkSites(other.nrOfAvailableCrosslinkSites)
-    , remainingCrossLinkerFunctionality(other.remainingCrossLinkerFunctionality)
-    , xlinkNeighbourList(other.xlinkNeighbourList)
-    , largestRmsWarnedAbout(other.largestRmsWarnedAbout)
-    , box(other.box)
-  {
-    // clone/copy the maxDistanceProvider
-    if (other.maxDistanceProvider) {
-      this->maxDistanceProvider = other.maxDistanceProvider->clone();
-    } else {
-      this->maxDistanceProvider = std::make_unique<NoMaxDistanceProvider>();
-    }
-  }
+  MCUniverseGenerator(const MCUniverseGenerator&) = default;
+  MCUniverseGenerator& operator=(const MCUniverseGenerator&) = default;
+  MCUniverseGenerator(MCUniverseGenerator&&) = default;
+  MCUniverseGenerator& operator=(MCUniverseGenerator&&) = default;
+  ~MCUniverseGenerator() = default;
 
   void setSeed(const unsigned int seed)
   {
@@ -662,7 +687,8 @@ public:
                       double upperCutoff,
                       double lowerCutoff = 0.,
                       size_t minimumNrOfEntanglements = 0,
-                      double sameStrandCutoff = 3.,
+                      double sameStrandCutoff =
+                        pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
                       const std::string& seed = "",
                       bool filterDanglingAndSoluble = true) const;
 
@@ -734,7 +760,7 @@ public:
    * @param minimumNrOfEntanglements Minimum entanglements required if possible
    * @param sameStrandCutoff Minimum chemical distance for same-strand pairs
    * @param seed PRNG seed string (empty uses generator seed)
-   * @param filterDanglingAndSoluble Omit entanglements on inactive strands
+   * @param filteringMode Which entanglements on inactive strands to omit
    * @param entanglementMode Entanglement representation mode
    * @param evaluator Optional constitutive force evaluator (defaults to
    *        HookeanForceEvaluator(1.0) when null)
@@ -747,9 +773,12 @@ public:
     double upperCutoff,
     double lowerCutoff = 0.0,
     size_t minimumNrOfEntanglements = 0,
-    double sameStrandCutoff = 3.0,
+    double sameStrandCutoff =
+      pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
     const std::string& seed = "",
-    bool filterDanglingAndSoluble = true,
+    pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode
+      filteringMode = pylimer_tools::topo::entanglement_detection::
+        EntanglementFilteringMode::OMIT_INACTIVE,
     pylimer_tools::sim::mehp::EntanglementMode entanglementMode =
       pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
     std::shared_ptr<pylimer_tools::sim::mehp::MEHPForceEvaluator> evaluator =
@@ -927,7 +956,7 @@ public:
             meanSquaredBeadDistance,
             primaryLoopProbability,
             secondaryLoopProbability,
-            maxDistanceProvider,
+            maxDistanceProvider.raw(),
             nMcSteps,
             chainEquilibrationMode,
             rng,
@@ -950,7 +979,7 @@ private:
   double meanSquaredBeadDistance;
   double primaryLoopProbability = 1.0;
   double secondaryLoopProbability = 1.0;
-  std::unique_ptr<MaxDistanceProvider> maxDistanceProvider;
+  ClonePtr<MaxDistanceProvider> maxDistanceProvider;
   size_t nMcSteps = 0;
   pylimer_tools::sim::ChainEquilibrationMode chainEquilibrationMode =
     pylimer_tools::sim::ChainEquilibrationMode::METROPOLIS_MC;

@@ -3,6 +3,7 @@
 #include "../../src/pylimer_tools_cpp/entities/Molecule.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
 #include "../../src/pylimer_tools_cpp/entities/UniverseSequence.h"
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -646,4 +648,100 @@ TEST_CASE("Molecules sum minimum-image bonds in triclinic boxes",
              Catch::Matchers::WithinRel(expected, 1e-12));
   CHECK_THAT(molecules[0].computeSquaredRadiusOfGyrationWithDerivedImageFlags(),
              Catch::Matchers::WithinRel(expected, 1e-12));
+}
+
+TEST_CASE("Molecule cache access is thread-safe and preserves self-loop "
+          "semantics",
+          "[entity][Molecule]")
+{
+  SECTION("Self-loop appears once in adjacency and edge queries")
+  {
+    pe::Universe u(10.0, 10.0, 10.0);
+    u.addAtoms({ 1, 2 },
+               { 1, 1 },
+               { 0.0, 1.0 },
+               { 0.0, 0.0 },
+               { 0.0, 0.0 },
+               { 0, 0 },
+               { 0, 0 },
+               { 0, 0 });
+    // Edge 0: self-loop on vertex 0; edge 1: 0-1
+    u.addBonds({ 1, 1 }, { 1, 2 });
+
+    const std::vector<pe::Molecule> mols = u.getMolecules(-1);
+    REQUIRE(mols.size() == 1);
+    const pe::Molecule& mol = mols[0];
+    const pe::VertexIdx idx1 = mol.getIdxByAtomId(1);
+    const pe::VertexIdx idx2 = mol.getIdxByAtomId(2);
+
+    const std::vector<pe::VertexIdx> nbs1 = mol.getVertexIdxsConnectedTo(idx1);
+    REQUIRE(nbs1.size() == 2);
+    CHECK(std::count(nbs1.begin(), nbs1.end(), idx1) == 1);
+    CHECK(std::count(nbs1.begin(), nbs1.end(), idx2) == 1);
+
+    const std::vector<pe::EdgeIdx> inc1 = mol.getIncidentEdgeIds(idx1);
+    REQUIRE(inc1.size() == 2);
+
+    const std::vector<pe::EdgeIdx> selfEdges = mol.getEdgeIdsFromTo(idx1, idx1);
+    REQUIRE(selfEdges.size() == 1);
+    const std::vector<pe::EdgeIdx> betweenEdges =
+      mol.getEdgeIdsFromTo(idx1, idx2);
+    REQUIRE(betweenEdges.size() == 1);
+  }
+
+  SECTION("Concurrent getKey, mapGlobalToLocal, and CSR adjacency queries")
+  {
+    constexpr size_t kChainLen = 40; // > kLinearLookupThreshold (32)
+    pe::Universe u(100.0, 100.0, 100.0);
+    std::vector<pe::AtomId> ids;
+    std::vector<int> types(kChainLen, 1);
+    std::vector<double> xs(kChainLen, 0.0);
+    std::vector<double> ys(kChainLen, 0.0);
+    std::vector<double> zs(kChainLen, 0.0);
+    std::vector<int> zeros(kChainLen, 0);
+    ids.reserve(kChainLen);
+    for (size_t i = 0; i < kChainLen; ++i) {
+      ids.push_back(static_cast<pe::AtomId>(i + 1));
+      xs[i] = static_cast<double>(i);
+    }
+    u.addAtoms(ids, types, xs, ys, zs, zeros, zeros, zeros);
+    u.addBonds(std::vector<pe::AtomId>(ids.begin(), ids.end() - 1),
+               std::vector<pe::AtomId>(ids.begin() + 1, ids.end()));
+
+    const std::vector<pe::Molecule> mols = u.getMolecules(-1);
+    REQUIRE(mols.size() == 1);
+    const pe::Molecule& mol = mols[0];
+
+    constexpr size_t kNumThreads = 8;
+    std::vector<std::string> keys(kNumThreads);
+    std::vector<std::vector<pe::VertexIdx>> midNeighbors(kNumThreads);
+    std::vector<std::vector<pe::EdgeIdx>> midIncEdges(kNumThreads);
+    std::vector<std::string> copyKeys(kNumThreads);
+    std::vector<std::thread> threads;
+    threads.reserve(kNumThreads);
+
+    for (size_t t = 0; t < kNumThreads; ++t) {
+      // Catch2 assertion macros are not thread-safe: only collect here
+      threads.emplace_back([&, t]() {
+        keys[t] = mol.getKey();
+        const pe::VertexIdx mid = mol.getIdxByAtomId(20);
+        midNeighbors[t] = mol.getVertexIdxsConnectedTo(mid);
+        midIncEdges[t] = mol.getIncidentEdgeIds(mid);
+        const pe::Molecule copy(mol);
+        copyKeys[t] = copy.getKey();
+      });
+    }
+    for (std::thread& th : threads) {
+      th.join();
+    }
+
+    for (size_t t = 0; t < kNumThreads; ++t) {
+      CHECK(copyKeys[t] == keys[0]);
+      CHECK(keys[t] == keys[0]);
+      CHECK(midNeighbors[t] == midNeighbors[0]);
+      CHECK(midIncEdges[t] == midIncEdges[0]);
+    }
+    CHECK(midNeighbors[0].size() == 2);
+    CHECK(midIncEdges[0].size() == 2);
+  }
 }

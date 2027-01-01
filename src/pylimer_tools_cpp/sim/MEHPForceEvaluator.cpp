@@ -128,6 +128,31 @@ namespace {
     return { energy, fOverR };
   }
 
+  [[nodiscard]] std::pair<double, Eigen::Vector3d> computeHookeanEnergyAndForce(
+    const Eigen::Vector3d& springVec,
+    const double contourLength,
+    const double kappa)
+  {
+    const double kOverN = kappa / contourLength;
+    return { 0.5 * kOverN * springVec.squaredNorm(), kOverN * springVec };
+  }
+
+  [[nodiscard]] std::pair<double, Eigen::Vector3d>
+  computeNonGaussianEnergyAndForce(const Eigen::Vector3d& springVec,
+                                   const double contourLength,
+                                   const double kappa,
+                                   const double oneOverl)
+  {
+    const double r = springVec.norm();
+    if (r <= 0.0) {
+      return { 0.0, Eigen::Vector3d::Zero() };
+    }
+    const std::pair<double, double> energyAndForceOverR =
+      computeNonGaussianEnergyAndForceOverR(r, contourLength, kappa, oneOverl);
+    return { energyAndForceOverR.first,
+             energyAndForceOverR.second * springVec };
+  }
+
   [[nodiscard]] double langevinInvDerivative(const double x)
   {
     const double ax = std::abs(x);
@@ -218,18 +243,24 @@ namespace {
     const Eigen::Index b,
     const bool is2D)
   {
-    Eigen::Vector3d vec =
-      (net.coordinates.segment<3>(3 * b) + u.segment<3>(3 * b)) -
-      (net.coordinates.segment<3>(3 * a) + u.segment<3>(3 * a)) +
-      net.springBoxOffset.segment<3>(3 * s);
-    if (net.assumeBoxLargeEnough) {
-      net.box.handlePBC(vec);
-    }
-    if (is2D) {
-      vec[2] = 0.0;
-    }
-    return vec;
+    return net.computeSpringVectorUnchecked(u, s, a, b, is2D);
   }
+
+  /** @brief How to loop over the springs of a network. */
+  enum class Execution
+  {
+    /**
+     * In the calling thread, without any parallel region. Required as soon as
+     * overridable methods are called: Python overrides need the GIL, which the
+     * calling thread may hold while waiting for the others.
+     */
+    SEQUENTIAL,
+    /**
+     * With several threads if it is worth it. Only for callbacks which cannot
+     * throw.
+     */
+    PARALLEL
+  };
 
   using ThreadBuffers = std::vector<Eigen::VectorXd>;
 
@@ -252,7 +283,7 @@ namespace {
    * [begin, end) to the array it gets passed, and returns their contribution to
    * the returned sum
    */
-  template<typename AddSpringsFn>
+  template<Execution execution = Execution::PARALLEL, typename AddSpringsFn>
   double sumOverSprings(const Eigen::Index nSprings,
                         const Eigen::Index nEntries,
                         double* const out,
@@ -260,7 +291,9 @@ namespace {
                         AddSpringsFn&& addSprings)
   {
 #ifdef OPENMP_FOUND
-    const int nThreads = std::min(omp_get_max_threads(), 8);
+    const int nThreads = (execution == Execution::PARALLEL)
+                           ? std::min(omp_get_max_threads(), 8)
+                           : 1;
     if (nSprings > kMinSpringsForOpenMP / 2 && nThreads > 1) {
       double total = 0.0;
       if (buffers.size() < static_cast<size_t>(nThreads)) {
@@ -356,11 +389,10 @@ namespace {
       return diag;
     }
 
-    ThreadBuffers buffers;
     sumOverSprings(nSprings,
                    9 * static_cast<Eigen::Index>(net.nrOfLinks),
                    diag.front().data(),
-                   buffers,
+                   getReusedThreadBuffers(),
                    [&](const Eigen::Index begin,
                        const Eigen::Index end,
                        double* const target) -> double {
@@ -385,7 +417,33 @@ namespace {
     return diag;
   }
 
-  template<typename SpringEnergyFn, typename SpringForceFn>
+  /**
+   * @brief Accumulate the contributions of all springs to a small sum.
+   *
+   * @param addSpring Adds the contribution of a spring to the sum it gets
+   * passed
+   */
+  template<Execution execution, typename SumType, typename AddSpringFn>
+  void reduceOverSprings(const Eigen::Index nSprings,
+                         SumType& sum,
+                         const AddSpringFn& addSpring)
+  {
+#ifdef OPENMP_FOUND
+    if constexpr (execution == Execution::PARALLEL) {
+#pragma omp parallel for schedule(static)                                      \
+  reduction(+ : sum) if (nSprings > kMinSpringsForOpenMP)
+      for (Eigen::Index s = 0; s < nSprings; ++s) {
+        addSpring(s, sum);
+      }
+      return;
+    }
+#endif
+    for (Eigen::Index s = 0; s < nSprings; ++s) {
+      addSpring(s, sum);
+    }
+  }
+
+  template<Execution execution, typename SpringEnergyFn, typename SpringForceFn>
   [[nodiscard]] double evaluateNetworkEnergyAndGradientImpl(
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
@@ -404,21 +462,18 @@ namespace {
 
     if (grad == nullptr) {
       double totalEnergy = 0.0;
-#ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(static)                                      \
-  reduction(+ : totalEnergy) if (nSprings > kMinSpringsForOpenMP)
-#endif
-      for (Eigen::Index s = 0; s < nSprings; ++s) {
-        const double contourLength = net.springContourLength[s];
-        const Eigen::Vector3d springVec(springVectors[3 * s],
-                                        springVectors[3 * s + 1],
-                                        is2D ? 0.0 : springVectors[3 * s + 2]);
-        totalEnergy += springEnergyFn(springVec, contourLength);
-      }
+      reduceOverSprings<execution>(
+        nSprings, totalEnergy, [&](const Eigen::Index s, double& sum) {
+          const Eigen::Vector3d springVec(springVectors[3 * s],
+                                          springVectors[3 * s + 1],
+                                          is2D ? 0.0
+                                               : springVectors[3 * s + 2]);
+          sum += springEnergyFn(springVec, net.springContourLength[s]);
+        });
       return totalEnergy;
     }
 
-    return sumOverSprings(
+    return sumOverSprings<execution>(
       nSprings,
       static_cast<Eigen::Index>(3 * net.nrOfLinks),
       grad,
@@ -452,7 +507,65 @@ namespace {
       });
   }
 
+  /**
+   * @brief Evaluate the energy, the link gradient and the summed tension per
+   * link with one evaluation per spring.
+   *
+   * @param springForceFn Returns the energy and the force of a spring
+   */
   template<typename SpringForceFn>
+  [[nodiscard]] double evaluateNetworkEnergyGradientAndTensionImpl(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    const bool is2D,
+    double* const grad,
+    double* const linkTension,
+    SpringForceFn&& springForceFn)
+  {
+    const Eigen::Index nLinks = static_cast<Eigen::Index>(net.nrOfLinks);
+    // per link: the three components of the gradient, then the tension
+    Eigen::VectorXd gradientAndTension(4 * nLinks);
+    const double totalEnergy = sumOverSprings(
+      static_cast<Eigen::Index>(net.nrOfSprings),
+      4 * nLinks,
+      gradientAndTension.data(),
+      getReusedThreadBuffers(),
+      [&](const Eigen::Index begin,
+          const Eigen::Index end,
+          double* const target) -> double {
+        double energy = 0.0;
+        for (Eigen::Index s = begin; s < end; ++s) {
+          const Eigen::Vector3d springVec(springVectors[3 * s],
+                                          springVectors[3 * s + 1],
+                                          is2D ? 0.0
+                                               : springVectors[3 * s + 2]);
+          const std::pair<double, Eigen::Vector3d> energyAndForce =
+            springForceFn(springVec, net.springContourLength[s]);
+          energy += energyAndForce.first;
+          const Eigen::Index a = static_cast<Eigen::Index>(net.springIndexA[s]);
+          const Eigen::Index b = static_cast<Eigen::Index>(net.springIndexB[s]);
+          // a looping spring exerts no net force
+          if (a == b) {
+            continue;
+          }
+          const Eigen::Vector3d& force = energyAndForce.second;
+          const double magnitude = force.norm();
+          Eigen::Map<Eigen::Vector3d>(target + 4 * a) -= force;
+          Eigen::Map<Eigen::Vector3d>(target + 4 * b) += force;
+          target[4 * a + 3] += magnitude;
+          target[4 * b + 3] += magnitude;
+        }
+        return energy;
+      });
+    const auto perLink = gradientAndTension.reshaped(4, nLinks);
+    if (grad != nullptr) {
+      Eigen::Map<Eigen::Matrix3Xd>(grad, 3, nLinks) = perLink.topRows<3>();
+    }
+    Eigen::Map<Eigen::RowVectorXd>(linkTension, nLinks) = perLink.row(3);
+    return totalEnergy;
+  }
+
+  template<Execution execution, typename SpringForceFn>
   [[nodiscard]] Eigen::Matrix3d evaluateStressTensorImpl(
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
@@ -469,17 +582,14 @@ namespace {
       return stress;
     }
     const auto springMat = springVectors.reshaped(3, nSprings);
-#ifdef OPENMP_FOUND
-#pragma omp parallel for schedule(static)                                      \
-  reduction(+ : stress) if (nSprings > kMinSpringsForOpenMP)
-#endif
-    for (Eigen::Index s = 0; s < nSprings; ++s) {
-      const Eigen::Vector3d springVec(
-        springMat(0, s), springMat(1, s), is2D ? 0.0 : springMat(2, s));
-      const Eigen::Vector3d force =
-        springForceFn(springVec, net.springContourLength[s]);
-      stress.noalias() += springVec * force.transpose();
-    }
+    reduceOverSprings<execution>(
+      nSprings, stress, [&](const Eigen::Index s, Eigen::Matrix3d& sum) {
+        const Eigen::Vector3d springVec(
+          springMat(0, s), springMat(1, s), is2D ? 0.0 : springMat(2, s));
+        const Eigen::Vector3d force =
+          springForceFn(springVec, net.springContourLength[s]);
+        sum.noalias() += springVec * force.transpose();
+      });
     if (is2D) {
       stress.row(2).setZero();
       stress.col(2).setZero();
@@ -569,13 +679,12 @@ MEHPForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
   const bool is2D,
   double* const grad) const
 {
-  return evaluateNetworkEnergyAndGradientImpl(
+  return evaluateNetworkEnergyAndGradientImpl<Execution::SEQUENTIAL>(
     net,
     springVectors,
     is2D,
     grad,
-    [this](const Eigen::Vector3d& springVec,
-           const double contourLength) -> double {
+    [this](const Eigen::Vector3d& springVec, const double contourLength) {
       return this->evaluateSpringEnergy(springVec, contourLength);
     },
     [this](const Eigen::Vector3d& springVec,
@@ -585,19 +694,56 @@ MEHPForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
     });
 }
 
+double
+MEHPForceEvaluator::evaluateNetworkEnergyGradientAndTension(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& springVectors,
+  const bool is2D,
+  double* const grad,
+  double* const linkTension) const
+{
+  validateNetworkAndSpringVectors(
+    net, springVectors, grad != nullptr ? grad : linkTension);
+  // Subclasses may override the network-level evaluation, hence, the energy and
+  // the gradient must not be recomputed from the individual springs.
+  const double totalEnergy = this->evaluateNetworkEnergyAndGradientUnchecked(
+    net, springVectors, is2D, grad);
+  if (linkTension == nullptr) {
+    return totalEnergy;
+  }
+  // Sequential loop keeps custom Python subclasses safe from GIL deadlocks.
+  std::fill_n(linkTension, net.nrOfLinks, 0.0);
+  for (Eigen::Index s = 0; s < static_cast<Eigen::Index>(net.nrOfSprings);
+       ++s) {
+    const size_t a = static_cast<size_t>(net.springIndexA[s]);
+    const size_t b = static_cast<size_t>(net.springIndexB[s]);
+    // a looping spring exerts no net force
+    if (a == b) {
+      continue;
+    }
+    const Eigen::Vector3d springVec(springVectors[3 * s],
+                                    springVectors[3 * s + 1],
+                                    is2D ? 0.0 : springVectors[3 * s + 2]);
+    const double magnitude =
+      this->evaluateSpringForce(springVec, net.springContourLength[s]).norm();
+    linkTension[a] += magnitude;
+    linkTension[b] += magnitude;
+  }
+  return totalEnergy;
+}
+
 Eigen::Matrix3d
 MEHPForceEvaluator::evaluateStressTensor(const MEHPNetwork& net,
                                          const Eigen::VectorXd& springVectors,
                                          const double volume,
                                          const bool is2D) const
 {
-  return evaluateStressTensorImpl(
+  return evaluateStressTensorImpl<Execution::SEQUENTIAL>(
     net,
     springVectors,
     volume,
     is2D,
-    [this](const Eigen::Vector3d& springVec,
-           const double contourLength) -> Eigen::Vector3d {
+    [this](const Eigen::Vector3d& springVec, const double contourLength) {
       return this->evaluateSpringForce(springVec, contourLength);
     });
 }
@@ -768,20 +914,41 @@ HookeanForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
             net.springContourLength.transpose().array())
              .sum();
   }
-  return evaluateNetworkEnergyAndGradientImpl(
+  return evaluateNetworkEnergyAndGradientImpl<Execution::PARALLEL>(
     net,
     springVectors,
     is2D,
     grad,
     [](const Eigen::Vector3d& /* springVec */,
        const double /* contourLength */) -> double { return 0.0; },
-    [kappaVal = this->kappa](
-      const Eigen::Vector3d& springVec,
-      const double contourLength) -> std::pair<double, Eigen::Vector3d> {
-      const double kOverN = kappaVal / contourLength;
-      const double energy = 0.5 * kOverN * springVec.squaredNorm();
-      const Eigen::Vector3d force = kOverN * springVec;
-      return { energy, force };
+    [kappaVal = this->kappa](const Eigen::Vector3d& springVec,
+                             const double contourLength) {
+      return computeHookeanEnergyAndForce(springVec, contourLength, kappaVal);
+    });
+}
+
+double
+HookeanForceEvaluator::evaluateNetworkEnergyGradientAndTension(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& springVectors,
+  const bool is2D,
+  double* const grad,
+  double* const linkTension) const
+{
+  if (linkTension == nullptr) {
+    return this->evaluateNetworkEnergyAndGradient(
+      net, springVectors, is2D, grad);
+  }
+  validateNetworkAndSpringVectors(net, springVectors, linkTension);
+  return evaluateNetworkEnergyGradientAndTensionImpl(
+    net,
+    springVectors,
+    is2D,
+    grad,
+    linkTension,
+    [kappaVal = this->kappa](const Eigen::Vector3d& springVec,
+                             const double contourLength) {
+      return computeHookeanEnergyAndForce(springVec, contourLength, kappaVal);
     });
 }
 
@@ -798,7 +965,7 @@ HookeanForceEvaluator::evaluateStressTensor(
     validateNetworkAndSpringVectors(net, springVectors, nullptr);
     return Eigen::Matrix3d::Zero();
   }
-  return evaluateStressTensorImpl(
+  return evaluateStressTensorImpl<Execution::PARALLEL>(
     net,
     springVectors,
     volume,
@@ -844,12 +1011,11 @@ HookeanForceEvaluator::evaluateNetworkBlockDiagonal(const MEHPNetwork& net,
   }
   const Eigen::Index nSprings = static_cast<Eigen::Index>(net.nrOfSprings);
   std::vector<double> scalarDiag(net.nrOfLinks, 0.0);
-  ThreadBuffers buffers;
   sumOverSprings(
     nSprings,
     static_cast<Eigen::Index>(net.nrOfLinks),
     scalarDiag.data(),
-    buffers,
+    getReusedThreadBuffers(),
     [&](const Eigen::Index begin,
         const Eigen::Index end,
         double* const target) -> double {
@@ -955,7 +1121,7 @@ NonGaussianSpringForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
     }
     return 0.0;
   }
-  return evaluateNetworkEnergyAndGradientImpl(
+  return evaluateNetworkEnergyAndGradientImpl<Execution::PARALLEL>(
     net,
     springVectors,
     is2D,
@@ -966,16 +1132,35 @@ NonGaussianSpringForceEvaluator::evaluateNetworkEnergyAndGradientUnchecked(
         springVec.norm(), contourLength, kappaVal, oneOverlVal);
     },
     [kappaVal = this->kappa, oneOverlVal = this->oneOverl](
-      const Eigen::Vector3d& springVec,
-      const double contourLength) -> std::pair<double, Eigen::Vector3d> {
-      const double r = springVec.norm();
-      if (r <= 0.0) {
-        return { 0.0, Eigen::Vector3d::Zero() };
-      }
-      const std::pair<double, double> ef =
-        computeNonGaussianEnergyAndForceOverR(
-          r, contourLength, kappaVal, oneOverlVal);
-      return { ef.first, ef.second * springVec };
+      const Eigen::Vector3d& springVec, const double contourLength) {
+      return computeNonGaussianEnergyAndForce(
+        springVec, contourLength, kappaVal, oneOverlVal);
+    });
+}
+
+double
+NonGaussianSpringForceEvaluator::evaluateNetworkEnergyGradientAndTension(
+  const MEHPNetwork& net,
+  const Eigen::VectorXd& springVectors,
+  const bool is2D,
+  double* const grad,
+  double* const linkTension) const
+{
+  if (linkTension == nullptr) {
+    return this->evaluateNetworkEnergyAndGradient(
+      net, springVectors, is2D, grad);
+  }
+  validateNetworkAndSpringVectors(net, springVectors, linkTension);
+  return evaluateNetworkEnergyGradientAndTensionImpl(
+    net,
+    springVectors,
+    is2D,
+    grad,
+    linkTension,
+    [kappaVal = this->kappa, oneOverlVal = this->oneOverl](
+      const Eigen::Vector3d& springVec, const double contourLength) {
+      return computeNonGaussianEnergyAndForce(
+        springVec, contourLength, kappaVal, oneOverlVal);
     });
 }
 
@@ -992,7 +1177,7 @@ NonGaussianSpringForceEvaluator::evaluateStressTensor(
     validateNetworkAndSpringVectors(net, springVectors, nullptr);
     return Eigen::Matrix3d::Zero();
   }
-  return evaluateStressTensorImpl(
+  return evaluateStressTensorImpl<Execution::PARALLEL>(
     net,
     springVectors,
     volume,

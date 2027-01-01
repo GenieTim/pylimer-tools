@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-This script generates thumbnails for all the examples 
+This script generates thumbnails for all the examples
 that deserve one but don't generate one themselves.
 """
 

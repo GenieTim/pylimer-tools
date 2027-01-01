@@ -1,4 +1,3 @@
-import datetime
 import os
 import pathlib as pl
 import pickle
@@ -12,7 +11,6 @@ from unittest import mock
 
 import numpy as np
 import pandas as pd
-import pandas.testing as pd_testing
 
 from pylimer_tools.utils.cache_utility import (
     do_cache,
@@ -21,7 +19,7 @@ from pylimer_tools.utils.cache_utility import (
     load_cache,
 )
 from pylimer_tools.utils.data_utility import get_tail, unify_data_stepsizes
-from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
+from tests.pylimer_tools.pd_comparing_test_case import PandasComparingTestCase
 
 
 class TestUtilFunctions(PandasComparingTestCase):

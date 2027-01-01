@@ -221,6 +221,18 @@ class UnitStyleTest(unittest.TestCase):
         self.assertIsInstance(df["name"], list)
         self.assertEqual(len(df["name"]), len(df))
 
+    def test_polymer_data_frame_query(self) -> None:
+        df = load_everaers_et_al_data()
+        self.assertEqual(len(df.query("name == 'PI-50'")), 1)
+        self.assertEqual(len(df.query("name == PI-50")), 1)
+        # unquoted values are compared numerically, independent of their formatting
+        self.assertEqual(len(df.query("T_ref == 298.0")), df["T_ref"].count(298))
+        self.assertGreater(len(df.query("T_ref == 298.0")), 0)
+        self.assertEqual(len(df.query("name == ''")), 0)
+        for expression in ("unknown_column == 1", "T_ref > 298", "T_ref != 298"):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                df.query(expression)
+
 
 if __name__ == "__main__":
     unittest.main()

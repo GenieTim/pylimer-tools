@@ -17,6 +17,12 @@
 namespace pylimer_tools::sim::mehp {
 
 /**
+ * @brief Default minimum number of bonds between two beads of the same strand
+ * for them to be sampled as an entanglement.
+ */
+inline constexpr double DEFAULT_SAME_STRAND_CUTOFF = 3.0;
+
+/**
  * @brief Number of springs from which element-wise loops are run in
  * parallel; below, thread synchronization costs more than it gains.
  */

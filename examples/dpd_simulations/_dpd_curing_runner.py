@@ -344,7 +344,7 @@ def _run_single_seed(
         crosslinker_type=2,
         seed=f"dpd_curing_seed_{seed}",
     )
-    dpd.assume_box_large_enough()
+    dpd.config_assume_box_large_enough()
     dpd.config_a(cfg.dpd_a)
     dpd.config_sigma(cfg.dpd_sigma)
     dpd.config_spring_constant(cfg.spring_k)
@@ -499,11 +499,18 @@ def _run_openmp_determinism_check() -> Dict[str, np.ndarray]:
         "gen.add_strands(50, [20] * 50, strand_atom_type=1)\n"
         "u0 = gen.get_universe()\n"
         "dpd = pt.DPDSimulator(u0, crosslinker_type=2, seed='omp_determinism_check')\n"
-        "dpd.assume_box_large_enough()\n"
+        "dpd.config_assume_box_large_enough()\n"
         "dpd.config_a(25.0)\n"
         "dpd.config_sigma(3.0)\n"
         "dpd.config_spring_constant(2.0)\n"
-        "dpd.config_bond_formation(100, {1: 2, 2: 4}, 0.85, 25, 2, 1)\n"
+        "dpd.config_bond_formation(\n"
+        "    100,\n"
+        "    {1: 2, 2: 4},\n"
+        "    bond_formation_dist=0.85,\n"
+        "    attempt_bond_formation_every=25,\n"
+        "    atom_type_form_from=2,\n"
+        "    atom_type_form_to=1,\n"
+        ")\n"
         "dpd.run_simulation(n_steps=400, dt=0.05, with_MC=False)\n"
         "coords = np.asarray(dpd.get_coordinates(), dtype=float).tolist()\n"
         "payload = {'bonds': int(dpd.get_nr_of_bonds()), 'coords': coords}\n"

@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <map>
 #include <numeric>
@@ -63,7 +64,9 @@ TEST_CASE("Force Balance Benchmarks",
   const std::chrono::microseconds duration_ref =
     std::chrono::duration_cast<std::chrono::microseconds>(end_ref - start_ref);
   std::cout << "Reference Time (SlipLink) to beat: "
-            << pu::duration_to_string(duration_ref) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_ref.count()) / 1000.0)
+            << " " << std::endl;
 
   for (const pcm::SLESolver solverChoice :
        pylimer_tools::sim::mehp::allSLESolvers) {
@@ -100,8 +103,10 @@ TEST_CASE("Force Balance Benchmarks",
       std::chrono::duration_cast<std::chrono::microseconds>(end - start);
 
     std::cout << "Solver (Linear): " << pcm::SLESolverNames[solverChoice]
-              << " (" << solverChoice
-              << "), Time: " << pu::duration_to_string(duration) << std::endl;
+              << " (" << solverChoice << "), Time: "
+              << std::format("{:.3f} ms",
+                             static_cast<double>(duration.count()) / 1000.0)
+              << std::endl;
   }
 }
 
@@ -117,7 +122,7 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
   generator.setBeadDistance(0.75);
   generator.configNrOfMCSteps(0);
 
-  std::vector<int> chainLengths = pu::initializeWithValue(50, 100);
+  std::vector<int> chainLengths(50, 100);
   generator.addRandomlyFunctionalizedStrands(
     50,
     chainLengths,
@@ -132,8 +137,7 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
   CHECK_THAT(generator.getCurrentCrosslinkerConversion(),
              Catch::Matchers::WithinAbs(0.0, 1e-10));
 
-  std::vector<int> monofunctionalChainLengths =
-    pu::initializeWithValue(200, 10);
+  std::vector<int> monofunctionalChainLengths(200, 10);
   generator.addMonofunctionalStrands(200, monofunctionalChainLengths, 1);
 
   REQUIRE_NOTHROW(generator.linkStrandsToConversion(
@@ -157,7 +161,9 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
   const std::chrono::microseconds duration_ref =
     std::chrono::duration_cast<std::chrono::microseconds>(end_ref - start_ref);
   std::cout << "Reference Time (SlipLink) to beat: "
-            << pu::duration_to_string(duration_ref) << " " << std::endl;
+            << std::format("{:.3f} ms",
+                           static_cast<double>(duration_ref.count()) / 1000.0)
+            << " " << std::endl;
   CHECK(referenceForceBalancer.getNrOfActiveNodes(1e-1) == 0);
 
   for (const pcm::SLESolver solverChoice :
@@ -196,8 +202,10 @@ TEST_CASE("Force Balance Benchmarks randomly functionalized",
     CHECK(forceBalancer.getNrOfActiveNodes() == 0);
 
     std::cout << "Solver (Linear): " << pcm::SLESolverNames[solverChoice]
-              << " (" << solverChoice
-              << "), Time: " << pu::duration_to_string(duration) << std::endl;
+              << " (" << solverChoice << "), Time: "
+              << std::format("{:.3f} ms",
+                             static_cast<double>(duration.count()) / 1000.0)
+              << std::endl;
   }
 }
 
@@ -274,7 +282,10 @@ TEST_CASE("Temporary entanglement sampling benchmark",
                                                                 start_ref);
         std::cout << "Entanglements v1, " << (filtered ? "" : "un")
                   << "filtered, " << sameStrandCutoff << " same-strand cutoff: "
-                  << pu::duration_to_string(duration_ref) << " " << std::endl;
+                  << std::format("{:.3f} ms",
+                                 static_cast<double>(duration_ref.count()) /
+                                   1000.0)
+                  << " " << std::endl;
         CHECK(entanglements.pairsOfAtoms.size() >=
               0.05 * universe.getNrOfAtoms());
         CHECK(entanglements.pairsOfAtoms.size() <=
@@ -301,7 +312,10 @@ TEST_CASE("Temporary entanglement sampling benchmark",
                                                                 start_v2);
         std::cout << "Entanglements v2, " << (filtered ? "" : "un")
                   << "filtered, " << sameStrandCutoff << " same-strand cutoff: "
-                  << pu::duration_to_string(duration_v2) << " " << std::endl;
+                  << std::format("{:.3f} ms",
+                                 static_cast<double>(duration_v2.count()) /
+                                   1000.0)
+                  << " " << std::endl;
         CHECK(entanglements2.pairsOfAtoms.size() >=
               0.05 * universe.getNrOfAtoms());
         CHECK(entanglements2.pairsOfAtoms.size() <=
@@ -393,13 +407,13 @@ TEST_CASE("MEHPForceBalance2 Metal vs CPU Network Relaxation Benchmark",
     std::iota(
       coords.begin(), coords.end(), 1. + static_cast<double>(beadOffset) * 0.5);
     universe.addAtoms(atomIds,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 1),
+                      std::vector<int>(nrOfBeads, 1),
                       coords,
                       coords,
                       coords,
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0),
-                      pylimer_tools::utils::initializeWithValue(nrOfBeads, 0));
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0),
+                      std::vector<int>(nrOfBeads, 0));
     std::vector<pe::AtomId> bondFrom(nrOfBeads - 1);
     std::vector<pe::AtomId> bondTo(nrOfBeads - 1);
     std::iota(bondFrom.begin(), bondFrom.end(), 1 + beadOffset);

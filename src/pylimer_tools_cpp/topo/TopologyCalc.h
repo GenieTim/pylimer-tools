@@ -12,12 +12,11 @@
 namespace pylimer_tools {
 namespace topo {
 
-  static inline Eigen::Vector3d sampleIntersectionPoint(
-    const Eigen::Vector3d& origin1,
-    const double radius1,
-    const Eigen::Vector3d& origin2,
-    const double radius2,
-    const double theta = 0.0)
+  inline Eigen::Vector3d sampleIntersectionPoint(const Eigen::Vector3d& origin1,
+                                                 const double radius1,
+                                                 const Eigen::Vector3d& origin2,
+                                                 const double radius2,
+                                                 const double theta = 0.0)
   {
     if (radius1 < 0.0 || radius2 < 0.0) {
       throw std::runtime_error(
@@ -62,7 +61,7 @@ namespace topo {
                                  intersectionBinormal * std::sin(theta));
   }
 
-  static inline bool segmentIntersectsTriangle(
+  inline bool segmentIntersectsTriangle(
     const Eigen::Vector3d& rayOrigin,
     const Eigen::Vector3d& rayTarget,
     const Eigen::Vector3d& vertex0,
@@ -121,14 +120,13 @@ namespace topo {
     return false;
   };
 
-  static inline bool segmentIntersectsTriangle(
-    const Eigen::Vector3d& rayOrigin,
-    const Eigen::Vector3d& rayTarget,
-    const Eigen::Vector3d& vertex0,
-    const Eigen::Vector3d& vertex1,
-    const Eigen::Vector3d& vertex2,
-    Eigen::Vector3d& outIntersectionPoint,
-    const double EPSILON = 1e-6)
+  inline bool segmentIntersectsTriangle(const Eigen::Vector3d& rayOrigin,
+                                        const Eigen::Vector3d& rayTarget,
+                                        const Eigen::Vector3d& vertex0,
+                                        const Eigen::Vector3d& vertex1,
+                                        const Eigen::Vector3d& vertex2,
+                                        Eigen::Vector3d& outIntersectionPoint,
+                                        const double EPSILON = 1e-6)
   {
     return segmentIntersectsTriangle(
       rayOrigin,
@@ -150,7 +148,7 @@ namespace topo {
    * or lies coplanar with the triangle so callers can perturb interior fan
    * apexes to resolve boundary degeneracies cleanly.
    */
-  static inline bool segmentIntersectsTriangleSigned(
+  inline bool segmentIntersectsTriangleSigned(
     const Eigen::Vector3d& rayOrigin,
     const Eigen::Vector3d& rayTarget,
     const Eigen::Vector3d& vertex0,
@@ -256,7 +254,7 @@ namespace topo {
    * @brief Compute the exact signed Gauss linking number Lk(loop1, loop2) for
    * two closed piecewise-linear polygons in unwrapped R^3.
    */
-  static inline int computeClosedLoopLinkingNumber(
+  inline int computeClosedLoopLinkingNumber(
     const std::vector<Eigen::Vector3d>& loop1,
     const std::vector<Eigen::Vector3d>& loop2,
     const double EPSILON = 1e-8)

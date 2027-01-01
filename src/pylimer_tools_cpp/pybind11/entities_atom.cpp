@@ -94,16 +94,22 @@ init_pylimer_bound_atom(py::module_& m)
          Compute the vector to another atom respecting the periodic image flags.
          
          :param to_atom: The target atom
+         :param pbc_box: The periodic boundary conditions box
          :return: Unwrapped vector to the target atom
-         )pbdoc")
+         )pbdoc",
+         py::arg("to_atom"),
+         py::arg("pbc_box"))
     .def("distance_to_unwrapped",
          &Atom::distanceToUnwrapped,
          R"pbdoc(
          Compute the distance to another atom respecting the periodic image flags.
          
          :param to_atom: The target atom
+         :param pbc_box: The periodic boundary conditions box
          :return: Unwrapped distance to the target atom
-         )pbdoc")
+         )pbdoc",
+         py::arg("to_atom"),
+         py::arg("pbc_box"))
     .def("mean_position_with",
          &Atom::meanPositionWith,
          R"pbdoc(
@@ -217,7 +223,8 @@ init_pylimer_bound_atom(py::module_& m)
          
          :param box: The simulation box to use for unwrapping
          :return: A vector containing the unwrapped x, y, z coordinates
-         )pbdoc")
+         )pbdoc",
+      py::arg("box"))
     .def("get_extra_data",
          &Atom::getExtraData,
          R"pbdoc(
@@ -268,28 +275,24 @@ init_pylimer_bound_atom(py::module_& m)
                                    b.getNZ(),
                                    b.getExtraData());
            },
-           [](py::tuple t) { // __setstate__
+           [](const py::tuple& t) { // __setstate__
              if (t.size() != 9 && t.size() != 8) {
-               throw std::runtime_error("Invalid state! Expected 9 elements.");
+               throw std::invalid_argument(
+                 "Invalid state for Atom! Expected 8 or 9 elements.");
              }
 
-             /* If there's extra data, create atom with properties instead */
              if (t.size() == 9) {
-               std::unordered_map<std::string, double> extra_data =
+               std::unordered_map<std::string, double> extraData =
                  t[8].cast<std::unordered_map<std::string, double>>();
-               if (!extra_data.empty()) {
-                 // Add standard properties to extra data
-                 extra_data["id"] = static_cast<double>(t[0].cast<AtomId>());
-                 extra_data["type"] = static_cast<double>(t[1].cast<int>());
-                 extra_data["x"] = t[2].cast<double>();
-                 extra_data["y"] = t[3].cast<double>();
-                 extra_data["z"] = t[4].cast<double>();
-                 extra_data["nx"] = static_cast<double>(t[5].cast<int>());
-                 extra_data["ny"] = static_cast<double>(t[6].cast<int>());
-                 extra_data["nz"] = static_cast<double>(t[7].cast<int>());
-
-                 return Atom(extra_data);
-               }
+               return Atom(t[0].cast<AtomId>(),
+                           t[1].cast<int>(),
+                           t[2].cast<double>(),
+                           t[3].cast<double>(),
+                           t[4].cast<double>(),
+                           t[5].cast<int>(),
+                           t[6].cast<int>(),
+                           t[7].cast<int>(),
+                           std::move(extraData));
              }
 
              return Atom(t[0].cast<AtomId>(),

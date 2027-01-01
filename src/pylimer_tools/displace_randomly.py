@@ -23,7 +23,7 @@ def cli(file: str, max_displacement: float) -> None:
 
     Arguments:
       - file: The file to read (and write, with prefix "random-displaced-")
-      - max_displacement: The maximum displacement
+      - max_displacement: The maximum displacement along each axis, in either direction
     """
     if not math.isfinite(max_displacement) or max_displacement < 0.0:
         raise click.BadParameter(
@@ -35,9 +35,11 @@ def cli(file: str, max_displacement: float) -> None:
         universe = read_data_file(file)
 
         rng = np.random.default_rng()
-        displacements = (
-            rng.random((universe.get_nr_of_atoms(), 3)) - 0.5
-        ) * max_displacement
+        displacements = rng.uniform(
+            -max_displacement,
+            max_displacement,
+            size=(universe.get_nr_of_atoms(), 3),
+        )
         universe.displace_atoms(displacements)
 
         writer = DataFileWriter(universe)

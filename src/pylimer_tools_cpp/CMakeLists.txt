@@ -32,11 +32,15 @@ add_library(pylimer_tools
     topo/CycleFinder.cpp
     topo/Decomposition.cpp
     topo/EntanglementDetector.cpp
+    topo/EntanglementDetectorCycles.cpp
     topo/LoopAnalysis.cpp
     topo/ResistanceDistanceAnalysis.cpp
     sim/OutputSupportingSimulation.cpp
     sim/MEHPForceEvaluator.cpp
     sim/MEHPNetwork.cpp
+    sim/MEHPNetworkConstruction.cpp
+    sim/MEHPNetworkSlipLinks.cpp
+    sim/MEHPNetworkTopology.cpp
     sim/MEHPLinearSystemSolver.cpp
     sim/MEHPSlipLinkRelaxationSolver.cpp
     sim/MEHPNonlinearOptimizationSolver.cpp
@@ -53,7 +57,7 @@ add_library(pylimer_tools
 set_target_properties(pylimer_tools PROPERTIES
     VERSION ${PROJECT_VERSION}
     POSITION_INDEPENDENT_CODE ON
-    CXX_STANDARD 20
+    CXX_STANDARD 23
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
 )
@@ -71,20 +75,13 @@ target_link_libraries(pylimer_tools
         Eigen3::Eigen
         amgcl
         fast_float
+        cereal
+        nlopt
     PRIVATE
         pylimer_compiler_flags
 )
 
 # Add explicit dependencies to ensure proper build order
-if (TARGET nlopt)
-    add_dependencies(pylimer_tools nlopt)
-    target_link_libraries(pylimer_tools PUBLIC nlopt)
-else ()
-    target_link_libraries(pylimer_tools PUBLIC ${nlopt_LIBRARIES})
-endif ()
-if (TARGET cerealLib)
-    add_dependencies(pylimer_tools cerealLib)
-endif ()
 if (TARGET Spectra)
     add_dependencies(pylimer_tools Spectra)
 endif ()

@@ -5,6 +5,7 @@
 #include "../utils/LammpsAtomStyle.h"
 #include "MappedFileView.h"
 #include <algorithm>
+#include <cstdint>
 #include <initializer_list>
 #include <map>
 #include <stdexcept>
@@ -68,7 +69,7 @@ public:
   [[nodiscard]] int getNrOfAtomTypes() const { return this->nAtomTypes; }
 
   /// @brief Get the parsed atom IDs in file order.
-  [[nodiscard]] const std::vector<long int>& getAtomIds() const
+  [[nodiscard]] const std::vector<int64_t>& getAtomIds() const
   {
     return this->atomIds;
   }
@@ -135,7 +136,7 @@ public:
   [[nodiscard]] int getNrOfBondTypes() const { return this->nBondTypes; }
 
   /// @brief Get the parsed bond IDs.
-  [[nodiscard]] const std::vector<long int>& getBondIds() const
+  [[nodiscard]] const std::vector<int64_t>& getBondIds() const
   {
     return this->bondIds;
   }
@@ -147,13 +148,13 @@ public:
   }
 
   /// @brief Get the first atom ID of each bond.
-  [[nodiscard]] const std::vector<long int>& getBondFrom() const
+  [[nodiscard]] const std::vector<int64_t>& getBondFrom() const
   {
     return this->bondFrom;
   }
 
   /// @brief Get the second atom ID of each bond.
-  [[nodiscard]] const std::vector<long int>& getBondTo() const
+  [[nodiscard]] const std::vector<int64_t>& getBondTo() const
   {
     return this->bondTo;
   }
@@ -165,7 +166,7 @@ public:
   [[nodiscard]] int getNrOfAngleTypes() const { return this->nAngleTypes; }
 
   /// @brief Get the parsed angle IDs.
-  [[nodiscard]] const std::vector<long int>& getAngleIds() const
+  [[nodiscard]] const std::vector<int64_t>& getAngleIds() const
   {
     return this->angleIds;
   }
@@ -177,19 +178,19 @@ public:
   }
 
   /// @brief Get the first atom ID of each angle.
-  [[nodiscard]] const std::vector<long int>& getAngleFrom() const
+  [[nodiscard]] const std::vector<int64_t>& getAngleFrom() const
   {
     return this->angleFrom;
   }
 
   /// @brief Get the central atom ID of each angle.
-  [[nodiscard]] const std::vector<long int>& getAngleVia() const
+  [[nodiscard]] const std::vector<int64_t>& getAngleVia() const
   {
     return this->angleVia;
   }
 
   /// @brief Get the third atom ID of each angle.
-  [[nodiscard]] const std::vector<long int>& getAngleTo() const
+  [[nodiscard]] const std::vector<int64_t>& getAngleTo() const
   {
     return this->angleTo;
   }
@@ -207,7 +208,7 @@ public:
   }
 
   /// @brief Get the parsed dihedral IDs.
-  [[nodiscard]] const std::vector<long int>& getDihedralAngleIds() const
+  [[nodiscard]] const std::vector<int64_t>& getDihedralAngleIds() const
   {
     return this->dihedralAngleIds;
   }
@@ -219,25 +220,25 @@ public:
   }
 
   /// @brief Get the first atom ID of each dihedral.
-  [[nodiscard]] const std::vector<long int>& getDihedralAngleFrom() const
+  [[nodiscard]] const std::vector<int64_t>& getDihedralAngleFrom() const
   {
     return this->dihedralAngleFrom;
   }
 
   /// @brief Get the second atom ID of each dihedral.
-  [[nodiscard]] const std::vector<long int>& getDihedralAngleVia1() const
+  [[nodiscard]] const std::vector<int64_t>& getDihedralAngleVia1() const
   {
     return this->dihedralAngleVia1;
   }
 
   /// @brief Get the third atom ID of each dihedral.
-  [[nodiscard]] const std::vector<long int>& getDihedralAngleVia2() const
+  [[nodiscard]] const std::vector<int64_t>& getDihedralAngleVia2() const
   {
     return this->dihedralAngleVia2;
   }
 
   /// @brief Get the fourth atom ID of each dihedral.
-  [[nodiscard]] const std::vector<long int>& getDihedralAngleTo() const
+  [[nodiscard]] const std::vector<int64_t>& getDihedralAngleTo() const
   {
     return this->dihedralAngleTo;
   }
@@ -329,12 +330,12 @@ private:
   // additional atom data
   void readVelocities(DataInputSource& source,
                       int extraVelocityCols,
-                      std::vector<long int>& pendingVelAtomIds,
+                      std::vector<int64_t>& pendingVelAtomIds,
                       std::vector<double>& pendingVx,
                       std::vector<double>& pendingVy,
                       std::vector<double>& pendingVz,
                       int& pendingExtraVelCols);
-  void finalizePendingVelocities(const std::vector<long int>& pendingVelAtomIds,
+  void finalizePendingVelocities(const std::vector<int64_t>& pendingVelAtomIds,
                                  const std::vector<double>& pendingVx,
                                  const std::vector<double>& pendingVy,
                                  const std::vector<double>& pendingVz,
@@ -366,7 +367,7 @@ private:
   // actual dimensional values
   std::map<int, double> masses;
   std::unordered_map<std::string, std::vector<double>> additionalAtomData;
-  std::vector<long int> atomIds = {};
+  std::vector<int64_t> atomIds = {};
   std::vector<int> moleculeIds = {};
   std::vector<int> atomTypes = {};
   std::vector<double> atomX = {};
@@ -377,25 +378,25 @@ private:
   std::vector<int> atomNz = {};
 
   // bonds
-  std::vector<long int> bondIds = {};
+  std::vector<int64_t> bondIds = {};
   std::vector<int> bondTypes = {};
-  std::vector<long int> bondFrom = {};
-  std::vector<long int> bondTo = {};
+  std::vector<int64_t> bondFrom = {};
+  std::vector<int64_t> bondTo = {};
 
   // angles
-  std::vector<long int> angleIds = {};
+  std::vector<int64_t> angleIds = {};
   std::vector<int> angleTypes = {};
-  std::vector<long int> angleFrom = {};
-  std::vector<long int> angleVia = {};
-  std::vector<long int> angleTo = {};
+  std::vector<int64_t> angleFrom = {};
+  std::vector<int64_t> angleVia = {};
+  std::vector<int64_t> angleTo = {};
 
   // dihedrals
-  std::vector<long int> dihedralAngleIds = {};
+  std::vector<int64_t> dihedralAngleIds = {};
   std::vector<int> dihedralAngleTypes = {};
-  std::vector<long int> dihedralAngleFrom = {};
-  std::vector<long int> dihedralAngleVia1 = {};
-  std::vector<long int> dihedralAngleVia2 = {};
-  std::vector<long int> dihedralAngleTo = {};
+  std::vector<int64_t> dihedralAngleFrom = {};
+  std::vector<int64_t> dihedralAngleVia1 = {};
+  std::vector<int64_t> dihedralAngleVia2 = {};
+  std::vector<int64_t> dihedralAngleTo = {};
 };
 }
 

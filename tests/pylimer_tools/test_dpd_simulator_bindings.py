@@ -77,7 +77,7 @@ class TestDPDSimulatorBindings(unittest.TestCase):
         self.assertFalse(sim.assumes_box_large_enough())
         sim.config_assume_box_large_enough(True)
         self.assertTrue(sim.assumes_box_large_enough())
-        sim.assume_box_large_enough(False)
+        sim.config_assume_box_large_enough(False)
         self.assertFalse(sim.assumes_box_large_enough())
 
         sim.config_sigma(3.0)
@@ -161,7 +161,13 @@ class TestDPDSimulatorBindings(unittest.TestCase):
         )
 
         sim.config_bond_formation(
-            1, {1: 2, 2: 1}, 1.2, 1, 2, 1, allow_intramolecular=False
+            1,
+            {1: 2, 2: 1},
+            bond_formation_dist=1.2,
+            attempt_bond_formation_every=1,
+            atom_type_form_from=2,
+            atom_type_form_to=1,
+            allow_intramolecular=False,
         )
         sim.run_simulation(n_steps=1)
         self.assertEqual(sim.get_nr_of_bonds_to_form(), 0)
@@ -293,11 +299,11 @@ class TestDPDSimulatorBindings(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(signal, "setitimer"), "requires POSIX timers")
     def test_run_simulation_can_be_interrupted(self) -> None:
-        class Interrupted(Exception):
+        class InterruptedRunError(Exception):
             pass
 
         def interrupt(signum: int, frame: object) -> None:
-            raise Interrupted()
+            raise InterruptedRunError()
 
         backends = [DPDBackend.CPU]
         if DPDSimulator.is_metal_available():
@@ -309,7 +315,7 @@ class TestDPDSimulatorBindings(unittest.TestCase):
                 previous_handler = signal.signal(signal.SIGALRM, interrupt)
                 try:
                     signal.setitimer(signal.ITIMER_REAL, 0.2)
-                    with self.assertRaises(Interrupted):
+                    with self.assertRaises(InterruptedRunError):
                         sim.run_simulation(n_steps=100_000_000)
                 finally:
                     signal.setitimer(signal.ITIMER_REAL, 0.0)

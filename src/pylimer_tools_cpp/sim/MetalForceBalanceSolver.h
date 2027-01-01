@@ -108,43 +108,11 @@ spmvMetal3DCoop(const Eigen::SparseMatrix<double>& scalarA,
                 const Eigen::VectorXd& x,
                 uint32_t coopWidth = 0);
 
-struct CoopBenchmarkResult
-{
-  double timeCoop2_ms = 0.0;
-  double timeCoop4_ms = 0.0;
-  double timeCoop8_ms = 0.0;
-  double speedupCoop2Vs8 = 0.0;
-  double speedupCoop4Vs8 = 0.0;
-};
-
-CoopBenchmarkResult
-benchmarkCoopWidthsMetal(const Eigen::SparseMatrix<double>& scalarA,
-                         int numRepetitions = 100);
-
 /**
  * @brief Multiplies a sparse matrix with a dense vector on GPU.
  */
 Eigen::VectorXd
 spmvMetal(const Eigen::SparseMatrix<double>& A, const Eigen::VectorXd& x);
-
-/**
- * @brief Benchmark pure SpMV execution time (in milliseconds) for 3D Block-SpMV
- * vs Full SpMV over multiple repetitions directly on GPU.
- */
-struct SpmvBenchmarkResult
-{
-  double time3D_ms = 0.0;
-  double timeFull_ms = 0.0;
-  double speedup = 0.0;
-  size_t memory3D_bytes = 0;
-  size_t memoryFull_bytes = 0;
-  double bandwidthReductionRatio = 0.0;
-};
-
-SpmvBenchmarkResult
-benchmarkSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
-                   const Eigen::SparseMatrix<double>& fullA,
-                   int numRepetitions = 100);
 
 /**
  * @brief Data structure for GPU spring strain and inactivity evaluation.
@@ -196,20 +164,6 @@ Eigen::VectorXd
 spmvMetal3DHybrid(const Eigen::SparseMatrix<double>& scalarA,
                   const Eigen::VectorXd& x,
                   uint32_t highCoopWidth = 8);
-
-struct HybridBenchmarkResult
-{
-  double timeCoop2_ms = 0.0;
-  double timeCoop8_ms = 0.0;
-  double timeHybrid_ms = 0.0;
-  double speedupHybridVs8 = 0.0;
-  uint32_t numLowDegreeRows = 0;
-  uint32_t numHighDegreeRows = 0;
-};
-
-HybridBenchmarkResult
-benchmarkHybridSpMVMetal(const Eigen::SparseMatrix<double>& scalarA,
-                         int numRepetitions = 100);
 
 /**
  * @brief Zero-copy combined SLE solve and spring strain/inactivity evaluation

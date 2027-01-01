@@ -34,8 +34,6 @@ from pylimer_tools.calc.structure_analysis import (
     compute_extent_of_reaction,
     compute_stoichiometric_imbalance,
     compute_weight_fractions,
-    measure_weight_fraction_of_backbone,
-    measure_weight_fraction_of_dangling_chains,
     measure_lower_bound_weight_fraction_of_soluble_material,
     measure_weight_fraction_of_soluble_material,
 )
@@ -43,7 +41,7 @@ from pylimer_tools.io.unit_styles import UnitStyleFactory
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
-from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+from tests.pylimer_tools.universe_using_test_case import UniverseUsingTestCase
 
 
 def _compute_pdms_g_e_1(ureg, temperature=298.15):
@@ -60,51 +58,47 @@ def _compute_pdms_g_e_1(ureg, temperature=298.15):
 class TestMMTAnalysisFunctions(UniverseUsingTestCase):
     def test_stoichiometric_imbalance(self):
         self.assertAlmostEqual(
-            0, compute_stoichiometric_imbalance(self.emptyUniverse, 2)
+            0, compute_stoichiometric_imbalance(self.empty_universe, 2)
         )
         self.assertAlmostEqual(
             (3 * 3) / (3 * 2),
             compute_stoichiometric_imbalance(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 3}
+                self.universe, 2, functionality_per_type={1: 2, 2: 3}
             ),
         )
         self.assertAlmostEqual(
             (3 * 3) / (3 * 2),
             compute_stoichiometric_imbalance(
-                self.testUniverse,
+                self.universe,
                 2,
             ),
         )
         self.assertAlmostEqual(
             (4 * 3) / (3 * 2),
             compute_stoichiometric_imbalance(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 4}
+                self.universe, 2, functionality_per_type={1: 2, 2: 4}
             ),
         )
         self.assertAlmostEqual(
             (1 * 2 + 1 * 3 + 0) / (3 * 2),
-            compute_stoichiometric_imbalance(self.testUniverse, 2, effective=True),
+            compute_stoichiometric_imbalance(self.universe, 2, effective=True),
         )
-        self.assertAlmostEqual(
-            0.0, compute_stoichiometric_imbalance(self.testUniverse, 7)
-        )
+        self.assertAlmostEqual(0.0, compute_stoichiometric_imbalance(self.universe, 7))
         self.assertAlmostEqual(
             compute_stoichiometric_imbalance(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 3}
+                self.universe, 2, functionality_per_type={1: 2, 2: 3}
             ),
             ((3 * 3) / ((5 * 2) / (5 / 3))),
         )
-        self.testUniverse.add_atoms([100], [3], [0], [0], [0], [0], [0], [0])
+        self.universe.add_atoms([100], [3], [0], [0], [0], [0], [0], [0])
         self.assertAlmostEqual(
-            compute_stoichiometric_imbalance(self.testUniverse, 2, ignore_types=[3]),
+            compute_stoichiometric_imbalance(self.universe, 2, ignore_types=[3]),
             ((3 * 3) / ((5 * 2) / (5 / 3))),
         )
 
     def test_extent_of_reaction(self):
-        self.assertAlmostEqual(1.0, compute_extent_of_reaction(self.emptyUniverse, 2))
-        self.assertAlmostEqual(
-            5.0 / 6.0, compute_extent_of_reaction(self.testUniverse, 2)
-        )
+        self.assertAlmostEqual(1.0, compute_extent_of_reaction(self.empty_universe, 2))
+        self.assertAlmostEqual(5.0 / 6.0, compute_extent_of_reaction(self.universe, 2))
 
     def test_gelation_point_prediction(self):
         self.assertAlmostEqual(1, predict_gelation_point(1, 2))
@@ -115,7 +109,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertRaises(
             ValueError,
             lambda: predict_shear_modulus(
-                network=self.emptyUniverse,
+                network=self.empty_universe,
                 crosslinker_type=2,
                 unit_style=None,
                 g_e_1=g_e_1,
@@ -124,10 +118,10 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertRaises(
             ValueError,
             lambda: predict_shear_modulus(
-                network=self.emptyUniverse, unit_style=None, g_e_1=g_e_1
+                network=self.empty_universe, unit_style=None, g_e_1=g_e_1
             ),
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        self.saturated_universe.set_masses({1: 1, 2: 1})
 
         unit_style_factory = UnitStyleFactory()
         unit_style = unit_style_factory.get_unit_style("si")
@@ -135,7 +129,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             0.14670141622934915,
             predict_shear_modulus(
-                network=self.saturatedTestUniverse,
+                network=self.saturated_universe,
                 unit_style=unit_style,
                 crosslinker_type=2,
                 g_e_1=g_e_1,
@@ -146,7 +140,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             0.1283273402995304,
             predict_shear_modulus(
-                network=self.saturatedTestUniverse,
+                network=self.saturated_universe,
                 unit_style=unit_style,
                 crosslinker_type=2,
                 g_e_1=g_e_1,
@@ -155,11 +149,11 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
             .to("MPa")
             .magnitude,
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        self.saturated_universe.set_masses({1: 1, 2: 1})
         self.assertAlmostEqual(
             0.14670141622934915,
             predict_shear_modulus(
-                network=self.saturatedTestUniverse,
+                network=self.saturated_universe,
                 unit_style=unit_style,
                 crosslinker_type=2,
                 g_e_1=g_e_1,
@@ -199,20 +193,18 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         )
 
     def test_predict_number_density_of_junction_points(self):
-        self.testUniverse.set_masses({1: 1, 2: 1})
-        self.assertAlmostEqual(
-            1.5, compute_stoichiometric_imbalance(self.testUniverse, 2)
-        )
+        self.universe.set_masses({1: 1, 2: 1})
+        self.assertAlmostEqual(1.5, compute_stoichiometric_imbalance(self.universe, 2))
         # TODO: find literature motiviation for results fo the functions
         self.assertAlmostEqual(
-            predict_number_density_of_junction_points(self.testUniverse, 2), 0.0
+            predict_number_density_of_junction_points(self.universe, 2), 0.0
         )
         # f = 5 with r = 5 / 2 and p = 1 / 3 is just beyond the gel point (K = 2.5 / 9 > 1 / 4)
         alpha, _ = compute_miller_macosko_probabilities(r=2.5, p=1.0 / 3.0, f=5)
         self.assertLess(alpha, 1.0)
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 5}
+                self.universe, 2, functionality_per_type={1: 2, 2: 5}
             ),
             (3 / 1000)
             * sum(
@@ -223,35 +215,35 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         )
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 3}
+                self.universe, 2, functionality_per_type={1: 2, 2: 3}
             ),
             0.0,
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
-        n_crosslinkers = self.saturatedTestUniverse.count_atom_types()[2]
+        self.saturated_universe.set_masses({1: 1, 2: 1})
+        n_crosslinkers = self.saturated_universe.count_atom_types()[2]
         self.assertAlmostEqual(
             predict_number_density_of_junction_points(
-                self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
+                self.saturated_universe, 2, functionality_per_type={1: 2, 2: 4}
             ),
             # the number of crosslinkers per volume replaces their weight fraction
             0.08304616298035744
             * (n_crosslinkers / 1000)
-            / self.saturatedTestUniverse.compute_weight_fractions()[2],
+            / self.saturated_universe.compute_weight_fractions()[2],
             places=12,
         )
 
     def test_predict_number_density_of_network_strands(self):
-        self.testUniverse.set_masses({1: 1, 2: 1})
+        self.universe.set_masses({1: 1, 2: 1})
         # TODO: find literature motiviation for results fo the functions
         self.assertAlmostEqual(
-            predict_number_density_of_network_strands(self.testUniverse, 2), 0.0
+            predict_number_density_of_network_strands(self.universe, 2), 0.0
         )
         # f = 5 with r = 5 / 2 and p = 1 / 3 is just beyond the gel point (K = 2.5 / 9 > 1 / 4)
         alpha, _ = compute_miller_macosko_probabilities(r=2.5, p=1.0 / 3.0, f=5)
         self.assertLess(alpha, 1.0)
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 5}
+                self.universe, 2, functionality_per_type={1: 2, 2: 5}
             ),
             (3 / 1000)
             * sum(
@@ -262,30 +254,30 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         )
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 3}
+                self.universe, 2, functionality_per_type={1: 2, 2: 3}
             ),
             0.0,
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
-        n_crosslinkers = self.saturatedTestUniverse.count_atom_types()[2]
+        self.saturated_universe.set_masses({1: 1, 2: 1})
+        n_crosslinkers = self.saturated_universe.count_atom_types()[2]
         self.assertAlmostEqual(
             predict_number_density_of_network_strands(
-                self.saturatedTestUniverse, 2, functionality_per_type={1: 2, 2: 4}
+                self.saturated_universe, 2, functionality_per_type={1: 2, 2: 4}
             ),
             # the number of crosslinkers per volume replaces their weight fraction
             0.13752853164771697
             * (n_crosslinkers / 1000)
-            / self.saturatedTestUniverse.compute_weight_fractions()[2],
+            / self.saturated_universe.compute_weight_fractions()[2],
             places=12,
         )
 
     def test_weight_fraction_calculations(self):
-        self.assertDictEqual({}, compute_weight_fractions(self.emptyUniverse))
+        self.assertDictEqual({}, compute_weight_fractions(self.empty_universe))
 
-        self.testUniverse.set_masses({1: 1, 2: 1})
-        weight_fractions = compute_weight_fractions(self.testUniverse)
+        self.universe.set_masses({1: 1, 2: 1})
+        weight_fractions = compute_weight_fractions(self.universe)
         self.assertDictEqual(weight_fractions, {1: 1 - 3.0 / 8.0, 2: 3.0 / 8.0})
-        test_universe_copy = copy.copy(self.testUniverse)
+        test_universe_copy = copy.copy(self.universe)
         test_universe_copy.remove_atoms([1, 2, 3, 4, 5, 6])
         self.assertTrue(test_universe_copy.get_nr_of_atoms() == 2)
         self.assertDictEqual(
@@ -327,60 +319,58 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
                 self.assertLess(predict_maximum_p(r=r, f=f, b2=1), 1.0)
 
     def test_soluble_weight_fraction_measurement(self):
-        self.testUniverse.set_masses({1: 1, 2: 1})
+        self.universe.set_masses({1: 1, 2: 1})
         self.assertEqual(
-            measure_weight_fraction_of_soluble_material(self.emptyUniverse), 0.0
+            measure_weight_fraction_of_soluble_material(self.empty_universe), 0.0
         )
         self.assertEqual(
-            measure_weight_fraction_of_soluble_material(self.testUniverse, rel_tol=0),
+            measure_weight_fraction_of_soluble_material(self.universe, rel_tol=0),
             0.0,
         )
         self.assertEqual(
-            measure_weight_fraction_of_soluble_material(
-                self.testUniverse, abs_tol=10000
-            ),
+            measure_weight_fraction_of_soluble_material(self.universe, abs_tol=10000),
             1.0,
         )
         self.assertEqual(
-            measure_weight_fraction_of_soluble_material(self.testUniverse), 1 / 8
+            measure_weight_fraction_of_soluble_material(self.universe), 1 / 8
         )
         self.assertEqual(
             measure_lower_bound_weight_fraction_of_soluble_material(
-                self.emptyUniverse, 2
+                self.empty_universe, 2
             ),
             0.0,
         )
         self.assertEqual(
             measure_lower_bound_weight_fraction_of_soluble_material(
-                self.testUniverse, 2, abs_tol=0
+                self.universe, 2, abs_tol=0
             ),
             0.0,
         )
         self.assertEqual(
             measure_lower_bound_weight_fraction_of_soluble_material(
-                self.testUniverse, 2, abs_tol=10000
+                self.universe, 2, abs_tol=10000
             ),
             0.125,
         )
 
     def test_soluble_material_weight_fraction_calculation(self):
-        self.testUniverse.set_masses({1: 1, 2: 1})
+        self.universe.set_masses({1: 1, 2: 1})
         # f = 2 only extends the chains, i.e., cannot lead to a network before p = 1
         self.assertAlmostEqual(
             compute_weight_fraction_of_soluble_material(
-                self.testUniverse, 2, functionality_per_type={1: 2, 2: 2}
+                self.universe, 2, functionality_per_type={1: 2, 2: 2}
             ),
             1.0,
         )
         self.assertRaises(
             ValueError,
-            lambda: compute_weight_fraction_of_soluble_material(self.testUniverse, 7),
+            lambda: compute_weight_fraction_of_soluble_material(self.universe, 7),
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        self.saturated_universe.set_masses({1: 1, 2: 1})
 
         self.assertAlmostEqual(
             0.010699588477366243,
-            compute_weight_fraction_of_soluble_material(self.saturatedTestUniverse, 2),
+            compute_weight_fraction_of_soluble_material(self.saturated_universe, 2),
         )
         self.assertAlmostEqual(
             predict_p_from_w_sol(
@@ -427,35 +417,35 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
     # ValueError, lambda: compute_miller_macosko_probabilities(0.1, 0.9, 3))
 
     def test_backbone_weight_fraction_calculations(self):
-        self.assertEqual(0, compute_weight_fraction_of_backbone(self.emptyUniverse, 2))
+        self.assertEqual(0, compute_weight_fraction_of_backbone(self.empty_universe, 2))
         self.assertEqual(
-            0.0, compute_weight_fraction_of_dangling_chains(self.emptyUniverse, 2)
+            0.0, compute_weight_fraction_of_dangling_chains(self.empty_universe, 2)
         )
         self.assertEqual(
-            1, compute_weight_fraction_of_soluble_material(self.emptyUniverse, 2)
+            1, compute_weight_fraction_of_soluble_material(self.empty_universe, 2)
         )
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 0})
+        self.saturated_universe.set_masses({1: 1, 2: 0})
         self.assertAlmostEqual(
-            1.0, compute_extent_of_reaction(self.saturatedTestUniverse, 2)
+            1.0, compute_extent_of_reaction(self.saturated_universe, 2)
         )
         # TODO: get some literature backed values to test for
         bb = compute_weight_fraction_of_backbone(
-            self.saturatedTestUniverse, crosslinker_type=2
+            self.saturated_universe, crosslinker_type=2
         )
         wsol = compute_weight_fraction_of_soluble_material(
-            self.saturatedTestUniverse, crosslinker_type=2
+            self.saturated_universe, crosslinker_type=2
         )
         self.assertAlmostEqual(0.8, bb, places=1)
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 0})
+        self.saturated_universe.set_masses({1: 1, 2: 0})
         self.assertAlmostEqual(
             1 - bb - wsol,
-            compute_weight_fraction_of_dangling_chains(self.saturatedTestUniverse, 2),
+            compute_weight_fraction_of_dangling_chains(self.saturated_universe, 2),
             places=5,
         )
 
-        self.saturatedTestUniverse.set_masses({1: 1, 2: 1})
+        self.saturated_universe.set_masses({1: 1, 2: 1})
         # test also as if the functionality was 4
-        # self.assertRaises(ValueError, lambda: compute_weight_fraction_of_backbone(self.saturatedTestUniverse,
+        # self.assertRaises(ValueError, lambda: compute_weight_fraction_of_backbone(self.saturated_universe,
         #       crosslinker_type=2, functionality_per_type={
         #     1: 2, 2: 4
         # }))
@@ -464,7 +454,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         self.assertAlmostEqual(
             0.7205133203806013,
             compute_weight_fraction_of_backbone(
-                self.saturatedTestUniverse,
+                self.saturated_universe,
                 crosslinker_type=2,
                 functionality_per_type={1: 2, 2: 4},
             ),
@@ -651,14 +641,14 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
     def test_predict_number_density_with_explicit_crosslinker_density_and_b2(self):
         """Test crosslinker_number_density and b2 forwarding in number density predictors."""
         mu = predict_number_density_of_junction_points(
-            network=self.saturatedTestUniverse,
+            network=self.saturated_universe,
             crosslinker_type=2,
             functionality_per_type={1: 2, 2: 4},
             b2=0.9,
             crosslinker_number_density=2.5,
         )
         nu = predict_number_density_of_network_strands(
-            network=self.saturatedTestUniverse,
+            network=self.saturated_universe,
             crosslinker_type=2,
             functionality_per_type={1: 2, 2: 4},
             b2=0.9,
@@ -1010,7 +1000,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         with self.assertRaises(ValueError):
             _compute_validate_parameters(
                 {
-                    "network": self.saturatedTestUniverse,
+                    "network": self.saturated_universe,
                     "crosslinker_type": 2,
                     "unit_style": None,
                 },
@@ -1019,7 +1009,7 @@ class TestMMTAnalysisFunctions(UniverseUsingTestCase):
         with self.assertRaises(ValueError):
             compute_modulus_decomposition(
                 g_e_1=_compute_pdms_g_e_1(UnitRegistry()),
-                network=self.saturatedTestUniverse,
+                network=self.saturated_universe,
                 ureg=ureg,
                 unit_style=None,
                 crosslinker_type=2,

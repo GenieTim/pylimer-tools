@@ -48,7 +48,9 @@ class TestUniversePickle(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(restored.get_timestep(), 300)
                 self.assertEqual(restored.get_volume(), universe.get_volume())
-                self.assertEqual(restored.get_atom_types(), universe.get_atom_types())
+                np.testing.assert_array_equal(
+                    restored.get_atom_types(), universe.get_atom_types()
+                )
                 self.assertEqual(
                     [a.get_coordinates().tolist() for a in restored.get_atoms()],
                     [a.get_coordinates().tolist() for a in universe.get_atoms()],
@@ -94,6 +96,23 @@ class TestInternalCoordinates(unittest.TestCase):
         ):
             self.assertIsInstance(values, np.ndarray)
         molecule = universe.get_molecules(-1)[0]
+        expected_dtypes = {
+            "edge_from": np.uint32,
+            "edge_to": np.uint32,
+            "edge_type": np.int32,
+            "bond_from": np.int64,
+            "bond_to": np.int64,
+            "bond_type": np.int32,
+            "angle_from": np.int64,
+            "angle_via": np.int64,
+            "angle_to": np.int64,
+            "angle_type": np.int32,
+            "dihedral_angle_from": np.int64,
+            "dihedral_angle_via1": np.int64,
+            "dihedral_angle_via2": np.int64,
+            "dihedral_angle_to": np.int64,
+            "dihedral_angle_type": np.int64,
+        }
         for result in (
             molecule.get_bonds(),
             molecule.get_edges(),
@@ -104,9 +123,9 @@ class TestInternalCoordinates(unittest.TestCase):
             universe.detect_angles(),
             universe.detect_dihedral_angles(),
         ):
-            for values in result.values():
+            for key, values in result.items():
                 self.assertIsInstance(values, np.ndarray)
-                self.assertEqual(values.dtype, np.int64)
+                self.assertEqual(values.dtype, expected_dtypes[key], msg=key)
                 self.assertTrue(values.flags.writeable)
         for entity in (molecule, universe):
             np.testing.assert_array_equal(entity.get_bonds()["bond_from"], [1, 2, 3])
@@ -114,7 +133,7 @@ class TestInternalCoordinates(unittest.TestCase):
             np.testing.assert_array_equal(entity.get_edges()["edge_from"], [0, 1, 2])
             np.testing.assert_array_equal(entity.get_edges()["edge_to"], [1, 2, 3])
             self.assertIn(
-                "dict[str, numpy.typing.NDArray[numpy.int64]]",
+                "dict[str, numpy.ndarray]",
                 type(entity).get_edges.__doc__,
             )
 

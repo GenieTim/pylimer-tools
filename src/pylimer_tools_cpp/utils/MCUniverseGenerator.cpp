@@ -124,7 +124,9 @@ void
 MCUniverseGenerator::configMaxDistanceProvider(
   std::unique_ptr<MaxDistanceProvider> newMaxDistanceProvider)
 {
-  this->maxDistanceProvider = std::move(newMaxDistanceProvider);
+  INVALIDARG_EXP_IFN(newMaxDistanceProvider != nullptr,
+                     "The maximum distance provider must not be null.");
+  this->maxDistanceProvider.reset(std::move(newMaxDistanceProvider));
   this->resetNeighbourList();
 }
 
@@ -1103,7 +1105,7 @@ MCUniverseGenerator::estimateSolubleWeightFraction() const
   std::vector<Eigen::Vector3d> positions(nCrosslinks);
   for (size_t i = 0; i < nCrosslinks; ++i) {
     Eigen::Vector3d pos(cu.xlinkX[i], cu.xlinkY[i], cu.xlinkZ[i]);
-    this->box.handlePBC(pos);
+    this->box.wrapPosition(pos);
     positions[i] = pos;
   }
 
@@ -1731,7 +1733,8 @@ MCUniverseGenerator::getMEHPSimulator(
   const size_t minimumNrOfEntanglements,
   const double sameStrandCutoff,
   const std::string& seed,
-  const bool filterDanglingAndSoluble,
+  const pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode
+    filteringMode,
   const pylimer_tools::sim::mehp::EntanglementMode entanglementMode,
   std::shared_ptr<pylimer_tools::sim::mehp::MEHPForceEvaluator> evaluator,
   const bool is2D,
@@ -1748,7 +1751,7 @@ MCUniverseGenerator::getMEHPSimulator(
                                               minimumNrOfEntanglements,
                                               sameStrandCutoff,
                                               seed,
-                                              filterDanglingAndSoluble);
+                                              filteringMode);
   return this->getMEHPSimulator(entanglements,
                                 entanglementMode,
                                 std::move(evaluator),
@@ -1763,11 +1766,22 @@ MCUniverseGenerator::relaxCrosslinks(const bool assumeBoxLargeEnough)
     {}, pylimer_tools::sim::mehp::EntanglementMode::NONE, false, true);
   net.assumeBoxLargeEnough = assumeBoxLargeEnough;
   pylimer_tools::sim::mehp::MEHPSimulator forceRelaxer(net);
-  pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig config;
-  config.maxNrOfSteps = 250000;
-  config.xtol = 1e-12;
-  config.ftol = 1e-9;
-  (void)forceRelaxer.run(config);
+  pylimer_tools::sim::mehp::MEHPLinearSolverConfig config;
+  config.solver = pylimer_tools::sim::mehp::SLESolver::AUTO;
+  config.residualReduction = 1e-12;
+  config.maxIterations = 250000;
+  config.nonConvergenceBehaviour =
+    pylimer_tools::sim::mehp::NonConvergenceBehaviour::RETURN;
+  const pylimer_tools::sim::mehp::MEHPSolveResult solveResult =
+    forceRelaxer.run(config);
+  if (solveResult.exitReason ==
+      pylimer_tools::sim::mehp::ExitReason::MAX_STEPS) {
+    pylimer_tools::sim::mehp::MEHPNonlinearSolverConfig fallbackConfig;
+    fallbackConfig.maxNrOfSteps = 250000;
+    fallbackConfig.xtol = 1e-12;
+    fallbackConfig.ftol = 1e-9;
+    (void)forceRelaxer.run(fallbackConfig);
+  }
 
   const Eigen::VectorXd relaxedCoords = forceRelaxer.getCoordinates();
   const size_t nCrosslinks = this->simplifiedUniverse.xlinkTypes.size();

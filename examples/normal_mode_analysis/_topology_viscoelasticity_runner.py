@@ -27,7 +27,7 @@ import math
 from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.sparse.csgraph import connected_components
@@ -674,22 +674,22 @@ def _generate_stratified_ensemble_specs(
     return specs
 
 
-def _standardized_ols(X: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, float]:
+def _standardized_ols(x: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, float]:
     """Fit standardized OLS regression y_z = X_z @ beta and return (beta, R^2)."""
-    valid = np.isfinite(y) & np.all(np.isfinite(X), axis=1)
-    Xv = X[valid]
+    valid = np.isfinite(y) & np.all(np.isfinite(x), axis=1)
+    x_valid = x[valid]
     yv = y[valid]
-    if Xv.shape[0] < Xv.shape[1] + 2:
-        return np.full(X.shape[1], np.nan), float("nan")
-    x_std = np.std(Xv, axis=0)
+    if x_valid.shape[0] < x_valid.shape[1] + 2:
+        return np.full(x.shape[1], np.nan), float("nan")
+    x_std = np.std(x_valid, axis=0)
     x_std = np.where(x_std < 1e-12, 1.0, x_std)
-    Xz = (Xv - np.mean(Xv, axis=0)) / x_std
+    x_standardized = (x_valid - np.mean(x_valid, axis=0)) / x_std
     y_std = float(np.std(yv))
     if y_std < 1e-12:
-        return np.zeros(X.shape[1]), 0.0
+        return np.zeros(x.shape[1]), 0.0
     yz = (yv - float(np.mean(yv))) / y_std
-    beta, _, _, _ = np.linalg.lstsq(Xz, yz, rcond=None)
-    y_hat = Xz @ beta
+    beta, _, _, _ = np.linalg.lstsq(x_standardized, yz, rcond=None)
+    y_hat = x_standardized @ beta
     r2 = float(1.0 - np.sum((yz - y_hat) ** 2) / np.sum(yz**2))
     return beta, r2
 
@@ -903,7 +903,7 @@ def run_topology_viscoelasticity_study(
         "dispersity",
     ]
     pred_indices = [topo_keys.index(k) for k in reg_predictor_keys]
-    X_reg = ens_topo[:, pred_indices]
+    x_reg = ens_topo[:, pred_indices]
     reg_target_keys = ["g_eq", "gp_total_low", "gpp_low", "gpp_mid", "lambda_q05"]
     reg_betas = np.zeros((len(reg_target_keys), len(reg_predictor_keys)), dtype=float)
     reg_r2 = np.zeros(len(reg_target_keys), dtype=float)
@@ -912,7 +912,7 @@ def run_topology_viscoelasticity_study(
             y_target = ens_visco[:, visco_keys.index(t_key)]
         else:
             y_target = np.log10(np.maximum(ens_spec[:, spec_keys.index(t_key)], 1e-12))
-        beta, r2 = _standardized_ols(X_reg, y_target)
+        beta, r2 = _standardized_ols(x_reg, y_target)
         reg_betas[t_idx] = beta
         reg_r2[t_idx] = r2
 

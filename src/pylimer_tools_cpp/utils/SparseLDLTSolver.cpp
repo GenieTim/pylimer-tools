@@ -22,8 +22,10 @@ struct SparseLDLTSolver::Impl
 
   virtual ~Impl() = default;
   virtual void compute(const Eigen::SparseMatrix<double>& A) = 0;
-  virtual void solve(const Eigen::MatrixXd& B, Eigen::MatrixXd& X) const = 0;
-  virtual void solve(const Eigen::VectorXd& b, Eigen::VectorXd& x) const = 0;
+  virtual void solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+                     Eigen::MatrixXd& X) const = 0;
+  virtual void solve(const Eigen::Ref<const Eigen::VectorXd>& b,
+                     Eigen::VectorXd& x) const = 0;
 
   void requireComputed() const
   {
@@ -48,14 +50,26 @@ struct SparseLDLTSolver::Impl::Backed final : public SparseLDLTSolver::Impl
     this->info = this->solver.info();
   }
 
-  void solve(const Eigen::MatrixXd& B, Eigen::MatrixXd& X) const override
+  void solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+             Eigen::MatrixXd& X) const override
   {
-    X.noalias() = this->solver.solve(B);
+    // AccelerateSupport requires contiguous column stride equal to rows()
+    // when cols() > 1; wrap with zero-copy Map when contiguous, else copy.
+    if (B.cols() == 1 || B.outerStride() == B.rows()) {
+      const Eigen::Map<const Eigen::MatrixXd> bMap(
+        B.data(), B.rows(), B.cols());
+      X.noalias() = this->solver.solve(bMap);
+    } else {
+      const Eigen::MatrixXd bCopy = B;
+      X.noalias() = this->solver.solve(bCopy);
+    }
   }
 
-  void solve(const Eigen::VectorXd& b, Eigen::VectorXd& x) const override
+  void solve(const Eigen::Ref<const Eigen::VectorXd>& b,
+             Eigen::VectorXd& x) const override
   {
-    x.noalias() = this->solver.solve(b);
+    const Eigen::Map<const Eigen::VectorXd> bMap(b.data(), b.size());
+    x.noalias() = this->solver.solve(bMap);
   }
 };
 
@@ -107,14 +121,15 @@ SparseLDLTSolver::info() const
 }
 
 void
-SparseLDLTSolver::solve(const Eigen::MatrixXd& B, Eigen::MatrixXd& X) const
+SparseLDLTSolver::solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+                        Eigen::MatrixXd& X) const
 {
   impl_->requireComputed();
   impl_->solve(B, X);
 }
 
 Eigen::MatrixXd
-SparseLDLTSolver::solve(const Eigen::MatrixXd& B) const
+SparseLDLTSolver::solveMatrix(const Eigen::Ref<const Eigen::MatrixXd>& B) const
 {
   Eigen::MatrixXd X;
   this->solve(B, X);
@@ -122,7 +137,7 @@ SparseLDLTSolver::solve(const Eigen::MatrixXd& B) const
 }
 
 Eigen::VectorXd
-SparseLDLTSolver::solve(const Eigen::VectorXd& b) const
+SparseLDLTSolver::solveVector(const Eigen::Ref<const Eigen::VectorXd>& b) const
 {
   impl_->requireComputed();
   Eigen::VectorXd x;

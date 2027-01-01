@@ -164,7 +164,7 @@ public:
    *
    * Callers must guarantee that @p net has already been validated and that
    * @p springVectors (and @p grad when non-null) match the network dimensions.
-   * Default implementation delegates to @ref evaluateNetworkEnergyAndGradient.
+   * The default implementation evaluates the springs one after another.
    *
    * @param net Validated network topology and contour lengths.
    * @param springVectors Flattened spring vectors of size \f$3 \cdot
@@ -181,6 +181,36 @@ public:
     const Eigen::VectorXd& springVectors,
     bool is2D,
     double* grad) const;
+
+  /**
+   * @brief Evaluate total network elastic energy, optional link gradient, and
+   * optional per-link summed spring tension.
+   *
+   * The default implementation takes the energy and the gradient from
+   * @ref evaluateNetworkEnergyAndGradientUnchecked and the tensions from
+   * @ref evaluateSpringForce.
+   *
+   * @param net Network topology and contour lengths.
+   * @param springVectors Flattened spring vectors of size \f$3 \cdot
+   * \text{nrOfSprings}\f$.
+   * @param is2D If @c true, treat the system as planar (ignore
+   * \f$z\f$-components).
+   * @param grad Optional output array of size \f$3 \cdot \text{nrOfLinks}\f$;
+   * if non-null, zeroed and populated with \f$\partial E / \partial
+   * \mathbf{u}\f$.
+   * @param linkTension Optional output array of size \f$\text{nrOfLinks}\f$;
+   * if non-null, zeroed and populated with summed spring force magnitudes of
+   * incident non-looping springs.
+   * @return Total network elastic energy.
+   * @throws std::invalid_argument on mismatched vector sizes, invalid contour
+   * lengths, or out-of-range link indices.
+   */
+  [[nodiscard]] virtual double evaluateNetworkEnergyGradientAndTension(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad,
+    double* linkTension) const;
 
   /**
    * @brief Evaluate the network virial stress tensor
@@ -303,6 +333,13 @@ public:
     bool is2D,
     double* grad) const override;
 
+  [[nodiscard]] double evaluateNetworkEnergyGradientAndTension(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad,
+    double* linkTension) const override;
+
   [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
     const MEHPNetwork& net,
     const Eigen::VectorXd& springVectors,
@@ -384,6 +421,13 @@ public:
     const Eigen::VectorXd& springVectors,
     bool is2D,
     double* grad) const override;
+
+  [[nodiscard]] double evaluateNetworkEnergyGradientAndTension(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    bool is2D,
+    double* grad,
+    double* linkTension) const override;
 
   [[nodiscard]] Eigen::Matrix3d evaluateStressTensor(
     const MEHPNetwork& net,

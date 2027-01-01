@@ -6,6 +6,7 @@
 #include "../../src/pylimer_tools_cpp/topo/LoopAnalysis.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -918,6 +919,114 @@ TEST_CASE("findLoopEntanglements handles Hopf links, PBC straddling, triclinic "
     const std::vector<pt::LoopIntersectionInfo> hits =
       pt::findLoopEntanglements(u, l1, l2, emptyEdges, emptyEdges);
     CHECK(hits.empty());
+  }
+
+  SECTION("Unlinked PBC-spanning loop crossing a fan disk across image "
+          "boundaries yields zero false positives")
+  {
+    pe::Universe u(12.0, 12.0, 12.0);
+    // Contractible disk loop in z=6 plane straddling x=0/12: x in [9, 15],
+    // y in [3, 9], with edge lengths 3 < L/2 = 6.
+    const std::vector<pe::AtomId> ids = { 1, 2, 3,  4,  5,  6,  7,
+                                          8, 9, 10, 11, 12, 13, 14 };
+    const std::vector<int> types(ids.size(), 1);
+    const std::vector<std::array<double, 3>> coords = {
+      // Disk (vertices 0..7)
+      { 9.0, 3.0, 6.0 },
+      { 0.0, 3.0, 6.0 },
+      { 3.0, 3.0, 6.0 },
+      { 3.0, 6.0, 6.0 },
+      { 3.0, 9.0, 6.0 },
+      { 0.0, 9.0, 6.0 },
+      { 9.0, 9.0, 6.0 },
+      { 9.0, 6.0, 6.0 },
+      // Non-contractible ray along +x (vertices 8..13):
+      // In shift (0,0,0), crosses disk DOWN at (11,6,6) -> lk = -1.
+      // In shift (+1,0,0), crosses disk UP at (13,6,6) -> lk = +1.
+      // Combined over equivalence class mod dNet=(1,0,0): netLk = 0.
+      { 1.0, 6.0, 4.0 },
+      { 1.0, 6.0, 8.0 },
+      { 5.0, 6.0, 8.0 },
+      { 9.0, 6.0, 8.0 },
+      { 11.0, 6.0, 8.0 },
+      { 11.0, 6.0, 4.0 }
+    };
+    addBeadsToUniverse(u, ids, types, coords);
+    u.addBonds({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 },
+               { 2, 3, 4, 5, 6, 7, 8, 1, 10, 11, 12, 13, 14, 9 });
+
+    const std::vector<pe::VertexIdx> disk = { 0, 1, 2, 3, 4, 5, 6, 7 };
+    const std::vector<pe::VertexIdx> ray = { 8, 9, 10, 11, 12, 13 };
+    CHECK(
+      pt::findLoopEntanglements(u, disk, ray, emptyEdges, emptyEdges).empty());
+    CHECK(
+      pt::findLoopEntanglements(u, ray, disk, emptyEdges, emptyEdges).empty());
+  }
+
+  SECTION("Genuinely linked PBC-spanning loop reports one wrapped hit")
+  {
+    pe::Universe u(12.0, 12.0, 12.0);
+    // Contractible disk in z=6 plane: [4,8] x [4,8]
+    // Non-contractible line along +z at (6,6) piercing disk once per period
+    addBeadsToUniverse(u,
+                       { 1, 2, 3, 4, 5, 6, 7 },
+                       std::vector<int>(7, 1),
+                       { { 4.0, 4.0, 6.0 },
+                         { 8.0, 4.0, 6.0 },
+                         { 8.0, 8.0, 6.0 },
+                         { 4.0, 8.0, 6.0 },
+                         { 6.0, 6.0, 1.0 },
+                         { 6.0, 6.0, 5.0 },
+                         { 6.0, 6.0, 9.0 } });
+    u.addBonds({ 1, 2, 3, 4, 5, 6, 7 }, { 2, 3, 4, 1, 6, 7, 5 });
+
+    const std::array<pe::VertexIdx, 4> disk = { 0, 1, 2, 3 };
+    const std::array<pe::VertexIdx, 3> ray = { 4, 5, 6 };
+    const std::vector<pt::LoopIntersectionInfo> hits =
+      pt::findLoopEntanglements(u, disk, ray, emptyEdges, emptyEdges);
+    REQUIRE(hits.size() == 1);
+    const Eigen::Vector3d frac =
+      u.getBox().toFractional(hits[0].intersectionPoint);
+    CHECK(frac.minCoeff() >= -1e-10);
+    CHECK(frac.maxCoeff() <= 1.0 + 1e-10);
+  }
+
+  SECTION("Loops sharing a vertex give the same hit for any translation")
+  {
+    const double shiftX = GENERATE(0.0, 2.0, 5.0, 7.0, 9.0);
+    const double shiftZ = GENERATE(0.0, 5.0, 7.0);
+    CAPTURE(shiftX, shiftZ);
+    pe::Universe u(12.0, 12.0, 12.0);
+    std::vector<std::array<double, 3>> coords = {
+      // disk, starting opposite of the shared vertex (index 2)
+      { 8.0, 8.0, 6.0 },
+      { 4.0, 8.0, 6.0 },
+      { 4.0, 4.0, 6.0 },
+      { 8.0, 4.0, 6.0 },
+      // remainder of the second loop, piercing the disk at (6.5, 6, 6)
+      { 6.5, 6.0, 8.0 },
+      { 6.5, 6.0, 4.0 },
+      { 4.0, 4.0, 4.0 },
+      { 4.0, 4.0, 8.0 },
+    };
+    for (std::array<double, 3>& c : coords) {
+      c[0] = std::fmod(c[0] + shiftX, 12.0);
+      c[2] = std::fmod(c[2] + shiftZ, 12.0);
+    }
+    addBeadsToUniverse(
+      u, { 1, 2, 3, 4, 5, 6, 7, 8 }, std::vector<int>(8, 1), coords);
+    u.addBonds({ 1, 2, 3, 4, 5, 6, 7, 3, 8 }, { 2, 3, 4, 1, 6, 7, 3, 8, 5 });
+
+    const std::array<pe::VertexIdx, 4> disk = { 0, 1, 2, 3 };
+    const std::array<pe::VertexIdx, 5> ray = { 4, 5, 6, 2, 7 };
+    const std::vector<pt::LoopIntersectionInfo> hits =
+      pt::findLoopEntanglements(u, disk, ray, emptyEdges, emptyEdges);
+    REQUIRE(hits.size() == 1);
+    Eigen::Vector3d expected(6.5 + shiftX, 6.0, 6.0 + shiftZ);
+    u.getBox().wrapPosition(expected);
+    Eigen::Vector3d difference = hits[0].intersectionPoint - expected;
+    u.getBox().handlePBC(difference);
+    CHECK(difference.norm() < 1e-9);
   }
 
   SECTION("Mismatched edgeIndicesLoop throws std::invalid_argument")

@@ -3,6 +3,7 @@
 This script fixes too short underlines in reStructuredText (reST) files.
 It ensures that underlines are as long as the text they underline.
 """
+
 import os
 
 docs_dir = os.path.join(os.path.dirname(__file__), "../..", "docs")

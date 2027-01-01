@@ -80,7 +80,8 @@ public:
    * @param R Input residual matrix (N x K)
    * @param Z Output preconditioned matrix (N x K)
    */
-  void applyVcycle(const Eigen::MatrixXd& R, Eigen::MatrixXd& Z) const;
+  void applyVcycle(const Eigen::Ref<const Eigen::MatrixXd>& R,
+                   Eigen::Ref<Eigen::MatrixXd> Z) const;
 
   /**
    * @brief Apply one symmetric AMG V-cycle and return Z = M^{-1} R.
@@ -88,15 +89,14 @@ public:
    * @param R Input residual matrix (N x K)
    * @return Preconditioned matrix Z (N x K)
    */
-  Eigen::MatrixXd applyVcycle(const Eigen::MatrixXd& R) const;
+  Eigen::MatrixXd applyVcycle(const Eigen::Ref<const Eigen::MatrixXd>& R) const;
 
   /**
    * @brief Solve A * X = B using `amgcl::solver::cg` preconditioned by
    *        `amgcl::amg`.
    *
    * @param B Right-hand side matrix (N x K)
-   * @param X Solution matrix (N x K); warm-started if matching dimensions and
-   *          finite non-zero
+   * @param X Solution matrix (N x K); warm-started if finite and non-zero
    * @param tol Relative residual convergence tolerance per column
    * @param maxIters Maximum number of PCG iterations
    * @param itersDone Output number of PCG iterations performed
@@ -104,8 +104,8 @@ public:
    *        constant nullspace modes (and zeros isolated nodes)
    * @return true if all columns converged within tol
    */
-  bool solve(const Eigen::MatrixXd& B,
-             Eigen::MatrixXd& X,
+  bool solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+             Eigen::Ref<Eigen::MatrixXd> X,
              double tol,
              int maxIters,
              int& itersDone,

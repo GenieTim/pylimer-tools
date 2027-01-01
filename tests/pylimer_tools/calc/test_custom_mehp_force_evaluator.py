@@ -23,7 +23,7 @@ from pylimer_tools_cpp import (
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
 
-from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+from tests.pylimer_tools.universe_using_test_case import UniverseUsingTestCase
 
 
 class CustomHookeanEvaluator(MEHPForceEvaluator):
@@ -167,8 +167,8 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
     def test_custom_force_evaluator_with_simulator(self) -> None:
         """Test stateless custom force evaluator works with MEHPSimulator."""
         custom_evaluator = CustomHookeanEvaluator(kappa=1.0)
-        net = MEHPNetwork.from_universe(self.testUniverse)
-        sim = MEHPSimulator(net, custom_evaluator, False)
+        net = MEHPNetwork.from_universe(self.universe)
+        sim = MEHPSimulator(net, custom_evaluator, is_2d=False)
 
         config = MEHPNonlinearSolverConfig()
         config.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
@@ -195,14 +195,16 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         config.xtol = 1e-12
         config.ftol = 1e-12
 
-        net_custom = MEHPNetwork.from_universe(self.testUniverse)
+        net_custom = MEHPNetwork.from_universe(self.universe)
         sim_custom = MEHPSimulator(
-            net_custom, CustomHookeanEvaluator(kappa=kappa), False
+            net_custom, CustomHookeanEvaluator(kappa=kappa), is_2d=False
         )
         sim_custom.run(config)
 
-        net_builtin = MEHPNetwork.from_universe(self.testUniverse)
-        sim_builtin = MEHPSimulator(net_builtin, HookeanForceEvaluator(kappa), False)
+        net_builtin = MEHPNetwork.from_universe(self.universe)
+        sim_builtin = MEHPSimulator(
+            net_builtin, HookeanForceEvaluator(kappa), is_2d=False
+        )
         sim_builtin.run(config)
 
         np.testing.assert_allclose(
@@ -230,8 +232,8 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         vec_eval = VectorizedHookeanEvaluator(kappa=kappa)
         builtin_eval = HookeanForceEvaluator(kappa)
 
-        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
-        sim_ref = MEHPSimulator(net, builtin_eval, False)
+        net = MEHPNetwork.from_universe(self.saturated_universe)
+        sim_ref = MEHPSimulator(net, builtin_eval, is_2d=False)
         sim_ref.deform_to(Box(11.5, 9.5, 10.2))
         spring_vecs = sim_ref.get_spring_vectors()
         deformed_net = sim_ref.get_network()
@@ -255,7 +257,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
             self.assertIsNone(g_vec_ng)
 
         vec_eval.vectorized_call_count = 0
-        sim_vec = MEHPSimulator(deformed_net, vec_eval, False)
+        sim_vec = MEHPSimulator(deformed_net, vec_eval, is_2d=False)
         config = MEHPNonlinearSolverConfig()
         config.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
         config.max_nr_of_steps = 5000
@@ -279,12 +281,12 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
 
     def test_set_force_evaluator_and_stateless_reuse(self) -> None:
         """Test set_force_evaluator and reusing one stateless evaluator across simulators."""
-        sim1 = MEHPSimulator(self.testUniverse)
+        sim1 = MEHPSimulator(self.universe)
         shared_evaluator = CustomHookeanEvaluator(kappa=2.0)
         sim1.set_force_evaluator(shared_evaluator)
         self.assertAlmostEqual(sim1.get_force_evaluator().get_kappa(), 2.0)
 
-        sim2 = MEHPSimulator(self.saturatedTestUniverse)
+        sim2 = MEHPSimulator(self.saturated_universe)
         sim2.set_force_evaluator(shared_evaluator)
 
         sim1.run()
@@ -308,7 +310,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         np.testing.assert_allclose(stiffness, expected_stiffness, rtol=1e-5, atol=1e-6)
 
         def build_sim() -> MEHPSimulator:
-            net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+            net = MEHPNetwork.from_universe(self.saturated_universe)
             return MEHPSimulator(net, QuarticNonlinearEvaluator(kappa=1.2, alpha=0.5))
 
         sim = build_sim()
@@ -322,13 +324,13 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
         np.testing.assert_allclose(stress, stress.T, atol=1e-12)
 
     def test_custom_vs_builtin_nongaussian_with_kappa(self) -> None:
-        """Test custom Padé evaluator matches NonGaussianSpringForceEvaluator(kappa, l)."""
+        """Test custom Padé evaluator matches NonGaussianSpringForceEvaluator(kappa, bond_length)."""
 
         class CustomNonGaussianEvaluator(MEHPForceEvaluator):
-            def __init__(self, kappa: float, l: float) -> None:
+            def __init__(self, kappa: float, bond_length: float) -> None:
                 super().__init__()
                 self.kappa = float(kappa)
-                self.l = float(l)
+                self.bond_length = float(bond_length)
                 self.x_c = 0.99999
                 denom_c = (1.0 - self.x_c**2) * (1.0 + 0.5 * self.x_c**2)
                 self.beta_c = (3.0 * self.x_c) / denom_c
@@ -346,7 +348,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
                 r = float(np.linalg.norm(spring_vec))
                 if r <= 0.0 or self.kappa == 0.0:
                     return 0.0
-                x = r / (contour_length * self.l)
+                x = r / (contour_length * self.bond_length)
                 if x <= self.x_c:
                     x2 = x * x
                     return float(
@@ -368,8 +370,8 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
                 r = float(np.linalg.norm(vec))
                 if r <= 0.0 or self.kappa == 0.0:
                     return np.zeros(3, dtype=np.float64)
-                x = r / (contour_length * self.l)
-                return ((self.kappa / self.l) * inverse_langevin(x) / r) * vec
+                x = r / (contour_length * self.bond_length)
+                return ((self.kappa / self.bond_length) * inverse_langevin(x) / r) * vec
 
         kappa = 2.5
         l_kuhn = 1.7
@@ -392,18 +394,18 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
                 rtol=1e-12,
             )
 
-        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        net = MEHPNetwork.from_universe(self.saturated_universe)
         # Newton-CG, as LBFGS steps into the overstretched regime here
         cfg = MEHPNonlinearSolverConfig()
         cfg.algorithm = NonlinearSolverAlgorithm.NEWTON_CG
         cfg.xtol = 1e-12
         cfg.ftol = 1e-12
 
-        sim_builtin = MEHPSimulator(net, builtin, False)
+        sim_builtin = MEHPSimulator(net, builtin, is_2d=False)
         sim_builtin.deform_to(Box(11.5, 9.5, 10.0))
         sim_builtin.run(cfg)
 
-        sim_custom = MEHPSimulator(net, custom, False)
+        sim_custom = MEHPSimulator(net, custom, is_2d=False)
         sim_custom.deform_to(Box(11.5, 9.5, 10.0))
         sim_custom.run(cfg)
 
@@ -443,7 +445,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
                 forces = (self.kappa * inv_n)[:, None] * vecs
                 return (vecs.T @ forces) / volume
 
-        net = MEHPNetwork.from_universe(self.testUniverse)
+        net = MEHPNetwork.from_universe(self.universe)
         ev = CustomStressEvaluator(kappa=1.8)
         builtin = HookeanForceEvaluator(1.8)
 
@@ -512,7 +514,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
 
         evaluator = RecordingEvaluator()
         sim = MEHPSimulator(
-            MEHPNetwork.from_universe(self.saturatedTestUniverse), evaluator
+            MEHPNetwork.from_universe(self.saturated_universe), evaluator
         )
         sim.deform_to(Box(11.0, 10.0, 10.0))
         sim.run(MEHPNonlinearSolverConfig())
@@ -528,7 +530,7 @@ class TestCustomMEHPForceEvaluator(UniverseUsingTestCase):
 
     def test_gradient_may_need_conversion(self) -> None:
         """Gradients returned as lists or float32 arrays are converted."""
-        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        net = MEHPNetwork.from_universe(self.saturated_universe)
         spring_vectors = net.evaluate_spring_vectors(np.zeros(3 * net.nr_of_links))
         _, expected = HookeanForceEvaluator(1.0).evaluate_network_energy_and_gradient(
             net, spring_vectors
@@ -553,7 +555,7 @@ class TestInPlaceDisplacements(UniverseUsingTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
+        self.net = MEHPNetwork.from_universe(self.saturated_universe)
         self.size = 3 * self.net.nr_of_links
         self.target_box = Box(20.0, 10.0, 10.0)
 

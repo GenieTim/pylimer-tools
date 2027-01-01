@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -301,11 +302,8 @@ CompressedInputStream::read(char* const dst, const size_t maxBytes)
         }
       }
 
-      if (this->impl->zStream.avail_in == 0 && this->impl->fileEof) {
-        if (this->impl->zMemberStarted) {
-          throw std::runtime_error("Truncated gzip stream in '" +
-                                   this->impl->filePath + "'.");
-        }
+      if (this->impl->zStream.avail_in == 0 && this->impl->fileEof &&
+          !this->impl->zMemberStarted) {
         this->impl->streamEnded = true;
         break;
       }
@@ -339,12 +337,9 @@ CompressedInputStream::read(char* const dst, const size_t maxBytes)
       if (ret == Z_OK) {
         continue;
       }
-      if (ret == Z_BUF_ERROR && this->impl->zStream.avail_in == 0 &&
-          !this->impl->fileEof) {
-        continue;
-      }
-      if (ret == Z_BUF_ERROR && this->impl->zStream.avail_in == 0 &&
-          this->impl->fileEof) {
+      // no progress was possible. As there is space for output and the input
+      // has been refilled above, this only happens at the end of the file
+      if (ret == Z_BUF_ERROR) {
         throw std::runtime_error("Truncated gzip stream in '" +
                                  this->impl->filePath + "'.");
       }
@@ -365,11 +360,8 @@ CompressedInputStream::read(char* const dst, const size_t maxBytes)
         this->impl->inLen = n;
       }
 
-      if (this->impl->inPos >= this->impl->inLen && this->impl->fileEof) {
-        if (this->impl->zstdLastRet != 0) {
-          throw std::runtime_error("Truncated zstd stream in '" +
-                                   this->impl->filePath + "'.");
-        }
+      if (this->impl->inPos >= this->impl->inLen && this->impl->fileEof &&
+          this->impl->zstdLastRet == 0) {
         this->impl->streamEnded = true;
         break;
       }
@@ -387,6 +379,16 @@ CompressedInputStream::read(char* const dst, const size_t maxBytes)
       this->impl->inPos = in.pos;
       totalOut += out.pos;
       this->impl->zstdLastRet = ret;
+      if (this->impl->inPos >= this->impl->inLen && this->impl->fileEof) {
+        if (ret == 0) {
+          this->impl->streamEnded = true;
+          break;
+        }
+        if (out.pos == 0) {
+          throw std::runtime_error("Truncated zstd stream in '" +
+                                   this->impl->filePath + "'.");
+        }
+      }
     }
 #endif
   }
@@ -796,8 +798,8 @@ CompressedOStreamBuf::~CompressedOStreamBuf()
 bool
 CompressedOStreamBuf::flushBuffer()
 {
-  if (this->closed) {
-    return true;
+  if (this->closed || this->firstError) {
+    return false;
   }
   const std::ptrdiff_t n = this->pptr() - this->pbase();
   if (n > 0) {
@@ -820,6 +822,7 @@ CompressedOStreamBuf::overflow(const int_type ch)
     }
     return traits_type::not_eof(ch);
   } catch (...) {
+    this->firstError = std::current_exception();
     return traits_type::eof();
   }
 }
@@ -838,7 +841,9 @@ CompressedOStreamBuf::xsputn(const char* const s, const std::streamsize count)
       this->pbump(static_cast<int>(total));
       return count;
     }
-    this->flushBuffer();
+    if (!this->flushBuffer()) {
+      return 0;
+    }
     if (total >= this->buffer.size()) {
       this->stream.write(s, total);
       return count;
@@ -847,6 +852,7 @@ CompressedOStreamBuf::xsputn(const char* const s, const std::streamsize count)
     this->pbump(static_cast<int>(total));
     return count;
   } catch (...) {
+    this->firstError = std::current_exception();
     return 0;
   }
 }
@@ -857,6 +863,7 @@ CompressedOStreamBuf::sync()
   try {
     return this->flushBuffer() ? 0 : -1;
   } catch (...) {
+    this->firstError = std::current_exception();
     return -1;
   }
 }
@@ -867,9 +874,20 @@ CompressedOStreamBuf::close()
   if (this->closed) {
     return;
   }
-  this->flushBuffer();
+  this->sync();
   this->closed = true;
-  this->stream.close();
+  // no buffer: anything written from now on fails in overflow() or xsputn()
+  this->setp(nullptr, nullptr);
+  try {
+    this->stream.close();
+  } catch (...) {
+    if (!this->firstError) {
+      this->firstError = std::current_exception();
+    }
+  }
+  if (this->firstError) {
+    std::rethrow_exception(this->firstError);
+  }
 }
 
 CompressedOStream::CompressedOStream(const std::string& filePath,

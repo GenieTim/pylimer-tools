@@ -2,6 +2,7 @@
 #define EIGEN_SPARSE_SHIFT_SOLVE_H
 
 #include "../utils/GraphLaplacianUtils.h"
+#include "./SpectralUtils.h"
 
 #include <Eigen/Core>
 #include <Eigen/SparseCholesky>
@@ -25,6 +26,8 @@ enum class ShiftInvertFactorization
  * @brief Spectra-compatible shift-invert operator \f$(A - \sigma I)^{-1}\f$ for
  *        a symmetric sparse matrix.
  *
+ * The whole matrix must be given, not just one triangle.
+ *
  * This is the portable (non-Apple) counterpart of `AccelerateShiftInvertOp`.
  * `Eigen::SimplicialLDLT` is preferred over the `SparseLU` used by
  * `Spectra::SparseSymShiftSolve`: on polymer-network Laplacians it factorizes
@@ -44,7 +47,7 @@ public:
 
   explicit EigenShiftInvertOp(const Eigen::SparseMatrix<double>& mat)
     : n_(mat.rows())
-    , shifted_(symmetrized(mat))
+    , shifted_(mat)
   {
   }
 
@@ -107,22 +110,12 @@ private:
   static constexpr double MAX_BACKWARD_ERROR = 1e-10;
 
   Eigen::Index n_;
-  utils::ShiftedMatrix shifted_;
+  utils::ShiftedMatrix shifted_; ///< validates that the matrix is square
   bool isLdltAnalyzed_ = false;
   bool isLuAnalyzed_ = false;
   ShiftInvertFactorization factorization_ = ShiftInvertFactorization::NONE;
   Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt_;
   Eigen::SparseLU<Eigen::SparseMatrix<double>> lu_;
-
-  /** The full matrix, of which only the lower triangle is given. */
-  static Eigen::SparseMatrix<double> symmetrized(
-    const Eigen::SparseMatrix<double>& mat)
-  {
-    if (mat.rows() != mat.cols()) {
-      throw std::invalid_argument("EigenShiftInvertOp: matrix must be square");
-    }
-    return mat.selfadjointView<Eigen::Lower>();
-  }
 
   bool isLdltAccurate() const
   {
@@ -137,10 +130,9 @@ private:
     // for near-singular shifts, which would else hide factorization errors
     const Eigen::VectorXd b = shifted * z;
     const Eigen::VectorXd x = ldlt_.solve(b);
-    const double matrixNorm =
-      (shifted.cwiseAbs() * Eigen::VectorXd::Ones(n_)).maxCoeff();
     const double backwardError =
-      (shifted * x - b).norm() / (matrixNorm * x.norm() + b.norm());
+      (shifted * x - b).norm() /
+      (maxAbsColumnSum(shifted) * x.norm() + b.norm());
     return std::isfinite(backwardError) && backwardError <= MAX_BACKWARD_ERROR;
   }
 };

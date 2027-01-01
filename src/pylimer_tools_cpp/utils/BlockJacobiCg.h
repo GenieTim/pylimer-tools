@@ -3,8 +3,10 @@
 #include <Eigen/Dense>
 #include <Eigen/SparseCore>
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
+#include <stdexcept>
 #ifdef OPENMP_FOUND
 #include <omp.h>
 #endif
@@ -46,8 +48,25 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
   using Row = Eigen::Array<double, 1, NumCols>;
 
   const Eigen::Index n = matrix.rows();
+  if (matrix.rows() != matrix.cols()) {
+    throw std::invalid_argument("solveBlockJacobiCg requires a square matrix.");
+  }
+  if (rhs.rows() != n) {
+    throw std::invalid_argument(
+      "solveBlockJacobiCg rhs row count must match matrix dimensions.");
+  }
+  if (sol.rows() != n) {
+    throw std::invalid_argument(
+      "solveBlockJacobiCg solution row count must match matrix dimensions.");
+  }
+  if (n == 0) {
+    return BlockCgResult{ true, 0 };
+  }
+
+  const bool isCompressed = matrix.isCompressed();
   const int* const outer = matrix.outerIndexPtr();
   const int* const inner = matrix.innerIndexPtr();
+  const int* const innerNNZ = isCompressed ? nullptr : matrix.innerNonZeroPtr();
   const double* const values = matrix.valuePtr();
   Eigen::VectorXd invDiagonal = matrix.diagonal();
   invDiagonal =
@@ -56,9 +75,12 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
   const auto b = rhs.template leftCols<NumCols>();
   Block x = sol.template leftCols<NumCols>();
   Eigen::Array<bool, 1, NumCols> active;
+  Eigen::Array<bool, 1, NumCols> converged;
   for (int col = 0; col < NumCols; ++col) {
     // formulated such that non-finite entries do not count as zero
-    active[col] = !(b.col(col).array().abs() <= zeroRhsTolerance).all();
+    const bool isZeroRhs = (b.col(col).array().abs() <= zeroRhsTolerance).all();
+    active[col] = !isZeroRhs;
+    converged[col] = isZeroRhs;
     if (!active[col] || !x.col(col).allFinite()) {
       x.col(col).setZero();
     }
@@ -84,7 +106,8 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
 #endif
     for (Eigen::Index i = 0; i < n; ++i) {
       double sum[NumCols] = {};
-      for (int k = outer[i]; k < outer[i + 1]; ++k) {
+      const int rowEnd = isCompressed ? outer[i + 1] : outer[i] + innerNNZ[i];
+      for (int k = outer[i]; k < rowEnd; ++k) {
         const double value = values[k];
         const double* const row = inData + NumCols * inner[k];
         for (int col = 0; col < NumCols; ++col) {
@@ -112,19 +135,38 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
   BlockCgResult result;
   int nrActive = 0;
   for (int col = 0; col < NumCols; ++col) {
-    active[col] = active[col] && !(residualNormSq[col] < threshold[col]);
-    nrActive += static_cast<int>(active[col]);
+    if (!active[col]) {
+      continue;
+    }
+    if (residualNormSq[col] < threshold[col]) {
+      active[col] = false;
+      converged[col] = true;
+    } else if (rz[col] <= 0.0 || !std::isfinite(rz[col])) {
+      active[col] = false;
+    } else {
+      nrActive += 1;
+    }
   }
 
   for (int iteration = 0; iteration < maxIterations && nrActive > 0;
        ++iteration) {
     const Row pq = multiply(p, q);
-    result.iterations = static_cast<size_t>(iteration);
+    result.iterations = static_cast<size_t>(iteration + 1);
     Row alpha = Row::Zero();
     for (int col = 0; col < NumCols; ++col) {
-      if (active[col]) {
-        alpha[col] = rz[col] / pq[col];
+      if (!active[col]) {
+        continue;
       }
+      if (pq[col] <= 0.0 || !std::isfinite(pq[col]) || rz[col] <= 0.0 ||
+          !std::isfinite(rz[col])) {
+        active[col] = false;
+        nrActive -= 1;
+        continue;
+      }
+      alpha[col] = rz[col] / pq[col];
+    }
+    if (nrActive == 0) {
+      break;
     }
 
     double rrSums[NumCols] = {};
@@ -156,14 +198,21 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
       }
       if (rrSums[col] < threshold[col]) {
         active[col] = false;
+        converged[col] = true;
+        nrActive -= 1;
+        continue;
+      }
+      if (rz[col] <= 0.0 || !std::isfinite(rz[col]) || rzSums[col] <= 0.0 ||
+          !std::isfinite(rzSums[col])) {
+        active[col] = false;
         nrActive -= 1;
         continue;
       }
       beta[col] = rzSums[col] / rz[col];
       rz[col] = rzSums[col];
     }
-    if (nrActive > 0) {
-      result.iterations += 1;
+    if (nrActive == 0) {
+      break;
     }
 
     // finished columns have alpha = 0 from now on, so their search direction
@@ -179,7 +228,7 @@ solveBlockJacobiCg(const Eigen::SparseMatrix<double>& matrix,
     }
   }
 
-  result.allConverged = nrActive == 0;
+  result.allConverged = converged.all();
   sol.template leftCols<NumCols>() = x;
   return result;
 }

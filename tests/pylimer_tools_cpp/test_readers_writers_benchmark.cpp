@@ -197,7 +197,9 @@ TEST_CASE("IO readers benchmark", "[benchmark][io_benchmark][.benchmark]")
     pylimer_tools::entities::UniverseSequence seq;
     seq.setDataFileAtomStyle({ pu::AtomStyle::FULL });
     seq.initializeFromDumpFile(dataTmp.path.string(), dumpStdTmp.path.string());
-    const std::vector<long int> ids = { 1, 100, 1000, 10000, 20000 };
+    const std::vector<pylimer_tools::entities::AtomId> ids = {
+      1, 100, 1000, 10000, 20000
+    };
     return seq.computeMsdForAtoms(ids, 2, true, -1).size();
   };
 }

@@ -2,6 +2,7 @@
 
 #include "../entities/Universe.h"
 #include "../utils/GraphLaplacianUtils.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 #include "DegreeTwoContraction.h"
 #include <Eigen/Eigenvalues>
@@ -665,40 +666,44 @@ ResistanceDistanceAnalysis::computeEffectiveResistanceBatched(
   const size_t numActive = activePairIndices.size();
   const size_t numChunks = (numActive + chunkSize - 1) / chunkSize;
 
+  utils::ParallelExceptionGuard exceptionGuard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (numChunks > 1)
 #endif
   for (size_t chunkIdx = 0; chunkIdx < numChunks; ++chunkIdx) {
-    const size_t start = chunkIdx * chunkSize;
-    const size_t curChunk = std::min(chunkSize, numActive - start);
-    Eigen::MatrixXd Brhs =
-      Eigen::MatrixXd::Zero(nJ, static_cast<Eigen::Index>(curChunk));
+    exceptionGuard.run([&]() {
+      const size_t start = chunkIdx * chunkSize;
+      const size_t curChunk = std::min(chunkSize, numActive - start);
+      Eigen::MatrixXd Brhs =
+        Eigen::MatrixXd::Zero(nJ, static_cast<Eigen::Index>(curChunk));
 
-    for (size_t c = 0; c < curChunk; ++c) {
-      const ReducedPairSetup& setup = activeSetups[start + c];
-      const Eigen::Index col = static_cast<Eigen::Index>(c);
-      for (size_t idx = 0; idx < setup.numTerms; ++idx) {
-        Brhs(static_cast<Eigen::Index>(setup.terms[idx].junction), col) =
-          setup.terms[idx].coeff;
+      for (size_t c = 0; c < curChunk; ++c) {
+        const ReducedPairSetup& setup = activeSetups[start + c];
+        const Eigen::Index col = static_cast<Eigen::Index>(c);
+        for (size_t idx = 0; idx < setup.numTerms; ++idx) {
+          Brhs(static_cast<Eigen::Index>(setup.terms[idx].junction), col) =
+            setup.terms[idx].coeff;
+        }
       }
-    }
 
-    const Eigen::MatrixXd V = reducedSolver_->solve(Brhs);
+      const Eigen::MatrixXd V = reducedSolver_->solve(Brhs);
 
-    for (size_t c = 0; c < curChunk; ++c) {
-      const size_t b = activePairIndices[start + c];
-      const ReducedPairSetup& setup = activeSetups[start + c];
-      const Eigen::Index col = static_cast<Eigen::Index>(c);
-      double junctionPart = 0.0;
-      for (size_t idx = 0; idx < setup.numTerms; ++idx) {
-        junctionPart +=
-          setup.terms[idx].coeff *
-          V(static_cast<Eigen::Index>(setup.terms[idx].junction), col);
+      for (size_t c = 0; c < curChunk; ++c) {
+        const size_t b = activePairIndices[start + c];
+        const ReducedPairSetup& setup = activeSetups[start + c];
+        const Eigen::Index col = static_cast<Eigen::Index>(c);
+        double junctionPart = 0.0;
+        for (size_t idx = 0; idx < setup.numTerms; ++idx) {
+          junctionPart +=
+            setup.terms[idx].coeff *
+            V(static_cast<Eigen::Index>(setup.terms[idx].junction), col);
+        }
+        result(static_cast<Eigen::Index>(b)) =
+          std::max(0.0, setup.baseResistance + junctionPart);
       }
-      result(static_cast<Eigen::Index>(b)) =
-        std::max(0.0, setup.baseResistance + junctionPart);
-    }
+    });
   }
+  exceptionGuard.rethrowIfException();
 
   return result;
 }
@@ -720,16 +725,20 @@ ResistanceDistanceAnalysis::solveIdentityChunked(const size_t chunkSize) const
   // Solve in chunks of columns to bound the size of the dense right-hand sides.
   // Chunks are distributed over threads; the sparse triangular solves
   // themselves do not use dense BLAS, hence, small chunks are the fastest.
+  utils::ParallelExceptionGuard exceptionGuard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) if (N > 256 && numChunks > 1)
 #endif
   for (Eigen::Index chunkIdx = 0; chunkIdx < numChunks; ++chunkIdx) {
-    const Eigen::Index colStart = chunkIdx * chunkSizeIdx;
-    const Eigen::Index curChunk = std::min(chunkSizeIdx, N - colStart);
-    Eigen::MatrixXd I_chunk = Eigen::MatrixXd::Zero(N, curChunk);
-    I_chunk.middleRows(colStart, curChunk).setIdentity();
-    X.middleCols(colStart, curChunk).noalias() = solver_->solve(I_chunk);
+    exceptionGuard.run([&]() {
+      const Eigen::Index colStart = chunkIdx * chunkSizeIdx;
+      const Eigen::Index curChunk = std::min(chunkSizeIdx, N - colStart);
+      Eigen::MatrixXd I_chunk = Eigen::MatrixXd::Zero(N, curChunk);
+      I_chunk.middleRows(colStart, curChunk).setIdentity();
+      X.middleCols(colStart, curChunk).noalias() = solver_->solve(I_chunk);
+    });
   }
+  exceptionGuard.rethrowIfException();
 
   return X;
 }

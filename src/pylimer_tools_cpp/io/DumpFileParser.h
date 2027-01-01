@@ -52,7 +52,7 @@ struct EnableBitmaskOperators<ReadableDumpFileSections> : std::true_type
 struct ReadDumpFileSections
 {
   /// @brief Parsed simulation timesteps per frame.
-  std::vector<long int> timesteps;
+  std::vector<int64_t> timesteps;
   /// @brief Parsed simulation boxes per frame.
   std::vector<pylimer_tools::entities::Box> boxes;
   /// @brief Parsed atom objects per frame.
@@ -75,7 +75,7 @@ struct ReadDumpFileSections
  */
 struct DumpFrameSoA
 {
-  long int timestep = 0;
+  int64_t timestep = 0;
   pylimer_tools::entities::Box box{ 1.0, 1.0, 1.0 };
   std::vector<pylimer_tools::entities::AtomId> ids{};
   std::vector<int32_t> types{};
@@ -295,12 +295,12 @@ public:
   /**
    * @brief Stream-read all timesteps from the dump file.
    */
-  std::vector<long int> readTimeSteps();
+  std::vector<int64_t> readTimeSteps();
 
   /**
    * @brief Alias for readTimeSteps().
    */
-  std::vector<long int> getTimesteps() { return this->readTimeSteps(); }
+  std::vector<int64_t> getTimesteps() { return this->readTimeSteps(); }
 
   /**
    * @brief Stream-read all simulation boxes from the dump file.

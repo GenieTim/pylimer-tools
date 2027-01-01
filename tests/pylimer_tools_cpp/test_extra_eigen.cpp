@@ -1,3 +1,4 @@
+#include "../../src/pylimer_tools_cpp/utils/BlockJacobiCg.h"
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenSolvers.h"
 #include "../../src/pylimer_tools_cpp/utils/ExtraEigenTypes.h"
 #include "../../src/pylimer_tools_cpp/utils/GraphLaplacianUtils.h"
@@ -109,39 +110,7 @@ TEST_CASE("Eigen behaves as required", "[analysis][MEHPSimulator][Eigen]")
   }
 }
 
-TEST_CASE("Eigen Median computation", "[Eigen]")
-{
-  SECTION("Known medians and non-mutation")
-  {
-    const auto [values, expected] = GENERATE(table<std::vector<double>, double>(
-      { { { 0., 1., 2., 3., 4., 5., 6., 7., 8., 9., 10. }, 5.0 },
-        { { 3., 4., 1., 1., 1., 3.5, 4., 1., 1., 1. }, 1.0 },
-        { { 1.0 }, 1.0 },
-        { { 5.0, 1.0, 4.0, 2.0, 3.0 }, 3.0 },
-        { { 0.0, 0.0, 0.0 }, 0.0 } }));
-    Eigen::VectorXd vec = Eigen::Map<const Eigen::VectorXd>(
-      values.data(), static_cast<Eigen::Index>(values.size()));
-    const Eigen::VectorXd original = vec;
-    CHECK(Eigen::median(vec) == expected);
-    CHECK(vec == original);
-  }
-
-  SECTION("Affine invariance")
-  {
-    const double shift = GENERATE(take(5, random(-100.0, 100.0)));
-    const double scale = GENERATE(take(5, random(-100.0, 100.0)));
-    CAPTURE(shift, scale);
-    Eigen::VectorXd vec(5);
-    vec << 5.0, 1.0, 4.0, 2.0, 3.0;
-    const double m = Eigen::median(vec);
-    const Eigen::VectorXd transformed = scale * vec.array() + shift;
-    CHECK_THAT(Eigen::median(transformed),
-               Catch::Matchers::WithinRel(scale * m + shift, 1e-9) ||
-                 Catch::Matchers::WithinAbs(scale * m + shift, 1e-9));
-  }
-}
-
-TEST_CASE("Self adjoint check", "[Eigen]")
+TEST_CASE("Sparse matrix symmetry check", "[Eigen]")
 {
   std::vector<Eigen::Triplet<double>> triplets;
   triplets.reserve(2);
@@ -153,7 +122,7 @@ TEST_CASE("Self adjoint check", "[Eigen]")
     triplets.push_back(Eigen::Triplet<double>(1, 1, 2.0));
     mat1.setFromTriplets(triplets.begin(), triplets.end());
 
-    CHECK(Eigen::isSelfAdjoint(mat1));
+    CHECK(pylimer_tools::utils::isSymmetricSparseMatrix(mat1));
   }
 
   SECTION("Check fails for a non-self-adjoint matrix")
@@ -163,13 +132,13 @@ TEST_CASE("Self adjoint check", "[Eigen]")
     triplets.push_back(Eigen::Triplet<double>(0, 1, 3.0));
     mat1.setFromTriplets(triplets.begin(), triplets.end());
 
-    CHECK_FALSE(Eigen::isSelfAdjoint(mat1));
+    CHECK_FALSE(pylimer_tools::utils::isSymmetricSparseMatrix(mat1));
   }
 
   SECTION("Check fails for non-symmetric matrix")
   {
     const Eigen::SparseMatrix<double> mat2 = Eigen::SparseMatrix<double>(5, 6);
-    CHECK_FALSE(Eigen::isSelfAdjoint(mat2));
+    CHECK_FALSE(pylimer_tools::utils::isSymmetricSparseMatrix(mat2));
   }
 }
 
@@ -277,9 +246,34 @@ TEST_CASE("Invalid serialized data is rejected", "[Eigen][serialization]")
   SECTION("Sparse dimensions and indices")
   {
     using Index = Eigen::Index;
+    using StorageIndex = Eigen::SparseMatrix<double>::StorageIndex;
     Eigen::SparseMatrix<double> mat;
     const auto load = [&mat](const std::string& data) -> void {
       pylimer_tools::utils::deserializeFromString(mat, data);
+    };
+    const auto serializeRawCSC =
+      [](const Index rows,
+         const Index cols,
+         const Index nnz,
+         const std::vector<StorageIndex>& outer,
+         const std::vector<StorageIndex>& inner,
+         const std::vector<double>& values) -> std::string {
+      std::ostringstream os;
+      cereal::BinaryOutputArchive archive(os);
+      archive(rows, cols, nnz);
+      if (!outer.empty()) {
+        archive(cereal::binary_data(outer.data(),
+                                    outer.size() * sizeof(StorageIndex)));
+      }
+      if (!inner.empty()) {
+        archive(cereal::binary_data(inner.data(),
+                                    inner.size() * sizeof(StorageIndex)));
+      }
+      if (!values.empty()) {
+        archive(
+          cereal::binary_data(values.data(), values.size() * sizeof(double)));
+      }
+      return os.str();
     };
     CHECK_THROWS_AS(load(serialize(Index{ -1 }, Index{ 2 }, Index{ 0 })),
                     cereal::Exception);
@@ -289,24 +283,67 @@ TEST_CASE("Invalid serialized data is rejected", "[Eigen][serialization]")
                     cereal::Exception);
     CHECK_THROWS_AS(load(serialize(huge, Index{ 2 }, Index{ 0 })),
                     cereal::Exception);
+    // dimensions that are valid, but not backed by any data
+    const Index maxIndex = std::numeric_limits<StorageIndex>::max();
+    CHECK_THROWS_AS(load(serialize(maxIndex, maxIndex, Index{ 0 })),
+                    cereal::Exception);
     CHECK_THROWS_AS(
-      load(serialize(
-        Index{ 2 }, Index{ 2 }, Index{ 1 }, Index{ 2 }, Index{ 0 }, 1.)),
+      load(serializeRawCSC(maxIndex,
+                           1,
+                           maxIndex,
+                           { 0, static_cast<StorageIndex>(maxIndex) },
+                           { 0 },
+                           {})),
+      cereal::Exception);
+    // invalid outer pointer bounds/ordering
+    CHECK_THROWS_AS(load(serializeRawCSC(2, 2, 1, { 1, 1, 1 }, { 0 }, { 1.0 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(load(serializeRawCSC(2, 2, 1, { 0, 2, 1 }, { 0 }, { 1.0 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(load(serializeRawCSC(2, 2, 1, { 0, 0, 2 }, { 0 }, { 1.0 })),
+                    cereal::Exception);
+    // invalid inner indices (out of range, negative, unsorted/duplicate)
+    CHECK_THROWS_AS(load(serializeRawCSC(2, 2, 1, { 0, 1, 1 }, { 2 }, { 1.0 })),
+                    cereal::Exception);
+    CHECK_THROWS_AS(
+      load(serializeRawCSC(2, 2, 1, { 0, 1, 1 }, { -1 }, { 1.0 })),
       cereal::Exception);
     CHECK_THROWS_AS(
-      load(serialize(
-        Index{ 2 }, Index{ 2 }, Index{ 1 }, Index{ 0 }, Index{ -1 }, 1.)),
+      load(serializeRawCSC(2, 2, 2, { 0, 2, 2 }, { 1, 1 }, { 1.0, 2.0 })),
       cereal::Exception);
 
     // a full matrix has the maximum number of non-zeros
     const Eigen::SparseMatrix<double> full =
       Eigen::MatrixXd::Ones(2, 3).sparseView();
     load(pylimer_tools::utils::serializeToString(full));
+    CHECK(mat.isCompressed());
     CHECK(mat.toDense() == full.toDense());
     load(pylimer_tools::utils::serializeToString(
       Eigen::SparseMatrix<double>(0, 3)));
     CHECK(mat.rows() == 0);
     CHECK(mat.cols() == 3);
+    load(pylimer_tools::utils::serializeToString(
+      Eigen::SparseMatrix<double>(3, 0)));
+    CHECK(mat.rows() == 3);
+    CHECK(mat.cols() == 0);
+
+    // uncompressed matrix round-trips as compressed
+    Eigen::SparseMatrix<double> uncompressed(3, 3);
+    uncompressed.reserve(Eigen::VectorXi::Constant(3, 3));
+    uncompressed.insert(0, 0) = 2.0;
+    uncompressed.insert(2, 1) = -3.5;
+    REQUIRE_FALSE(uncompressed.isCompressed());
+    load(pylimer_tools::utils::serializeToString(uncompressed));
+    CHECK(mat.isCompressed());
+    CHECK(mat.toDense() == uncompressed.toDense());
+
+    // JSON archive continues to use triplet format
+    const std::string jsonFile = "test_sparse.json";
+    pylimer_tools::utils::serializeToFile(full, jsonFile);
+    Eigen::SparseMatrix<double> fromJson;
+    pylimer_tools::utils::deserializeFromFile(fromJson, jsonFile);
+    CHECK(fromJson.toDense() == full.toDense());
+    std::filesystem::remove(jsonFile);
   }
 
   SECTION("Random number generator state")
@@ -566,4 +603,78 @@ TEST_CASE("The heavy ball momentum is limited to its valid range",
   CHECK(solve(0.7).isApprox(Eigen::Vector3d(1., 0.5, 0.25), 1e-8));
   CHECK_THROWS_AS(solve(std::numeric_limits<double>::quiet_NaN()),
                   std::invalid_argument);
+}
+
+TEST_CASE("BlockJacobiCg handles uncompressed matrices, nullspace, and exact "
+          "iteration counts",
+          "[ExtraEigen][BlockJacobiCg]")
+{
+  namespace pu = pylimer_tools::utils;
+
+  SECTION("Uncompressed sparse matrix matches compressed solve")
+  {
+    Eigen::SparseMatrix<double> A(4, 4);
+    A.reserve(Eigen::VectorXi::Constant(4, 4));
+    A.insert(0, 0) = 4.0;
+    A.insert(0, 1) = -1.0;
+    A.insert(1, 0) = -1.0;
+    A.insert(1, 1) = 4.0;
+    A.insert(1, 2) = -1.0;
+    A.insert(2, 1) = -1.0;
+    A.insert(2, 2) = 4.0;
+    A.insert(2, 3) = -1.0;
+    A.insert(3, 2) = -1.0;
+    A.insert(3, 3) = 4.0;
+    REQUIRE_FALSE(A.isCompressed());
+
+    Eigen::MatrixX3d rhs(4, 3);
+    rhs << 1.0, 2.0, -1.0, 0.0, 1.0, 3.0, -2.0, 0.5, 1.0, 3.0, -1.0, 2.0;
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(4, 3);
+
+    const pu::BlockCgResult res =
+      pu::solveBlockJacobiCg<3>(A, rhs, sol, 1e-12, 100);
+    CHECK(res.allConverged);
+    CHECK(res.iterations >= 1);
+    CHECK((A * sol - rhs).norm() < 1e-11);
+  }
+
+  SECTION("Semi-definite nullspace column deactivates without Inf/NaN")
+  {
+    Eigen::SparseMatrix<double> A(2, 2);
+    A.insert(0, 0) = 1.0;
+    A.insert(0, 1) = -1.0;
+    A.insert(1, 0) = -1.0;
+    A.insert(1, 1) = 1.0;
+    A.makeCompressed();
+
+    // Column 0 is inconsistent (in the nullspace of A); columns 1 & 2 are
+    // consistent.
+    Eigen::MatrixX3d rhs(2, 3);
+    rhs << 1.0, 1.0, 0.0, 1.0, -1.0, 0.0;
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(2, 3);
+
+    const pu::BlockCgResult res =
+      pu::solveBlockJacobiCg<3>(A, rhs, sol, 1e-12, 50);
+    CHECK_FALSE(res.allConverged);
+    CHECK(sol.allFinite());
+  }
+
+  SECTION("One-iteration exact convergence reports iterations == 1")
+  {
+    Eigen::SparseMatrix<double> A(3, 3);
+    A.insert(0, 0) = 2.0;
+    A.insert(1, 1) = 5.0;
+    A.insert(2, 2) = 10.0;
+    A.makeCompressed();
+
+    Eigen::MatrixX3d rhs(3, 3);
+    rhs << 2.0, 4.0, -6.0, 5.0, -10.0, 15.0, 10.0, 20.0, 30.0;
+    Eigen::MatrixX3d sol = Eigen::MatrixX3d::Zero(3, 3);
+
+    const pu::BlockCgResult res =
+      pu::solveBlockJacobiCg<3>(A, rhs, sol, 1e-12, 50);
+    CHECK(res.allConverged);
+    CHECK(res.iterations == 1);
+    CHECK((A * sol - rhs).norm() < 1e-12);
+  }
 }

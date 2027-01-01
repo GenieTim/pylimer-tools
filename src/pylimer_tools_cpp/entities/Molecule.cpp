@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstdint>
 #include <map>
+#include <mutex>
 #include <numeric>
 #include <stdexcept>
 #include <tuple>
@@ -70,28 +71,15 @@ Molecule::Molecule(const Molecule& src)
   , isOrdered_(src.isOrdered_)
   , closesLoop_(src.closesLoop_)
   , orderedForCrosslinkerType_(src.orderedForCrosslinkerType_)
-  , key_(src.key_)
-  , keyInitialized_(src.keyInitialized_)
-  , globalToLocal_(nullptr)
 {
 }
 
 Molecule&
 Molecule::operator=(const Molecule& src)
 {
-  if (this == &src) {
-    return *this;
+  if (this != &src) {
+    *this = Molecule(src);
   }
-  this->state_ = src.state_;
-  this->vertices_ = src.vertices_;
-  this->edges_ = src.edges_;
-  this->type_ = src.type_;
-  this->isOrdered_ = src.isOrdered_;
-  this->closesLoop_ = src.closesLoop_;
-  this->orderedForCrosslinkerType_ = src.orderedForCrosslinkerType_;
-  this->key_ = src.key_;
-  this->keyInitialized_ = src.keyInitialized_;
-  this->globalToLocal_.reset();
   return *this;
 }
 
@@ -114,34 +102,53 @@ Molecule::validateLocalIndex(const VertexIdx localIdx) const
   }
 }
 
-VertexIdx
-Molecule::mapGlobalToLocal(const VertexIdx globalV) const
+const Molecule::GlobalToLocalMap*
+Molecule::ensureGlobalToLocal() const
 {
   const size_t n = this->vertices_.size();
   if (n <= kLinearLookupThreshold) {
-    for (size_t i = 0; i < n; ++i) {
-      if (this->vertices_[i] == globalV) {
-        return static_cast<VertexIdx>(i);
-      }
+    return nullptr;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->cacheMutex_);
+    if (this->globalToLocal_ != nullptr) {
+      return this->globalToLocal_.get();
     }
-    return kInvalidVertexIdx;
   }
 
+  auto map = std::make_unique<GlobalToLocalMap>();
+  map->reserve(n);
+  for (size_t i = 0; i < n; ++i) {
+    map->emplace(this->vertices_[i], static_cast<VertexIdx>(i));
+  }
+
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
   if (this->globalToLocal_ == nullptr) {
-    auto map = std::make_unique<std::unordered_map<VertexIdx, VertexIdx>>();
-    map->reserve(n);
-    for (size_t i = 0; i < n; ++i) {
-      map->emplace(this->vertices_[i], static_cast<VertexIdx>(i));
-    }
     this->globalToLocal_ = std::move(map);
   }
+  return this->globalToLocal_.get();
+}
 
-  const std::unordered_map<VertexIdx, VertexIdx>::const_iterator it =
-    this->globalToLocal_->find(globalV);
-  if (it == this->globalToLocal_->end()) {
-    return kInvalidVertexIdx;
+VertexIdx
+Molecule::lookupLocal(const GlobalToLocalMap* const globalToLocal,
+                      const VertexIdx globalV) const
+{
+  if (globalToLocal != nullptr) {
+    const GlobalToLocalMap::const_iterator it = globalToLocal->find(globalV);
+    return (it == globalToLocal->end()) ? kInvalidVertexIdx : it->second;
   }
-  return it->second;
+  for (size_t i = 0; i < this->vertices_.size(); ++i) {
+    if (this->vertices_[i] == globalV) {
+      return static_cast<VertexIdx>(i);
+    }
+  }
+  return kInvalidVertexIdx;
+}
+
+VertexIdx
+Molecule::mapGlobalToLocal(const VertexIdx globalV) const
+{
+  return this->lookupLocal(this->ensureGlobalToLocal(), globalV);
 }
 
 bool
@@ -196,9 +203,10 @@ Molecule::operator==(const Molecule& ref) const
     const bool hasTypes = g.hasEdgeTypes();
     std::vector<std::tuple<VertexIdx, VertexIdx, int32_t>> result;
     result.reserve(mol.edges_.size());
+    const GlobalToLocalMap* const globalToLocal = mol.ensureGlobalToLocal();
     for (const EdgeIdx ge : mol.edges_) {
-      const VertexIdx lu = mol.mapGlobalToLocal(g.edgeFrom[ge]);
-      const VertexIdx lv = mol.mapGlobalToLocal(g.edgeTo[ge]);
+      const VertexIdx lu = mol.lookupLocal(globalToLocal, g.edgeFrom[ge]);
+      const VertexIdx lv = mol.lookupLocal(globalToLocal, g.edgeTo[ge]);
       if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
         throw std::runtime_error(
           "Molecule edge references vertex outside molecule.");
@@ -216,9 +224,10 @@ Molecule::operator==(const Molecule& ref) const
 void
 Molecule::clearCaches() const
 {
-  this->keyInitialized_ = false;
-  this->key_.clear();
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
+  this->key_.reset();
   this->globalToLocal_.reset();
+  this->localAdjCsr_.reset();
 }
 
 int
@@ -258,27 +267,34 @@ Molecule::getBox() const
 const std::string&
 Molecule::getKey() const
 {
-  if (!this->keyInitialized_) {
-    this->key_.clear();
-    if (!this->vertices_.empty()) {
-      const AtomTable& atoms = this->requireState().atoms;
-      std::vector<AtomId> ids;
-      ids.reserve(this->vertices_.size());
-      for (const VertexIdx gv : this->vertices_) {
-        ids.push_back(atoms.ids[gv]);
-      }
-      std::sort(ids.begin(), ids.end());
-      this->key_.reserve(ids.size() * 8);
-      for (size_t i = 0; i < ids.size(); ++i) {
-        if (i > 0) {
-          this->key_.push_back('-');
-        }
-        pylimer_tools::utils::appendInteger(this->key_, ids[i]);
-      }
+  {
+    std::lock_guard<std::mutex> lock(this->cacheMutex_);
+    if (this->key_ != nullptr) {
+      return *this->key_;
     }
-    this->keyInitialized_ = true;
   }
-  return this->key_;
+  std::string computed;
+  if (!this->vertices_.empty()) {
+    const AtomTable& atoms = this->requireState().atoms;
+    std::vector<AtomId> ids;
+    ids.reserve(this->vertices_.size());
+    for (const VertexIdx gv : this->vertices_) {
+      ids.push_back(atoms.ids[gv]);
+    }
+    std::sort(ids.begin(), ids.end());
+    computed.reserve(ids.size() * 8);
+    for (size_t i = 0; i < ids.size(); ++i) {
+      if (i > 0) {
+        computed.push_back('-');
+      }
+      pylimer_tools::utils::appendInteger(computed, ids[i]);
+    }
+  }
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
+  if (this->key_ == nullptr) {
+    this->key_ = std::make_unique<const std::string>(std::move(computed));
+  }
+  return *this->key_;
 }
 
 std::vector<int>
@@ -392,14 +408,15 @@ Molecule::getAtomsOfDegree(const int degree) const
   const UniverseState& st = this->requireState();
   const BondGraph& g = *st.graph;
   std::vector<int> localDegrees(this->vertices_.size(), 0);
+  const GlobalToLocalMap* const globalToLocal = this->ensureGlobalToLocal();
   for (const EdgeIdx ge : this->edges_) {
     const VertexIdx gu = g.edgeFrom[ge];
     const VertexIdx gv = g.edgeTo[ge];
     if (gu == gv) {
       continue;
     }
-    const VertexIdx lu = this->mapGlobalToLocal(gu);
-    const VertexIdx lv = this->mapGlobalToLocal(gv);
+    const VertexIdx lu = this->lookupLocal(globalToLocal, gu);
+    const VertexIdx lv = this->lookupLocal(globalToLocal, gv);
     if (lu != kInvalidVertexIdx) {
       ++localDegrees[lu];
     }
@@ -424,24 +441,13 @@ Molecule::getVertexIdxsConnectedTo(const VertexIdx localIdx) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = *this->requireState().graph;
-  const VertexIdx targetGlobal = this->vertices_[localIdx];
+  const std::span<const LocalAdjEntry> entries =
+    this->ensureLocalAdjCsr().entriesOf(localIdx);
   std::vector<VertexIdx> results;
-  for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx gu = g.edgeFrom[ge];
-    const VertexIdx gv = g.edgeTo[ge];
-    if (gu == targetGlobal && gv == targetGlobal) {
-      results.push_back(localIdx);
-    } else if (gu == targetGlobal) {
-      const VertexIdx lv = this->mapGlobalToLocal(gv);
-      if (lv != kInvalidVertexIdx) {
-        results.push_back(lv);
-      }
-    } else if (gv == targetGlobal) {
-      const VertexIdx lu = this->mapGlobalToLocal(gu);
-      if (lu != kInvalidVertexIdx) {
-        results.push_back(lu);
-      }
+  results.reserve(entries.size());
+  for (const LocalAdjEntry& entry : entries) {
+    if (entry.neighbor != kInvalidVertexIdx) {
+      results.push_back(entry.neighbor);
     }
   }
   return results;
@@ -479,9 +485,10 @@ Molecule::getEdges() const
   result.from.reserve(this->edges_.size());
   result.to.reserve(this->edges_.size());
   result.type.reserve(this->edges_.size());
+  const GlobalToLocalMap* const globalToLocal = this->ensureGlobalToLocal();
   for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
-    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    const VertexIdx lu = this->lookupLocal(globalToLocal, g.edgeFrom[ge]);
+    const VertexIdx lv = this->lookupLocal(globalToLocal, g.edgeTo[ge]);
     if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx) {
       throw std::runtime_error(
         "Molecule edge references vertex outside molecule.");
@@ -522,14 +529,12 @@ Molecule::getIncidentEdgeIds(const VertexIdx localIdx) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = *this->requireState().graph;
-  const VertexIdx targetGlobal = this->vertices_[localIdx];
+  const std::span<const LocalAdjEntry> entries =
+    this->ensureLocalAdjCsr().entriesOf(localIdx);
   std::vector<EdgeIdx> results;
-  for (size_t le = 0; le < this->edges_.size(); ++le) {
-    const EdgeIdx ge = this->edges_[le];
-    if (g.edgeFrom[ge] == targetGlobal || g.edgeTo[ge] == targetGlobal) {
-      results.push_back(static_cast<EdgeIdx>(le));
-    }
+  results.reserve(entries.size());
+  for (const LocalAdjEntry& entry : entries) {
+    results.push_back(entry.localEdge);
   }
   return results;
 }
@@ -542,19 +547,74 @@ Molecule::getEdgeIdsFromTo(const VertexIdx localA, const VertexIdx localB) const
   if (this->edges_.empty()) {
     return {};
   }
-  const BondGraph& g = *this->requireState().graph;
-  const VertexIdx globalA = this->vertices_[localA];
-  const VertexIdx globalB = this->vertices_[localB];
+  const std::span<const LocalAdjEntry> entries =
+    this->ensureLocalAdjCsr().entriesOf(localA);
   std::vector<EdgeIdx> results;
-  for (size_t le = 0; le < this->edges_.size(); ++le) {
-    const EdgeIdx ge = this->edges_[le];
-    const VertexIdx gu = g.edgeFrom[ge];
-    const VertexIdx gv = g.edgeTo[ge];
-    if ((gu == globalA && gv == globalB) || (gu == globalB && gv == globalA)) {
-      results.push_back(static_cast<EdgeIdx>(le));
+  for (const LocalAdjEntry& entry : entries) {
+    if (entry.neighbor == localB) {
+      results.push_back(entry.localEdge);
     }
   }
   return results;
+}
+
+const Molecule::LocalAdjCsr&
+Molecule::ensureLocalAdjCsr() const
+{
+  {
+    std::lock_guard<std::mutex> lock(this->cacheMutex_);
+    if (this->localAdjCsr_ != nullptr) {
+      return *this->localAdjCsr_;
+    }
+  }
+
+  auto csr = std::make_unique<LocalAdjCsr>();
+  const size_t nV = this->vertices_.size();
+  csr->offsets.assign(nV + 1, 0);
+  if (nV > 0 && !this->edges_.empty()) {
+    const BondGraph& g = *this->requireState().graph;
+    const GlobalToLocalMap* const globalToLocal = this->ensureGlobalToLocal();
+
+    std::vector<std::tuple<VertexIdx, VertexIdx, EdgeIdx>> localEdges;
+    localEdges.reserve(this->edges_.size());
+    for (size_t le = 0; le < this->edges_.size(); ++le) {
+      const EdgeIdx ge = this->edges_[le];
+      const VertexIdx lu = this->lookupLocal(globalToLocal, g.edgeFrom[ge]);
+      const VertexIdx lv = this->lookupLocal(globalToLocal, g.edgeTo[ge]);
+      if (lu == kInvalidVertexIdx && lv == kInvalidVertexIdx) {
+        continue;
+      }
+      localEdges.emplace_back(lu, lv, static_cast<EdgeIdx>(le));
+      if (lu != kInvalidVertexIdx) {
+        ++csr->offsets[static_cast<size_t>(lu) + 1];
+      }
+      if (lv != kInvalidVertexIdx && lv != lu) {
+        ++csr->offsets[static_cast<size_t>(lv) + 1];
+      }
+    }
+    std::partial_sum(
+      csr->offsets.begin(), csr->offsets.end(), csr->offsets.begin());
+
+    csr->entries.resize(csr->offsets[nV]);
+    std::vector<uint32_t> writePos = csr->offsets;
+    for (const std::tuple<VertexIdx, VertexIdx, EdgeIdx>& edge : localEdges) {
+      const VertexIdx lu = std::get<0>(edge);
+      const VertexIdx lv = std::get<1>(edge);
+      const EdgeIdx localEdge = std::get<2>(edge);
+      if (lu != kInvalidVertexIdx) {
+        csr->entries[writePos[lu]++] = LocalAdjEntry{ lv, localEdge };
+      }
+      if (lv != kInvalidVertexIdx && lv != lu) {
+        csr->entries[writePos[lv]++] = LocalAdjEntry{ lu, localEdge };
+      }
+    }
+  }
+
+  std::lock_guard<std::mutex> lock(this->cacheMutex_);
+  if (this->localAdjCsr_ == nullptr) {
+    this->localAdjCsr_ = std::move(csr);
+  }
+  return *this->localAdjCsr_;
 }
 
 Molecule::LocalCsr
@@ -570,9 +630,10 @@ Molecule::buildLocalCsr(const bool includeSelfLoops) const
   const BondGraph& g = *this->requireState().graph;
   std::vector<std::pair<VertexIdx, VertexIdx>> localEdges;
   localEdges.reserve(this->edges_.size());
+  const GlobalToLocalMap* const globalToLocal = this->ensureGlobalToLocal();
   for (const EdgeIdx ge : this->edges_) {
-    const VertexIdx lu = this->mapGlobalToLocal(g.edgeFrom[ge]);
-    const VertexIdx lv = this->mapGlobalToLocal(g.edgeTo[ge]);
+    const VertexIdx lu = this->lookupLocal(globalToLocal, g.edgeFrom[ge]);
+    const VertexIdx lv = this->lookupLocal(globalToLocal, g.edgeTo[ge]);
     if (lu == kInvalidVertexIdx || lv == kInvalidVertexIdx ||
         (!includeSelfLoops && lu == lv)) {
       continue;

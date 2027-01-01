@@ -8,8 +8,13 @@ without requiring pandas or openpyxl as runtime dependencies.
 import functools
 import importlib.resources
 import json
+import re
 from typing import Any, Union, overload
 from collections.abc import Iterator
+
+_SIMPLE_QUERY_RE: re.Pattern[str] = re.compile(
+    r"""(?P<col>[A-Za-z_][A-Za-z0-9_]*)\s*==\s*(?:'(?P<sq>[^']*)'|"(?P<dq>[^"]*)"|(?P<bare>[^\s&|<>!=]+))"""
+)
 
 
 class PolymerData:
@@ -155,30 +160,49 @@ class PolymerDataFrame:
 
     def query(self, expr: str) -> "PolymerDataFrame":
         """
-        Simple query functionality. Only supports basic column comparisons.
+        Simple query functionality. Only supports single equality comparisons.
+        Quoted values are compared as strings, unquoted ones as numbers if possible.
         Example: df.query("name == 'PS'")
+
+        :raises ValueError: If the query expression uses unsupported operators or syntax,
+            or refers to an unknown column.
         """
-        # Very basic implementation - in real use you might want a proper
-        # parser
-        filtered_polymers = []
-
-        # Simple parsing for "column operator value" expressions
         expr = expr.strip()
-        if "==" in expr:
-            col, value = expr.split("==", 1)
-            col = col.strip()
-            value = value.strip().strip("'\"")
+        match = _SIMPLE_QUERY_RE.fullmatch(expr)
+        if match is None:
+            raise ValueError(
+                f"Unsupported query expression: {expr!r}. Only 'column == value' is supported."
+            )
+        col: str = match.group("col")
+        if col not in self._columns:
+            raise ValueError(f"Unknown column: {col!r}. Available: {self._columns}")
 
-            for polymer in self._polymers:
-                if str(polymer.get(col, "")) == value:
-                    filtered_polymers.append(polymer)
+        bare: str | None = match.group("bare")
+        number: float | None = None
+        if bare is not None:
+            value: str = bare
+            try:
+                number = float(bare)
+            except ValueError:
+                pass  # an unquoted string
+        else:
+            value = match.group("sq") or match.group("dq") or ""
+
+        def matches(entry: Any) -> bool:
+            if number is not None and isinstance(entry, (int, float)):
+                return entry == number
+            return entry is not None and str(entry) == value
+
+        filtered_polymers: list[dict[str, Any]] = [
+            polymer for polymer in self._polymers if matches(polymer.get(col))
+        ]
 
         return PolymerDataFrame(filtered_polymers, self._columns)
 
     def unique(self, column: str) -> list[Any]:
-        """Get unique values from a column."""
+        """Get sorted unique non-null values from a column."""
         values = self[column]
-        return list(set(value for value in values if value is not None))
+        return sorted(set(value for value in values if value is not None))
 
     def __len__(self) -> int:
         """Get number of polymers."""

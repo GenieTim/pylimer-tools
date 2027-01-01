@@ -52,6 +52,12 @@ private:
 
   void initializeAfterNetworkConstruction();
   void enforce2DInvariant();
+
+  /**
+   * @brief Whether the last solver clamped the contour lengths of partial
+   * springs, such that observables must do so, too.
+   */
+  [[nodiscard]] bool usesClampedContourLengths() const;
   void validateDeserializedState() const;
 
 public:
@@ -158,12 +164,14 @@ public:
     double upperSamplingCutoff,
     double lowerSamplingCutoff = 0.0,
     size_t minNrOfEntanglements = 0,
-    double sameStrandCutoff = 0.0,
+    double sameStrandCutoff = DEFAULT_SAME_STRAND_CUTOFF,
     const std::string& seed = "",
     int crossLinkerType = 2,
     EntanglementMode entanglementMode = EntanglementMode::MERGED_LINKS,
-    bool withCrosslinkers = true,
-    bool filterDanglingAndSoluble = false,
+    bool ignoreCrosslinks = true,
+    pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode
+      filteringMode = pylimer_tools::topo::entanglement_detection::
+        EntanglementFilteringMode::NONE,
     std::shared_ptr<MEHPForceEvaluator> evaluator = nullptr,
     bool is2D = false,
     bool keep2FunctionalCrosslinkers = false,
@@ -268,12 +276,13 @@ public:
    * @brief Randomly sample and insert slip-links on the current network,
    * enforcing the 2D invariant when `is2D` is active.
    */
-  size_t randomlyAddSlipLinks(size_t nrOfEntanglementsToSample,
-                              double cutoff = 2.0,
-                              size_t minNrOfEntanglements = 0,
-                              double sameStrandCutoff = 2.0,
-                              const std::string& seed = "",
-                              bool clampAlpha = false);
+  size_t randomlyAddSlipLinks(
+    size_t nrOfEntanglementsToSample,
+    double cutoff = 2.0,
+    size_t minNrOfEntanglements = 0,
+    double sameStrandCutoff = DEFAULT_SAME_STRAND_CUTOFF,
+    const std::string& seed = "",
+    bool clampAlpha = false);
 
   /**
    * @brief Break and remove strands exceeding @p breakingLength.
@@ -532,20 +541,22 @@ public:
   // ===========================================================================
 
   /**
-   * @brief Evaluate total network elastic energy using unclamped spring
-   * contour lengths.
+   * @brief Evaluate total network elastic energy.
+   *
+   * Contour lengths are clamped as in @ref getStressTensor().
    */
   [[nodiscard]] double getEnergy() const;
 
   /**
    * @brief Evaluate nodal force residuals \f$-\partial E / \partial
-   * \mathbf{u}\f$ using unclamped spring contour lengths.
+   * \mathbf{u}\f$.
+   *
+   * Contour lengths are clamped as in @ref getStressTensor().
    */
   [[nodiscard]] Eigen::VectorXd getResiduals() const;
 
   /**
-   * @brief Evaluate Euclidean norm of the nodal force residual vector using
-   * unclamped spring contour lengths.
+   * @brief Evaluate Euclidean norm of @ref getResiduals().
    */
   [[nodiscard]] double getResidualNorm() const;
 
@@ -555,8 +566,7 @@ public:
    *
    * When using @ref HookeanForceEvaluator after a clamped slip-link solve,
    * applies the solver's `oneOverSpringPartitionUpperLimitUsed` partition clamp
-   * identically to @ref getStressTensor() (whereas @ref getEnergy() and
-   * @ref getResiduals() always evaluate unclamped contour lengths).
+   * identically to @ref getStressTensor().
    */
   [[nodiscard]] double getPressure() const;
 
@@ -672,9 +682,9 @@ public:
    *
    * When using @ref HookeanForceEvaluator after a clamped slip-link solve,
    * applies the solver's `oneOverSpringPartitionUpperLimitUsed` partition clamp
-   * (whereas @ref getEnergy() and @ref getResiduals() evaluate unclamped
-   * contour lengths). Custom or non-Hookean evaluators always receive the
-   * unclamped network via `forceEvaluator->evaluateStressTensor()`.
+   * (as do @ref getEnergy() and @ref getResiduals()). Custom or non-Hookean
+   * evaluators always receive the unclamped network via
+   * `forceEvaluator->evaluateStressTensor()`.
    */
   Eigen::Matrix3d getStressTensor() const override;
   Eigen::VectorXd getBondLengths() const override;

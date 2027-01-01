@@ -1,4 +1,5 @@
 #include "../../src/pylimer_tools_cpp/calc/EigenSparseShiftSolve.h"
+#include "../../src/pylimer_tools_cpp/calc/InternalCoordinates.h"
 #include "../../src/pylimer_tools_cpp/calc/NormalModeAnalyzer.h"
 #include "../../src/pylimer_tools_cpp/calc/SpectralUtils.h"
 #include "../../src/pylimer_tools_cpp/entities/Universe.h"
@@ -417,6 +418,36 @@ TEST_CASE("NormalModeAnalyzer KPM computes continuous spectra and moduli",
   for (Eigen::Index i = 0; i < dos.size(); ++i) {
     CHECK(dos[i] >= 0.0);
   }
+}
+
+TEST_CASE("The density of states integrates to the number of modes",
+          "[analysis][NormalModeAnalyzer][KPM]")
+{
+  constexpr size_t numNodes = 50;
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  for (size_t i = 0; i + 1 < numNodes; ++i) {
+    from.push_back(i);
+    to.push_back(i + 1);
+  }
+  const pc::NormalModeAnalyzer nma(
+    from, to, std::vector<double>(numNodes - 1, 1.0), numNodes);
+  pc::KPMConfig config;
+  config.numMoments = GENERATE(1, 2, 65);
+  config.numRandomVectors = 4;
+  CAPTURE(config.numMoments);
+
+  // the spectrum is in [0, 4]; the grid extends beyond the scaled interval
+  const Eigen::ArrayXd grid = Eigen::ArrayXd::LinSpaced(200001, -1.0, 5.0);
+  const Eigen::ArrayXd dos = nma.densityOfStates(grid, config);
+  REQUIRE(dos.size() == grid.size());
+  CHECK(dos.allFinite());
+  CHECK((dos >= 0.0).all());
+  CHECK(dos[0] == 0.0);
+  CHECK(dos[dos.size() - 1] == 0.0);
+  const double integral = dos.sum() * (grid[1] - grid[0]);
+  CHECK_THAT(integral,
+             Catch::Matchers::WithinRel(static_cast<double>(numNodes), 0.02));
 }
 
 TEST_CASE("NormalModeAnalyzer SLQ and Hybrid approximate spectra match exact",
@@ -1960,4 +1991,137 @@ TEST_CASE("NormalModeAnalyzer handles negative eigenvalues accurately",
                  Catch::Matchers::WithinAbs(expected, 1e-8));
     }
   }
+}
+
+TEST_CASE("NormalModeAnalyzer handles zero-diagonal and all-zero matrices",
+          "[analysis][NormalModeAnalyzer]")
+{
+  SECTION("Zero-diagonal adjacency matrix (non-zero off-diagonals)")
+  {
+    constexpr Eigen::Index n = 12;
+    Eigen::SparseMatrix<double> adj(n, n);
+    std::vector<Eigen::Triplet<double>> triplets;
+    triplets.reserve(static_cast<size_t>(2 * n));
+    for (Eigen::Index i = 0; i < n; ++i) {
+      const Eigen::Index next = (i + 1) % n;
+      triplets.emplace_back(static_cast<int>(i), static_cast<int>(next), 1.0);
+      triplets.emplace_back(static_cast<int>(next), static_cast<int>(i), 1.0);
+    }
+    adj.setFromTriplets(triplets.begin(), triplets.end());
+    adj.makeCompressed();
+
+    const pc::NormalModeAnalyzer nma = pc::NormalModeAnalyzer::fromMatrix(adj);
+    const pc::NormalModeSpectrum exact =
+      nma.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false);
+    REQUIRE(exact.getNumModes() == static_cast<size_t>(n));
+    CHECK(exact.getEigenvalues().allFinite());
+    CHECK_THAT(exact.getEigenvalues().maxCoeff(),
+               Catch::Matchers::WithinAbs(2.0, 1e-10));
+    CHECK_THAT(exact.getEigenvalues().minCoeff(),
+               Catch::Matchers::WithinAbs(-2.0, 1e-10));
+
+    pc::SLQConfig slqCfg;
+    slqCfg.numSteps = 12;
+    slqCfg.numRandomVectors = 8;
+    slqCfg.seed = 42;
+    std::vector<pc::ComputeBackend> backends = { pc::ComputeBackend::CPU };
+#ifdef USE_METAL
+    if (pc::isMetalAvailable()) {
+      backends.push_back(pc::ComputeBackend::METAL);
+    }
+#endif
+    for (const pc::ComputeBackend backend : backends) {
+      slqCfg.backend = backend;
+      const pc::NormalModeSpectrum slq = nma.solveApprox(slqCfg);
+      CHECK(slq.getWeights().allFinite());
+      REQUIRE(slq.getNumModes() > 0);
+      CHECK_THAT(slq.getEigenvalues().maxCoeff(),
+                 Catch::Matchers::WithinAbs(2.0, 1e-4));
+    }
+  }
+
+  SECTION("All-zero matrix returns empty approximate spectrum without NaN")
+  {
+    Eigen::SparseMatrix<double> zeroMat(8, 8);
+    zeroMat.makeCompressed();
+    const pc::NormalModeAnalyzer nma =
+      pc::NormalModeAnalyzer::fromMatrix(zeroMat);
+
+    pc::SLQConfig slqCfg;
+    slqCfg.numSteps = 5;
+    slqCfg.numRandomVectors = 4;
+    slqCfg.seed = 7;
+    slqCfg.backend = pc::ComputeBackend::CPU;
+    const pc::NormalModeSpectrum slq = nma.solveApprox(slqCfg);
+    CHECK(slq.getEigenvalues().allFinite());
+    CHECK(slq.getWeights().allFinite());
+    CHECK(slq.getNumModes() == 0);
+  }
+}
+
+TEST_CASE("AMG_LOBPCG survives >25 iterations with near-full block",
+          "[analysis][NormalModeAnalyzer]")
+{
+  // A heterogeneous weighted chain forces >25 LOBPCG iterations and triggers
+  // the periodic re-orthonormalization restart while requesting nearly the full
+  // active subspace.
+  constexpr size_t n = 40;
+  std::vector<size_t> from;
+  std::vector<size_t> to;
+  std::vector<double> weights;
+  from.reserve(n - 1);
+  to.reserve(n - 1);
+  weights.reserve(n - 1);
+  for (size_t i = 0; i + 1 < n; ++i) {
+    from.push_back(i);
+    to.push_back(i + 1);
+    weights.push_back((i % 7 == 0) ? 100.0 : 0.1);
+  }
+
+  const pc::NormalModeAnalyzer nma(from, to, weights, n);
+  const pc::NormalModeSpectrum ref =
+    nma.solveExact(pc::NormalModeSolver::DENSE_EIGEN, false, false);
+  const size_t kReq = n - 2;
+  const pc::NormalModeSpectrum lobpcg =
+    nma.solveExact(pc::NormalModeSolver::AMG_LOBPCG, true, false, kReq);
+
+  REQUIRE(lobpcg.getNumModes() == kReq);
+  CHECK(lobpcg.getEigenvalues().allFinite());
+  CHECK((lobpcg.getEigenvalues() -
+         ref.getEigenvalues().head(static_cast<Eigen::Index>(kReq)))
+          .cwiseAbs()
+          .maxCoeff() < 1e-6);
+  const Eigen::MatrixXd evecs = *lobpcg.getEigenvectors();
+  const Eigen::SparseMatrix<double> mat = nma.getMatrix();
+  CHECK((mat * evecs - evecs * lobpcg.getEigenvalues().asDiagonal())
+          .cwiseAbs()
+          .maxCoeff() < 1e-5);
+}
+
+TEST_CASE("InternalCoordinates computeAngles accuracy near 0 and pi",
+          "[analysis][InternalCoordinates]")
+{
+  constexpr double eps = 1e-9;
+  pe::Universe u(100.0, 100.0, 100.0);
+  // Three angles sharing central atom 2 at origin:
+  // (1,2,3): near 0 rad
+  // (1,2,4): near pi rad
+  // (1,2,5): zero-length bond -> 0.0
+  u.addAtoms({ 1, 2, 3, 4, 5 },
+             { 1, 1, 1, 1, 1 },
+             { 1.0, 0.0, 1.0, -1.0, 0.0 },
+             { 0.0, 0.0, eps, eps, 0.0 },
+             { 0.0, 0.0, 0.0, 0.0, 0.0 },
+             { 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0 },
+             { 0, 0, 0, 0, 0 });
+  u.addAngles({ 1, 1, 1 }, { 2, 2, 2 }, { 3, 4, 5 }, { 1, 1, 1 });
+
+  const std::vector<double> angles = pc::computeAngles(u);
+  REQUIRE(angles.size() == 3);
+  const double expectedSmall = std::atan2(eps, 1.0);
+  const double expectedNearPi = std::atan2(eps, -1.0);
+  CHECK_THAT(angles[0], Catch::Matchers::WithinRel(expectedSmall, 1e-6));
+  CHECK_THAT(angles[1], Catch::Matchers::WithinAbs(expectedNearPi, 1e-12));
+  CHECK(angles[2] == 0.0);
 }

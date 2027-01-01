@@ -3,6 +3,7 @@
 #include <Eigen/Geometry>
 #include <Eigen/LU>
 #include <Eigen/SVD>
+#include <cmath>
 
 namespace pylimer_tools::entities {
 
@@ -537,10 +538,10 @@ Box::interpolate(const Box& other, const double f) const
     const double lx1 = other.cellMatrix(0, 0);
     const double ly1 = other.cellMatrix(1, 1);
     const double lz1 = other.cellMatrix(2, 2);
-    const double newLx = (1.0 - f) * lx0 + f * lx1;
-    const double newLy = ((lx0 * ly0 * (1.0 - f)) + (lx1 * ly1 * f)) / newLx;
+    const double newLx = std::lerp(lx0, lx1, f);
+    const double newLy = std::lerp(lx0 * ly0, lx1 * ly1, f) / newLx;
     const double newLz =
-      ((this->volume * (1.0 - f)) + (other.volume * f)) / (newLx * newLy);
+      std::lerp(this->volume, other.volume, f) / (newLx * newLy);
 
     Eigen::Matrix3d newH =
       ((1.0 - f) * this->cellMatrix) + (f * other.cellMatrix);
@@ -557,7 +558,7 @@ Box::interpolate(const Box& other, const double f) const
     return Box(newH, newLo.matrix());
   }
 
-  const double targetVol = ((1.0 - f) * this->volume) + (f * other.volume);
+  const double targetVol = std::lerp(this->volume, other.volume, f);
   const Eigen::Matrix3d hLin =
     ((1.0 - f) * this->cellMatrix) + (f * other.cellMatrix);
   const double detLin = hLin.determinant();

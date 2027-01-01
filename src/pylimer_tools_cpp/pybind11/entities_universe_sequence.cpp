@@ -10,6 +10,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
 #include <utility>
 #include <vector>
 
@@ -74,9 +75,7 @@ init_pylimer_bound_universe_sequence(py::module_& m)
        An iterator to iterate through the universes in :obj:`~pylimer_tools_cpp.UniverseSequence`.
   )pbdoc",
     py::module_local())
-    .def("__iter__",
-         [](const LazyUniverseSequenceIterator& it)
-           -> const LazyUniverseSequenceIterator& { return it; })
+    .def("__iter__", [](py::object self) -> py::object { return self; })
     .def("__next__", &LazyUniverseSequenceIterator::next);
 
   py::class_<UniverseSequence, py::smart_holder>(m,
@@ -247,8 +246,8 @@ init_pylimer_bound_universe_sequence(py::module_& m)
     .def(
       "compute_distance_from_to_atoms",
       [](UniverseSequence& us,
-         const std::vector<long int>& atomIdsFrom,
-         const std::vector<long int>& atomIdsTo,
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo,
          const bool reduceMemory) -> py::array_t<double> {
         std::vector<double> raw;
         {
@@ -273,8 +272,8 @@ init_pylimer_bound_universe_sequence(py::module_& m)
     .def(
       "compute_vector_from_to_atoms",
       [](UniverseSequence& us,
-         const std::vector<long int>& atomIdsFrom,
-         const std::vector<long int>& atomIdsTo,
+         const std::vector<AtomId>& atomIdsFrom,
+         const std::vector<AtomId>& atomIdsTo,
          const bool reduceMemory) -> py::array_t<double> {
         std::vector<Eigen::Vector3d> raw;
         {
@@ -354,6 +353,12 @@ init_pylimer_bound_universe_sequence(py::module_& m)
          
          :return: The total number of universes available
          )pbdoc")
+    .def("__repr__",
+         [](const UniverseSequence& us) {
+           std::ostringstream oss;
+           oss << "UniverseSequence(length=" << us.getLength() << ")";
+           return oss.str();
+         })
     .def(
       "__iter__",
       [](py::object us) {

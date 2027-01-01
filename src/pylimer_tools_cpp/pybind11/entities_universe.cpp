@@ -13,11 +13,13 @@
 #include "../utils/CerealUtils.h"
 #include "../utils/CrosslinkerUniverseStats.h"
 #include "ArrayConversions.h"
+#include "GilRelease.h"
 
 #include <map>
 #include <pybind11/eigen.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -26,6 +28,7 @@ using namespace pylimer_tools::entities;
 using pylimer_tools::bindings::bondListToDict;
 using pylimer_tools::bindings::edgeListToDict;
 using pylimer_tools::bindings::IntArrayDict;
+using pylimer_tools::bindings::ReleaseGil;
 using pylimer_tools::bindings::toArray;
 using pylimer_tools::bindings::toIntArray;
 
@@ -115,7 +118,8 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg("z"),
          py::arg("nx"),
          py::arg("ny"),
-         py::arg("nz"))
+         py::arg("nz"),
+         ReleaseGil())
     .def("remove_atoms",
          &Universe::removeAtoms,
          R"pbdoc(
@@ -123,7 +127,8 @@ init_pylimer_bound_universe(py::module_& m)
           
           :param atom_ids: Vector of atom IDs to remove
           )pbdoc",
-         py::arg("atom_ids"))
+         py::arg("atom_ids"),
+         ReleaseGil())
     .def("replace_atom",
          &Universe::replaceAtom,
          R"pbdoc(
@@ -184,7 +189,8 @@ init_pylimer_bound_universe(py::module_& m)
          :param bonds_to: Vector of atom IDs for bond end points
          )pbdoc",
       py::arg("bonds_from"),
-      py::arg("bonds_to"))
+      py::arg("bonds_to"),
+      ReleaseGil())
     .def("add_bonds",
          py::overload_cast<const size_t,
                            const std::vector<AtomId>&,
@@ -207,7 +213,8 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg("bonds_to"),
          py::arg("bond_types"),
          py::arg("ignore_non_existent_atoms") = false,
-         py::arg("simplify_universe") = true)
+         py::arg("simplify_universe") = true,
+         ReleaseGil())
     .def("add_bonds_with_types",
          py::overload_cast<const std::vector<AtomId>&,
                            const std::vector<AtomId>&,
@@ -222,7 +229,8 @@ init_pylimer_bound_universe(py::module_& m)
          )pbdoc",
          py::arg("bonds_from"),
          py::arg("bonds_to"),
-         py::arg("bond_types"))
+         py::arg("bond_types"),
+         ReleaseGil())
     .def("remove_bonds",
          &Universe::removeBonds,
          R"pbdoc(
@@ -232,7 +240,8 @@ init_pylimer_bound_universe(py::module_& m)
           :param bonds_to: Vector of ending atom IDs
           )pbdoc",
          py::arg("bonds_from"),
-         py::arg("bonds_to"))
+         py::arg("bonds_to"),
+         ReleaseGil())
     .def("remove_bonds_by_type",
          &Universe::removeBondsOfType,
          R"pbdoc(
@@ -240,7 +249,8 @@ init_pylimer_bound_universe(py::module_& m)
           
           :param bond_type: The bond type to remove
           )pbdoc",
-         py::arg("bond_type"))
+         py::arg("bond_type"),
+         ReleaseGil())
     .def("add_angles",
          &Universe::addAngles,
          R"pbdoc(
@@ -394,13 +404,16 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg("property_name"),
          py::arg("value"))
     // getters
-    .def("get_clusters", &pylimer_tools::topo::getClusters, R"pbdoc(
+    .def("get_clusters",
+         &pylimer_tools::topo::getClusters,
+         R"pbdoc(
           Get the components of the universe that are not connected to each other.
           Returns a list of :class:`~pylimer_tools_cpp.Universe` objects.
           Unconnected, free atoms/beads become their own :class:`~pylimer_tools_cpp.Universe`.
           
           :return: List of disconnected Universe components
-          )pbdoc")
+          )pbdoc",
+         ReleaseGil())
     .def("get_nr_of_clusters",
          &pylimer_tools::topo::getNrOfClusters,
          R"pbdoc(
@@ -408,14 +421,16 @@ init_pylimer_bound_universe(py::module_& m)
           without constructing sub-Universe objects.
 
           :return: Number of connected components
-          )pbdoc")
+          )pbdoc",
+         ReleaseGil())
     .def("get_cluster_sizes",
          &pylimer_tools::topo::getClusterSizes,
          R"pbdoc(
           Get the number of atoms in each connected component (cluster) of the universe.
 
           :return: List of atom counts per connected component
-          )pbdoc")
+          )pbdoc",
+         ReleaseGil())
     .def("get_molecules",
          py::overload_cast<int>(&Universe::getMolecules, py::const_),
          R"pbdoc(
@@ -428,7 +443,8 @@ init_pylimer_bound_universe(py::module_& m)
           :param atom_type_to_omit: The type of atom to omit from the universe to end up with the desired molecules (e.g., the type of the crosslinkers).
           :return: List of molecules
           )pbdoc",
-         py::arg("atom_type_to_omit") = -1)
+         py::arg("atom_type_to_omit") = -1,
+         ReleaseGil())
     .def("get_molecules",
          py::overload_cast<const std::vector<int>&>(&Universe::getMolecules,
                                                     py::const_),
@@ -438,7 +454,8 @@ init_pylimer_bound_universe(py::module_& m)
           :param atom_types_to_omit: List of atom types to omit (e.g., multiple crosslinker types).
           :return: List of molecules
           )pbdoc",
-         py::arg("atom_types_to_omit"))
+         py::arg("atom_types_to_omit"),
+         ReleaseGil())
     .def("get_nr_of_molecules",
          &pylimer_tools::topo::getNrOfMolecules,
          R"pbdoc(
@@ -448,7 +465,8 @@ init_pylimer_bound_universe(py::module_& m)
           :param atom_type_to_omit: The atom type to omit (default: -1, omit none).
           :return: Number of molecules
           )pbdoc",
-         py::arg("atom_type_to_omit") = -1)
+         py::arg("atom_type_to_omit") = -1,
+         ReleaseGil())
     .def(
       "get_atoms_connected_to_vertex",
       [](const Universe& u, const VertexIdx vertexIdx) {
@@ -478,8 +496,13 @@ init_pylimer_bound_universe(py::module_& m)
             Get the atoms that have the specified number of bonds.
             )pbdoc",
          py::arg("functionality"))
-    .def("get_vertex_degrees", &Universe::getVertexDegrees, R"pbdoc(
+    .def(
+      "get_vertex_degrees",
+      [](const Universe& u) { return toIntArray(u.getVertexDegrees()); },
+      R"pbdoc(
           Get the degree (functionality) of each vertex.
+
+          :return: NumPy array of vertex degrees
      )pbdoc")
     .def("count_loop_lengths",
          &pylimer_tools::topo::countLoopLengths,
@@ -487,7 +510,8 @@ init_pylimer_bound_universe(py::module_& m)
           Find all loops (below a specific length) and count the number of atoms involved in them.
           Returns the count, how many loops per length are found.
          )pbdoc",
-         py::arg("max_length") = -1)
+         py::arg("max_length") = -1,
+         ReleaseGil())
     .def("find_loops",
          &pylimer_tools::topo::findLoopsOfAtoms,
          R"pbdoc(
@@ -502,7 +526,8 @@ init_pylimer_bound_universe(py::module_& m)
             )pbdoc",
          py::arg("crosslinker_type"),
          py::arg("max_length") = -1,
-         py::arg("skip_self_loops") = false)
+         py::arg("skip_self_loops") = false,
+         ReleaseGil())
     .def("find_minimal_order_loop_from",
          &pylimer_tools::topo::findMinimalOrderLoopFrom,
          R"pbdoc(
@@ -523,14 +548,16 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg("loop_start"),
          py::arg("loop_step1"),
          py::arg("max_length") = -1,
-         py::arg("skip_self_loops") = false)
+         py::arg("skip_self_loops") = false,
+         ReleaseGil())
     .def("count_atom_types",
          &pylimer_tools::calc::countAtomTypes,
          R"pbdoc(
           Count how often each atom type is present.
           
           :return: Dictionary mapping atom types to their counts
-     )pbdoc")
+     )pbdoc",
+         ReleaseGil())
     .def("count_atoms_in_skin_distance",
          &pylimer_tools::calc::countAtomsInSkinDistance,
          R"pbdoc(
@@ -542,7 +569,8 @@ init_pylimer_bound_universe(py::module_& m)
           :return: Array of counts for each distance bin
      )pbdoc",
          py::arg("distances"),
-         py::arg("unwrapped") = false)
+         py::arg("unwrapped") = false,
+         ReleaseGil())
     .def("get_chains_with_crosslinker",
          &Universe::getChainsWithCrosslinker,
          R"pbdoc(
@@ -557,7 +585,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: The type of crosslinker atoms
             :return: List of chains including crosslinkers
            )pbdoc",
-         py::arg("crosslinker_type"))
+         py::arg("crosslinker_type"),
+         ReleaseGil())
     .def("get_network_of_crosslinker",
          &pylimer_tools::topo::getNetworkOfCrosslinker,
          R"pbdoc(
@@ -571,7 +600,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: The type of crosslinker atoms
             :return: Reduced network containing only crosslinkers
           )pbdoc",
-         py::arg("crosslinker_type"))
+         py::arg("crosslinker_type"),
+         ReleaseGil())
     .def("to_crosslinker_universe",
          &pylimer_tools::topo::toCrosslinkerUniverse,
          R"pbdoc(
@@ -590,7 +620,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
             :return: CrosslinkerUniverse struct
          )pbdoc",
-         py::arg("crosslinker_type") = 2)
+         py::arg("crosslinker_type") = 2,
+         ReleaseGil())
     .def("peel_topological_leaves",
          &pylimer_tools::topo::peelTopologicalLeaves,
          R"pbdoc(
@@ -612,7 +643,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
             :return: Vector of booleans where true means the strand is pruned/ignored
          )pbdoc",
-         py::arg("crosslinker_type") = 2)
+         py::arg("crosslinker_type") = 2,
+         ReleaseGil())
     .def("identify_active_atoms",
          &pylimer_tools::topo::identifyActiveAtoms,
          R"pbdoc(
@@ -629,7 +661,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: Type ID of crosslinker atoms (default: 2)
             :return: Boolean vector of length get_nr_of_atoms() (indexed by vertex index)
          )pbdoc",
-         py::arg("crosslinker_type") = 2)
+         py::arg("crosslinker_type") = 2,
+         ReleaseGil())
     .def("contract_vertices_along_bond_type",
          &pylimer_tools::topo::contractVerticesAlongBondType,
          R"pbdoc(
@@ -639,13 +672,15 @@ init_pylimer_bound_universe(py::module_& m)
           
           :param bond_type: The bond type to contract along
          )pbdoc",
-         py::arg("bond_type"))
-    .def("get_atom_types",
-         &Universe::getAtomTypes,
-         R"pbdoc(
+         py::arg("bond_type"),
+         ReleaseGil())
+    .def(
+      "get_atom_types",
+      [](const Universe& u) { return toIntArray(u.getAtomTypes()); },
+      R"pbdoc(
           Get all types (each one for each atom) ordered by atom vertex ID.
           
-          :return: Vector of atom types in vertex order
+          :return: NumPy array of atom types in vertex order
           )pbdoc")
     .def("get_atom",
          &Universe::getAtom,
@@ -706,6 +741,10 @@ init_pylimer_bound_universe(py::module_& m)
                Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx` to translate them to atom IDs, or
                :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
                
+            .. note::
+               'edge_from' and 'edge_to' are unsigned 32-bit integers. Convert them, e.g., with
+               ``.astype(np.int64)``, before computing differences or products, which wrap around otherwise.
+
             :return: Dictionary with edge information
             )pbdoc")
     .def("interpolate_edges",
@@ -718,7 +757,8 @@ init_pylimer_bound_universe(py::module_& m)
           :return: Interpolated edge structure
          )pbdoc",
          py::arg("crosslinker_type"),
-         py::arg("interpolation_factor"))
+         py::arg("interpolation_factor"),
+         ReleaseGil())
     .def(
       "get_bonds",
       [](const Universe& u) { return bondListToDict(u.getBonds()); },
@@ -796,7 +836,8 @@ init_pylimer_bound_universe(py::module_& m)
 
        :param atom_id: The ID of the atom to query
        :return: Number of bonds connected to the atom
-      )pbdoc")
+      )pbdoc",
+         py::arg("atom_id"))
     .def("get_nr_of_bonds_of_vertex",
          &Universe::computeFunctionalityForVertex,
          R"pbdoc(
@@ -804,7 +845,8 @@ init_pylimer_bound_universe(py::module_& m)
 
        :param vertex_id: The vertex ID of the atom to query
        :return: Number of bonds connected to the vertex
-      )pbdoc")
+      )pbdoc",
+         py::arg("vertex_id"))
     .def("get_edge_ids_from",
          &Universe::getIncidentEdgeIds,
          R"pbdoc(
@@ -848,11 +890,17 @@ init_pylimer_bound_universe(py::module_& m)
          using the minimum image convention of the periodic box.
 
          :return: Array of shape (number of bonds, 3), in the order of :meth:`get_edges`
-         )pbdoc")
+         )pbdoc",
+         ReleaseGil())
     .def(
       "compute_bond_lengths",
       [](const Universe& u) {
-        return toArray(pylimer_tools::calc::computeBondLengths(u));
+        std::vector<double> lengths;
+        {
+          py::gil_scoped_release release;
+          lengths = pylimer_tools::calc::computeBondLengths(u);
+        }
+        return toArray(std::move(lengths));
       },
       R"pbdoc(
          Compute the length of each bond in the universe, respecting periodic boundaries.
@@ -876,11 +924,17 @@ init_pylimer_bound_universe(py::module_& m)
              ``position(to) - position(from)``
          )pbdoc",
       py::arg("atom_ids_from"),
-      py::arg("atom_ids_to"))
+      py::arg("atom_ids_to"),
+      ReleaseGil())
     .def(
       "compute_angles",
       [](const Universe& u) {
-        return toArray(pylimer_tools::calc::computeAngles(u));
+        std::vector<double> angles;
+        {
+          py::gil_scoped_release release;
+          angles = pylimer_tools::calc::computeAngles(u);
+        }
+        return toArray(std::move(angles));
       },
       R"pbdoc(
          Compute the value of each angle returned by :meth:`get_angles`, respecting periodic boundaries.
@@ -890,7 +944,12 @@ init_pylimer_bound_universe(py::module_& m)
     .def(
       "compute_dihedral_angles",
       [](const Universe& u) {
-        return toArray(pylimer_tools::calc::computeDihedralAngles(u));
+        std::vector<double> dihedrals;
+        {
+          py::gil_scoped_release release;
+          dihedrals = pylimer_tools::calc::computeDihedralAngles(u);
+        }
+        return toArray(std::move(dihedrals));
       },
       R"pbdoc(
          Compute the value of each dihedral angle returned by
@@ -907,7 +966,12 @@ init_pylimer_bound_universe(py::module_& m)
     .def(
       "detect_angles",
       [](const Universe& u) {
-        return angleListToDict(pylimer_tools::calc::detectAngles(u));
+        AngleList detected;
+        {
+          py::gil_scoped_release release;
+          detected = pylimer_tools::calc::detectAngles(u);
+        }
+        return angleListToDict(std::move(detected));
       },
       R"pbdoc(
           Detect angles in the network based on the current bonds.
@@ -925,7 +989,12 @@ init_pylimer_bound_universe(py::module_& m)
     .def(
       "detect_dihedral_angles",
       [](const Universe& u) {
-        return dihedralListToDict(pylimer_tools::calc::detectDihedralAngles(u));
+        DihedralList detected;
+        {
+          py::gil_scoped_release release;
+          detected = pylimer_tools::calc::detectDihedralAngles(u);
+        }
+        return dihedralListToDict(std::move(detected));
       },
       R"pbdoc(
           Detect dihedral angles in the network based on the current bonds.
@@ -950,8 +1019,13 @@ init_pylimer_bound_universe(py::module_& m)
                There are exponentially many paths between two crosslinkers of a network,
                and you may run out of memory when using this function, if your Universe/Network is lattice-like. 
                
+           :param crosslinker_type: Atom type considered a crosslinker (kept for API compatibility)
+           :param max_length: Maximum cycle length to consider (-1 for no limit)
            :return: True if infinite strands are detected, False otherwise
-           )pbdoc")
+           )pbdoc",
+         py::arg("crosslinker_type"),
+         py::arg("max_length") = -1,
+         ReleaseGil())
     .def("determine_functionality_per_type",
          &pylimer_tools::calc::determineFunctionalityPerType,
          R"pbdoc(
@@ -959,7 +1033,8 @@ init_pylimer_bound_universe(py::module_& m)
             Bonds of an atom with itself are not counted.
             
             :return: Dictionary mapping atom types to maximum functionality
-            )pbdoc")
+            )pbdoc",
+         ReleaseGil())
     .def("determine_effective_functionality_per_type",
          &pylimer_tools::calc::determineEffectiveFunctionalityPerType,
          R"pbdoc(
@@ -967,7 +1042,8 @@ init_pylimer_bound_universe(py::module_& m)
             Bonds of an atom with itself are not counted.
             
             :return: Dictionary mapping atom types to average functionality
-            )pbdoc")
+            )pbdoc",
+         ReleaseGil())
     .def(
       "get_functionalities_of_type",
       [](const Universe& u, const int atomType) {
@@ -994,7 +1070,8 @@ init_pylimer_bound_universe(py::module_& m)
                 and each other type to the maximum number of bonds to crosslinkers over all strands containing the type
                 (2 if there are no bonds between crosslinkers and strands at all)
             )pbdoc",
-         py::arg("crosslinker_type") = 2)
+         py::arg("crosslinker_type") = 2,
+         ReleaseGil())
     .def("count_strands_by_functionality",
          &pylimer_tools::calc::countStrandsByFunctionality,
          R"pbdoc(
@@ -1011,7 +1088,8 @@ init_pylimer_bound_universe(py::module_& m)
             )pbdoc",
          py::arg("crosslinker_type"),
          py::arg("functionality_per_type"),
-         py::arg("ignore_types") = std::vector<int>())
+         py::arg("ignore_types") = std::vector<int>(),
+         ReleaseGil())
     .def("count_bonds_between_crosslinkers_and_strands",
          &pylimer_tools::calc::countBondsBetweenCrosslinkersAndStrands,
          R"pbdoc(
@@ -1023,7 +1101,8 @@ init_pylimer_bound_universe(py::module_& m)
             :return: Number of bonds
             )pbdoc",
          py::arg("crosslinker_type") = 2,
-         py::arg("ignore_types") = std::vector<int>())
+         py::arg("ignore_types") = std::vector<int>(),
+         ReleaseGil())
     .def("compute_mean_strand_length",
          &pylimer_tools::calc::getMeanStrandLength,
          R"pbdoc(
@@ -1033,13 +1112,17 @@ init_pylimer_bound_universe(py::module_& m)
               :param crosslinker_type: The type of crosslinker atoms
               :return: Mean strand length
               )pbdoc",
-         py::arg("crosslinker_type"))
-    .def("compute_total_mass", &pylimer_tools::calc::computeTotalMass, R"pbdoc(
+         py::arg("crosslinker_type"),
+         ReleaseGil())
+    .def("compute_total_mass",
+         &pylimer_tools::calc::computeTotalMass,
+         R"pbdoc(
           Compute the total mass of this network/universe in whatever mass unit was used when 
           :meth:`~pylimer_tools_cpp.Universe.set_masses` was called.
           
           :return: Total mass of the universe
-     )pbdoc")
+     )pbdoc",
+         ReleaseGil())
     .def("compute_number_average_molecular_weight",
          &pylimer_tools::calc::computeNumberAverageMolecularWeight,
          R"pbdoc(
@@ -1051,7 +1134,8 @@ init_pylimer_bound_universe(py::module_& m)
               :param crosslinker_type: The type of crosslinker atoms
               :return: Number average molecular weight
               )pbdoc",
-         py::arg("crosslinker_type"))
+         py::arg("crosslinker_type"),
+         ReleaseGil())
     .def("compute_weight_average_molecular_weight",
          &pylimer_tools::calc::computeWeightAverageMolecularWeight,
          R"pbdoc(
@@ -1063,14 +1147,16 @@ init_pylimer_bound_universe(py::module_& m)
               :param crosslinker_type: The type of crosslinker atoms
               :return: Weight average molecular weight
               )pbdoc",
-         py::arg("crosslinker_type"))
+         py::arg("crosslinker_type"),
+         ReleaseGil())
     .def("compute_polydispersity_index",
          &pylimer_tools::calc::computePolydispersityIndex,
          R"pbdoc(
               Compute the polydispersity index: 
               the weight average molecular weight over the number average molecular weight.
               )pbdoc",
-         py::arg("crosslinker_type"))
+         py::arg("crosslinker_type"),
+         ReleaseGil())
     .def("compute_weight_fractions",
          &pylimer_tools::calc::computeWeightFractions,
          R"pbdoc(
@@ -1081,7 +1167,8 @@ init_pylimer_bound_universe(py::module_& m)
             If the total mass is 0, the fraction of every type is 0.
 
             :raises ValueError: If masses are set, but not for all atom types present.
-            )pbdoc")
+            )pbdoc",
+         ReleaseGil())
     .def("compute_dangling_chain_weight_fraction",
          &pylimer_tools::calc::computeDanglingChainWeightFraction,
          R"pbdoc(
@@ -1095,7 +1182,8 @@ init_pylimer_bound_universe(py::module_& m)
             :param crosslinker_type: Atom type used to split strands (default: 2)
             :return: Tuple ``(weight_fraction, number_fraction)``
             )pbdoc",
-         py::arg("crosslinker_type") = 2)
+         py::arg("crosslinker_type") = 2,
+         ReleaseGil())
     .def("compute_backbone_weight_fraction",
          &pylimer_tools::calc::computeBackboneWeightFraction,
          R"pbdoc(
@@ -1110,7 +1198,8 @@ init_pylimer_bound_universe(py::module_& m)
             )pbdoc",
          py::arg("crosslinker_type") = 2,
          py::arg("soluble_rel_tol") = 0.5,
-         py::arg("soluble_abs_tol") = std::nullopt)
+         py::arg("soluble_abs_tol") = std::nullopt,
+         ReleaseGil())
     .def("compute_lower_bound_soluble_weight_fraction",
          &pylimer_tools::calc::computeLowerBoundSolubleWeightFraction,
          R"pbdoc(
@@ -1124,11 +1213,17 @@ init_pylimer_bound_universe(py::module_& m)
             :return: Lower-bound soluble weight fraction (0.0 if empty or zero mass)
             )pbdoc",
          py::arg("rel_tol") = 0.75,
-         py::arg("abs_tol") = std::nullopt)
+         py::arg("abs_tol") = std::nullopt,
+         ReleaseGil())
     .def(
       "get_cluster_masses",
       [](const Universe& u) {
-        return toArray(pylimer_tools::calc::computeClusterMasses(u));
+        std::vector<double> masses;
+        {
+          const py::gil_scoped_release release;
+          masses = pylimer_tools::calc::computeClusterMasses(u);
+        }
+        return toArray(std::move(masses));
       },
       R"pbdoc(
           Get the total mass of each connected component (cluster) of the universe,
@@ -1141,10 +1236,14 @@ init_pylimer_bound_universe(py::module_& m)
       [](const pylimer_tools::entities::Universe& u,
          const int crosslinkerType,
          const bool deriveImageFlags) {
+        std::vector<std::pair<std::string, Eigen::Vector3d>> vectors;
+        {
+          const py::gil_scoped_release release;
+          vectors = pylimer_tools::calc::computeEndToEndVectorsByMoleculeKey(
+            u, crosslinkerType, deriveImageFlags);
+        }
         py::typing::Dict<py::str, Eigen::Vector3d> result;
-        for (const std::pair<std::string, Eigen::Vector3d>& entry :
-             pylimer_tools::calc::computeEndToEndVectorsByMoleculeKey(
-               u, crosslinkerType, deriveImageFlags)) {
+        for (const std::pair<std::string, Eigen::Vector3d>& entry : vectors) {
           result[py::str(entry.first)] = py::cast(entry.second);
         }
         return result;
@@ -1193,14 +1292,20 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg_v("category",
                    pylimer_tools::utils::StrandCategory::ALL,
                    "StrandCategory.ALL"),
-         py::arg("derive_image_flags") = true)
+         py::arg("derive_image_flags") = true,
+         ReleaseGil())
     .def(
       "compute_end_to_end_distances",
       [](const Universe& u,
          const int crosslinkerType,
          const bool deriveImageFlags) {
-        return toArray(pylimer_tools::calc::computeEndToEndDistances(
-          u, crosslinkerType, deriveImageFlags));
+        std::vector<double> distances;
+        {
+          const py::gil_scoped_release release;
+          distances = pylimer_tools::calc::computeEndToEndDistances(
+            u, crosslinkerType, deriveImageFlags);
+        }
+        return toArray(std::move(distances));
       },
       R"pbdoc(
           Compute the end-to-end distance of each strand in the network.
@@ -1235,7 +1340,8 @@ init_pylimer_bound_universe(py::module_& m)
           :return: Mean end-to-end distance (0.0 if there are no strands)
      )pbdoc",
          py::arg("crosslinker_type") = 2,
-         py::arg("derive_image_flags") = true)
+         py::arg("derive_image_flags") = true,
+         ReleaseGil())
     .def("compute_mean_squared_end_to_end_distance",
          &pylimer_tools::calc::computeMeanSquareEndToEndDistance,
          R"pbdoc(
@@ -1255,7 +1361,8 @@ init_pylimer_bound_universe(py::module_& m)
      )pbdoc",
          py::arg("crosslinker_type") = 2,
          py::arg("only_those_with_two_crosslinkers") = false,
-         py::arg("derive_image_flags") = true)
+         py::arg("derive_image_flags") = true,
+         ReleaseGil())
     .def("compute_bond_length_stats",
          &pylimer_tools::calc::computeBondLengthStats,
          R"pbdoc(
@@ -1263,7 +1370,8 @@ init_pylimer_bound_universe(py::module_& m)
           from the Universe's actual bond coordinates.
 
           :return: BondLengthStats object.
-     )pbdoc")
+     )pbdoc",
+         ReleaseGil())
     .def("compute_end_to_end_stats",
          &pylimer_tools::calc::computeEndToEndStats,
          R"pbdoc(
@@ -1281,7 +1389,8 @@ init_pylimer_bound_universe(py::module_& m)
          py::arg_v("category",
                    pylimer_tools::utils::StrandCategory::NETWORK_STRAND,
                    "StrandCategory.NETWORK_STRAND"),
-         py::arg("derive_image_flags") = true)
+         py::arg("derive_image_flags") = true,
+         ReleaseGil())
     .def(
       "compute_dxs",
       [](const Universe& u,
@@ -1343,7 +1452,8 @@ init_pylimer_bound_universe(py::module_& m)
       :return: Computed temperature
       )pbdoc",
          py::arg("dimensions") = 3,
-         py::arg("k_b") = 1.)
+         py::arg("k_b") = 1.,
+         ReleaseGil())
     .def("simplify",
          &Universe::simplify,
          R"pbdoc(
@@ -1352,7 +1462,8 @@ init_pylimer_bound_universe(py::module_& m)
          
          This operation cleans up the graph structure by removing
          redundant connections.
-         )pbdoc")
+         )pbdoc",
+         ReleaseGil())
     //
     .def("has_atom_with_id",
          &Universe::containsAtomWithId,
@@ -1366,15 +1477,20 @@ init_pylimer_bound_universe(py::module_& m)
     // operators
     .def(
       "__getitem__",
-      [](const Universe& u, const size_t index) {
-        if (index >= u.getNrOfAtoms()) {
+      [](const Universe& u, py::ssize_t index) {
+        const py::ssize_t len = static_cast<py::ssize_t>(u.getNrOfAtoms());
+        if (index < 0) {
+          index += len;
+        }
+        if (index < 0 || index >= len) {
           throw py::index_error();
         }
         return u.getAtomByVertexIdx(static_cast<VertexIdx>(index));
       },
       R"pbdoc(
-       Access an atom by its vertex index.
-  )pbdoc")
+       Access an atom by its vertex index (supports negative indexing).
+  )pbdoc",
+      py::arg("index"))
     .def(
       "find_loop_entanglements",
       [](const Universe& u,
@@ -1402,7 +1518,18 @@ init_pylimer_bound_universe(py::module_& m)
       py::arg("vertex_indices_loop1"),
       py::arg("vertex_indices_loop2"),
       py::arg("edge_indices_loop1") = std::vector<EdgeIdx>{},
-      py::arg("edge_indices_loop2") = std::vector<EdgeIdx>{})
+      py::arg("edge_indices_loop2") = std::vector<EdgeIdx>{},
+      ReleaseGil())
+    .def("__repr__",
+         [](const Universe& u) {
+           std::ostringstream oss;
+           oss << "Universe(nr_of_atoms=" << u.getNrOfAtoms()
+               << ", nr_of_bonds=" << u.getNrOfBonds()
+               << ", nr_of_angles=" << u.getNrOfAngles()
+               << ", nr_of_dihedral_angles=" << u.getNrOfDihedralAngles()
+               << ")";
+           return oss.str();
+         })
     .def("__contains__", &Universe::containsAtom, R"pbdoc(
           Check whether a particular atom is contained in this universe.
      )pbdoc")

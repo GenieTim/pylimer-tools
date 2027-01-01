@@ -168,6 +168,56 @@ TEST_CASE("Atoms can calculate distances", "[entity][Atom][header_tests]")
         meanAtom.distanceTo(a, unitNegBox),
         Catch::Matchers::WithinAbs(meanAtom.distanceTo(b, unitNegBox), 1e-12));
     }
+
+    SECTION(
+      "Mean position wraps into [0, L]^3, [10, 20]^3, and triclinic boxes")
+    {
+      const pe::Box zeroToTen(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+      const pe::Atom a0(1, 1, 9.0, 9.5, 0.5, 0, 0, 0);
+      const pe::Atom b0(2, 1, 1.0, 0.5, 9.5, 0, 0, 0);
+      const Eigen::Vector3d mid0 = a0.meanPositionWith(b0, zeroToTen);
+      CHECK_THAT(mid0[0], Catch::Matchers::WithinAbs(0.0, 1e-12));
+      CHECK_THAT(mid0[1], Catch::Matchers::WithinAbs(0.0, 1e-12));
+      CHECK_THAT(mid0[2], Catch::Matchers::WithinAbs(0.0, 1e-12));
+
+      const pe::Box shiftedBox(10.0, 20.0, 10.0, 20.0, 10.0, 20.0);
+      const pe::Atom a1(1, 1, 19.0, 12.0, 18.0, 0, 0, 0);
+      const pe::Atom b1(2, 1, 12.0, 19.0, 11.0, 0, 0, 0);
+      const Eigen::Vector3d mid1 = a1.meanPositionWith(b1, shiftedBox);
+      for (int d = 0; d < 3; ++d) {
+        CHECK(mid1[d] >= 10.0 - 1e-12);
+        CHECK(mid1[d] < 20.0 + 1e-12);
+      }
+      CHECK_THAT(mid1[0], Catch::Matchers::WithinAbs(10.5, 1e-12));
+      CHECK_THAT(mid1[1], Catch::Matchers::WithinAbs(10.5, 1e-12));
+      CHECK_THAT(mid1[2], Catch::Matchers::WithinAbs(19.5, 1e-12));
+      const pe::Atom midAtom1(3, 1, mid1[0], mid1[1], mid1[2], 0, 0, 0);
+      CHECK_THAT(
+        midAtom1.distanceTo(a1, shiftedBox),
+        Catch::Matchers::WithinAbs(midAtom1.distanceTo(b1, shiftedBox), 1e-12));
+
+      const pe::Atom b1Unwrapped(2, 1, 12.0, 19.0, 11.0, 1, 0, 0);
+      const Eigen::Vector3d mid1Unwrapped =
+        a1.meanPositionWithUnwrapped(b1Unwrapped, shiftedBox);
+      for (int d = 0; d < 3; ++d) {
+        CHECK(mid1Unwrapped[d] >= 10.0 - 1e-12);
+        CHECK(mid1Unwrapped[d] < 20.0 + 1e-12);
+      }
+
+      const pe::Box triBox(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 3.0, -2.0, 1.5);
+      const pe::Atom ta(1, 1, 9.2, 8.8, 0.4, 0, 0, 0);
+      const pe::Atom tb(2, 1, 1.4, 1.1, 9.6, 0, 0, 0);
+      const Eigen::Vector3d tMid = ta.meanPositionWith(tb, triBox);
+      const Eigen::Vector3d tFrac = triBox.toFractional(tMid);
+      for (int d = 0; d < 3; ++d) {
+        CHECK(tFrac[d] >= -1e-12);
+        CHECK(tFrac[d] < 1.0 + 1e-12);
+      }
+      const pe::Atom tMidAtom(3, 1, tMid[0], tMid[1], tMid[2], 0, 0, 0);
+      CHECK_THAT(
+        tMidAtom.distanceTo(ta, triBox),
+        Catch::Matchers::WithinAbs(tMidAtom.distanceTo(tb, triBox), 1e-12));
+    }
   }
 }
 

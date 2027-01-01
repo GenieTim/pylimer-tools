@@ -48,7 +48,7 @@ jobs:
               - "CMakeLists.txt"
               - "tests/CMakeLists.txt"
               - "vendor/**"
-              - "setup.py"
+              - "pyproject.toml"
               - "bin/build-tests.sh"
               - "bin/config-tests-build.sh"
               - ".github/workflows/run-tests.yml"
@@ -64,14 +64,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            src/*.so
-            src/*.dylib
-            src/*.pyd
-            build
+            build-editable
             tests/build
-            ./vendor/nlopt*
-            ./vendor/cereal*
-          key: cpp-ext-${{ runner.os }}-py-3.13-${{ hashFiles('src/pylimer_tools_cpp/**', 'tests/pylimer_tools_cpp/**', 'CMakeLists.txt', 'tests/CMakeLists.txt', 'setup.py', 'vendor/**', 'requirements.txt') }}
+          key: cpp-ext-${{ runner.os }}-py-3.13-${{ hashFiles('src/pylimer_tools_cpp/**', 'tests/pylimer_tools_cpp/**', 'CMakeLists.txt', 'tests/CMakeLists.txt', 'pyproject.toml', 'vendor/**', 'requirements.txt') }}
           restore-keys: |
             cpp-ext-${{ runner.os }}-py-3.13-
 

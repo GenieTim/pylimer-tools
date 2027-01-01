@@ -3,6 +3,8 @@ import math
 import pickle
 import unittest
 
+import numpy as np
+
 from pylimer_tools_cpp import (
     BackTrackStatus,
     Box,
@@ -162,8 +164,8 @@ class TestMCUniverseGeneratorBindings(unittest.TestCase):
 
         cu_a = gen_a.get_crosslinker_universe()
         cu_b = gen_b.get_crosslinker_universe()
-        self.assertEqual(cu_a.strand_from, cu_b.strand_from)
-        self.assertEqual(cu_a.strand_to, cu_b.strand_to)
+        np.testing.assert_array_equal(cu_a.strand_from, cu_b.strand_from)
+        np.testing.assert_array_equal(cu_a.strand_to, cu_b.strand_to)
 
     def test_link_strands_to_conversion_reaches_target_with_r_lt_1(self) -> None:
         generator = MCUniverseGenerator(30.0, 30.0, 30.0)

@@ -17,57 +17,6 @@
 
 namespace pylimer_tools::utils {
 /**
- * @brief Creates a vector with n times the specified value.
- *
- * @tparam IN the type of the elements in the vector
- * @param n the number of elements to initialize
- * @param value the value to initialize with
- * @return the vector of `n` times the `value`
- */
-template<typename IN>
-static inline std::vector<IN>
-initializeWithValue(const size_t n, const IN value)
-{
-  return std::vector<IN>(n, value);
-}
-
-/**
- * @brief Gets the last element of a vector. Throws an exception if the vector
- * is empty.
- *
- * @tparam T the vector's type
- * @param v the vector to get the last element from
- * @return the last element of the vector
- */
-template<typename T>
-static inline T
-last(const std::vector<T>& v)
-{
-  if (v.empty()) {
-    throw std::runtime_error("Cannot get last element from an empty vector.");
-  }
-  return v[v.size() - 1];
-}
-
-/**
- * @brief Removes all occurrences of a specific value from a vector.
- *
- * This function uses std::erase to efficiently remove all
- * elements that match the specified value from the vector. The vector is
- * modified in place.
- *
- * @tparam T The type of elements in the vector.
- * @param vec The vector from which to remove elements.
- * @param value The value to be removed from the vector.
- */
-template<typename T>
-static inline void
-removeIfContained(std::vector<T>& vec, const T& value)
-{
-  std::erase(vec, value);
-}
-
-/**
  *  @brief Checks if a vector contains a specific value.
  *
  * This function searches for the specified value in the vector and returns
@@ -80,13 +29,10 @@ removeIfContained(std::vector<T>& vec, const T& value)
  * @return false If the value is not found in the vector.
  */
 template<typename T>
-static inline bool
+inline bool
 contains(const std::vector<T>& vec, const T& value)
 {
-  if (std::find(vec.begin(), vec.end(), value) == vec.end()) {
-    return false;
-  }
-  return true;
+  return std::ranges::contains(vec, value);
 }
 
 /**
@@ -104,7 +50,7 @@ contains(const std::vector<T>& vec, const T& value)
  * @return false If the value was already present in the vector.
  */
 template<typename T>
-static inline bool
+inline bool
 addIfNotContained(std::vector<T>& vec, const T& value)
 {
   if (!pylimer_tools::utils::contains(vec, value)) {
@@ -128,7 +74,7 @@ addIfNotContained(std::vector<T>& vec, const T& value)
  * vector is empty.
  */
 template<typename T>
-static inline T
+inline T
 max_element(const std::vector<T>& vec, const T defaultMax)
 {
   if (vec.empty()) {
@@ -155,7 +101,7 @@ max_element(const std::vector<T>& vec, const T defaultMax)
  * @throws std::invalid_argument If the value is not found in the vector.
  */
 template<typename T>
-static inline size_t
+inline size_t
 index_of(const std::vector<T>& vec, const T& val)
 {
   const typename std::vector<T>::const_iterator it =
@@ -167,77 +113,6 @@ index_of(const std::vector<T>& vec, const T& val)
 }
 
 /**
- * @brief Calculates the Euclidean norm of each segment of a vector.
- *
- * This function divides the input vector into segments of a specified size
- * and calculates the Euclidean norm (L2 norm) of each segment. The results
- * are returned as a vector of norms.
- *
- * @param vecs The input vector to be segmented and processed.
- * @param segmentSize The size of each segment. Default is 3, which is common
- *                    for 3D vectors.
- * @return std::vector<double> A vector containing the norm of each segment.
- * @throws std::invalid_argument If segmentSize is not positive or if the
- * input vector's size is not a multiple of segmentSize.
- */
-static inline std::vector<double>
-segmentwise_norm(const Eigen::Ref<const Eigen::VectorXd>& vecs,
-                 const size_t segmentSize = 3)
-{
-  INVALIDARG_EXP_IFN(segmentSize > 0, "Segmentwise requires a usable size");
-  const size_t vecSize = static_cast<size_t>(vecs.size());
-  INVALIDARG_EXP_IFN(vecSize % segmentSize == 0,
-                     "The size of the supplied vector, " +
-                       std::to_string(vecSize) +
-                       " is not a multiple of the segment size, " +
-                       std::to_string(segmentSize) + ".");
-  if (vecSize == 0) {
-    return {};
-  }
-  const Eigen::Index segIdx = static_cast<Eigen::Index>(segmentSize);
-  const Eigen::Index nSegments =
-    static_cast<Eigen::Index>(vecSize / segmentSize);
-  std::vector<double> results(static_cast<size_t>(nSegments));
-  Eigen::VectorXd::Map(results.data(), nSegments) =
-    vecs.reshaped(segIdx, nSegments).colwise().norm();
-  return results;
-}
-
-/**
- * @brief Calculates the mean Euclidean norm of all segments of a vector.
- *
- * This function divides the input vector into segments of a specified size
- * and calculates the Euclidean norm (L2 norm) of each segment. It then
- * returns the mean (average) of all segment norms.
- *
- * @param vecs The input vector to be segmented and processed.
- * @param segmentSize The size of each segment. Default is 3, which is common
- *                    for 3D vectors.
- * @return double The mean norm value across all segments.
- * @throws std::invalid_argument If segmentSize is not positive or if the
- * input vector's size is not a multiple of segmentSize.
- */
-static inline double
-segmentwise_norm_mean(const Eigen::Ref<const Eigen::VectorXd>& vecs,
-                      const size_t segmentSize = 3)
-{
-  INVALIDARG_EXP_IFN(segmentSize > 0, "Segmentwise requires a usable size");
-  const size_t vecSize = static_cast<size_t>(vecs.size());
-  INVALIDARG_EXP_IFN(vecSize % segmentSize == 0,
-                     "The size of the supplied vector, " +
-                       std::to_string(vecSize) +
-                       " is not a multiple of the segment size, " +
-                       std::to_string(segmentSize) + ".");
-  if (vecSize == 0) {
-    return 0.;
-  }
-  const Eigen::Index segIdx = static_cast<Eigen::Index>(segmentSize);
-  const Eigen::Index nSegments =
-    static_cast<Eigen::Index>(vecSize / segmentSize);
-  return vecs.reshaped(segIdx, nSegments).colwise().norm().mean();
-}
-
-/**
  * @brief Move the elements that are kept to the front, in order.
  *
  * @param data the first of the `size` elements
@@ -246,7 +121,7 @@ segmentwise_norm_mean(const Eigen::Ref<const Eigen::VectorXd>& vecs,
  * descending, unique, and all less than `size`
  */
 template<typename T>
-static inline void
+inline void
 compactKeptElements(T* const data,
                     const size_t size,
                     const std::vector<size_t>& indicesToRemove)
@@ -254,7 +129,8 @@ compactKeptElements(T* const data,
   if (indicesToRemove.empty()) {
     return;
   }
-  assert(std::ranges::is_sorted(indicesToRemove, std::greater_equal<size_t>()));
+  assert(std::ranges::adjacent_find(indicesToRemove, std::less_equal<>{}) ==
+         indicesToRemove.end());
   T* out = data + indicesToRemove.back();
   for (size_t j = indicesToRemove.size(); j-- > 0;) {
     T* const keptBegin = data + indicesToRemove[j] + 1;
@@ -270,7 +146,7 @@ compactKeptElements(T* const data,
  * @param rowToRemove
  */
 template<typename Derived>
-static inline void
+inline void
 removeRows(Eigen::PlainObjectBase<Derived>& vec,
            unsigned int rowToStartRemove,
            unsigned int nrOfRowsToRemove,
@@ -297,21 +173,6 @@ removeRows(Eigen::PlainObjectBase<Derived>& vec,
 }
 
 /**
- * @brief Remove a row from an Eigen vector
- *
- * @param vec
- * @param rowToRemove
- */
-template<typename Derived>
-static inline void
-removeRow(Eigen::PlainObjectBase<Derived>& vec,
-          unsigned int rowToRemove,
-          bool noResize = false)
-{
-  removeRows(vec, rowToRemove, 1, noResize);
-}
-
-/**
  * @brief Remove multiple sequential rows from an Eigen vector based on
  * indices
  *
@@ -321,7 +182,7 @@ removeRow(Eigen::PlainObjectBase<Derived>& vec,
  * @param isUnique whether the indices are unique or not
  */
 template<typename Derived>
-static inline void
+inline void
 removeRows(Eigen::PlainObjectBase<Derived>& vec,
            std::vector<size_t>& indicesToRemove,
            bool isSorted = false,
@@ -362,7 +223,7 @@ removeRows(Eigen::PlainObjectBase<Derived>& vec,
  * @param isUnique whether the indices are unique or not
  */
 template<typename T>
-static inline void
+inline void
 removeRows(std::vector<T>& vec,
            std::vector<size_t>& indicesToRemove,
            const bool isSorted = false,
@@ -393,7 +254,7 @@ removeRows(std::vector<T>& vec,
   vec.resize(vec.size() - indicesToRemove.size());
 }
 
-static inline std::vector<long int>
+inline std::vector<long int>
 getMappingForRenumbering(const std::vector<size_t>& removedValues,
                          const size_t nRemovableValues)
 {
@@ -436,7 +297,7 @@ getMappingForRenumbering(const std::vector<size_t>& removedValues,
  * it is one of the removed values
  */
 template<typename T>
-static inline T
+inline T
 renumberedValue(const T value, const std::vector<long int>& newMapping)
 {
   INVALIDINDEX_EXP_IFN(value >= static_cast<T>(0) &&
@@ -460,7 +321,7 @@ renumberedValue(const T value, const std::vector<long int>& newMapping)
  * @param newMapping the mapping from getMappingForRenumbering()
  * @throws std::out_of_range see renumberedValue()
  */
-static inline void
+inline void
 renumberWithMapping(std::vector<std::vector<size_t>>& v,
                     const std::vector<long int>& newMapping)
 {
@@ -479,7 +340,7 @@ template<typename VecType>
     v.size();
     v[idx] = static_cast<typename VecType::Scalar>(0);
   }
-static inline void
+inline void
 renumberWithMapping(VecType& v, const std::vector<long int>& newMapping)
 {
   for (size_t i = 0; i < static_cast<size_t>(v.size()); ++i) {
@@ -490,7 +351,7 @@ renumberWithMapping(VecType& v, const std::vector<long int>& newMapping)
 
 // For std::vector types
 template<typename T>
-static inline void
+inline void
 renumberWithMapping(std::vector<T>& v, const std::vector<long int>& newMapping)
 {
   for (T& value : v) {
@@ -510,7 +371,7 @@ renumberWithMapping(std::vector<T>& v, const std::vector<long int>& newMapping)
  * @note The order of elements in the current vector remains unchanged.
  */
 template<typename T>
-static inline void
+inline void
 append(std::vector<T>& v,
        const std::vector<T>& other,
        const int startOffset = 0,
@@ -542,7 +403,7 @@ append(std::vector<T>& v,
  * @note The order of elements in the current vector remains unchanged.
  */
 template<typename T>
-static inline void
+inline void
 append_inverse(std::vector<T>& v,
                const std::vector<T>& other,
                const int startOffset = 0,
@@ -571,7 +432,7 @@ append_inverse(std::vector<T>& v,
  * @param other The vector from which to prepend elements.
  */
 template<typename T>
-static inline void
+inline void
 prepend(std::vector<T>& v,
         const std::vector<T>& other,
         const int startOffset = 0,
@@ -602,7 +463,7 @@ prepend(std::vector<T>& v,
  * @param other The vector from which to prepend elements.
  */
 template<typename T>
-static inline void
+inline void
 prepend_inverse(std::vector<T>& v,
                 const std::vector<T>& other,
                 const int startOffset = 0,
@@ -621,7 +482,7 @@ prepend_inverse(std::vector<T>& v,
 }
 
 template<typename T>
-static inline void
+inline void
 sort_remove_duplicates(std::vector<T>& v)
 {
   std::ranges::sort(v);
@@ -644,7 +505,7 @@ sort_remove_duplicates(std::vector<T>& v)
  * of the vector if not found or if start is beyond the end.
  */
 template<typename T>
-static inline size_t
+inline size_t
 first_occuring_index(const std::vector<T>& v, const T value, size_t start = 0)
 {
   if (start >= v.size()) {
@@ -668,39 +529,7 @@ first_occuring_index(const std::vector<T>& v, const T value, size_t start = 0)
 }
 
 template<typename IN>
-static inline std::vector<IN>
-interleave(const std::vector<IN>& in1, const std::vector<IN>& in2)
-{
-  size_t size = in1.size();
-  INVALIDARG_EXP_IFN(size == in2.size(),
-                     "Can only interleave vectors of the same size, got " +
-                       std::to_string(size) + " and " +
-                       std::to_string(in2.size()) + ".");
-  std::vector<IN> out;
-  out.reserve(2 * size);
-  // interleave until at least one container is done
-  for (size_t i = 0; i < size; ++i) {
-    out.push_back(in1[i]);
-    out.push_back(in2[i]);
-  }
-
-  return out; // both done
-}
-
-template<typename IN>
-static inline bool
-vector_has_duplicates(const std::vector<IN>& vec)
-{
-  std::vector<IN> vecSorted;
-  vecSorted.reserve(vec.size());
-  std::copy(vec.begin(), vec.end(), std::back_inserter(vecSorted));
-  std::sort(vecSorted.begin(), vecSorted.end());
-  return std::adjacent_find(vecSorted.begin(), vecSorted.end()) !=
-         vecSorted.end();
-}
-
-template<typename IN>
-static inline bool
+inline bool
 vector_approx_equal(const IN& v1,
                     const IN& v2,
                     const double absEps = 1e-12,
@@ -719,42 +548,5 @@ vector_approx_equal(const IN& v1,
     }
   }
   return true;
-}
-
-template<typename IN>
-static inline bool
-vector_approx_rel_equal(const IN& v1,
-                        const IN& v2,
-                        const double eps = 1e-12,
-                        const bool echo = false)
-{
-  if (v1.size() != v2.size()) {
-    return false;
-  }
-  for (decltype(v1.size()) i = 0; i < v1.size(); ++i) {
-    if (!APPROX_REL_EQUAL(v1[i], v2[i], eps)) {
-      if (echo) {
-        std::cout << "Detected unequality: v1[" << i << "] = " << v1[i]
-                  << ", v2[" << i << "] = " << v2[i] << std::endl;
-      }
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * @brief Add an element to a (assumed) sorted vector where it belongs
- *
- * @tparam IN the vector's template parameter
- * @param vec the vector to add the element to
- * @param value the element to add
- */
-template<typename IN>
-static inline void
-addToSorted(std::vector<IN>& vec, IN value)
-{
-  auto it = std::upper_bound(vec.begin(), vec.end(), value);
-  vec.insert(it, value);
 }
 }

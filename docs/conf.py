@@ -115,12 +115,7 @@ llms_txt_exclude = ["*sg_execution_times*"]
 # opengraph settings
 ogp_site_url = "https://genietim.github.io/pylimer-tools"
 ogp_custom_meta_tags = (
-    '<link rel="icon" type="image/png" href="/_static/favicon/favicon-96x96.png" sizes="96x96" />',
-    '<link rel="icon" type="image/svg+xml" href="/_static/favicon/favicon.svg" />',
-    '<link rel="shortcut icon" href="/_static/favicon/favicon.ico" />',
-    '<link rel="apple-touch-icon" sizes="180x180" href="/_static/favicon/apple-touch-icon.png" />',
     '<meta name="apple-mobile-web-app-title" content="pylimer-tools" />',
-    '<link rel="manifest" href="/_static/favicon/site.webmanifest" />',
 )
 
 # sphinx-gallery settings
@@ -152,9 +147,6 @@ numpydoc_show_class_members = False
 # Enable autosummary
 autosummary_generate = True
 autoclass_content = "both"
-
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ["_templates"]
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -218,7 +210,7 @@ html_short_title = f"{project}"
 # The name of an image file (within the static path) to use as favicon of the
 # docs.  This file should be a Windows icon file (.ico) being 16x16 or 32x32
 # pixels large.
-# html_favicon = None
+html_favicon = "_static/favicon/favicon.svg"
 
 # If false, no module index is generated.
 html_domain_indices = True
@@ -283,3 +275,22 @@ latex_elements = {
 
 # If false, no module index is generated.
 # latex_domain_indices = True
+
+
+def _add_relative_favicon_links(app, pagename, templatename, context, doctree):
+    """Inject page-relative favicon and web manifest links for subpath hosting."""
+    pathto = context.get("pathto")
+    if pathto is None:
+        return
+    links = (
+        f'<link rel="icon" type="image/png" href="{pathto("_static/favicon/favicon-96x96.png", 1)}" sizes="96x96" />',
+        f'<link rel="shortcut icon" href="{pathto("_static/favicon/favicon.ico", 1)}" />',
+        f'<link rel="apple-touch-icon" sizes="180x180" href="{pathto("_static/favicon/apple-touch-icon.png", 1)}" />',
+        f'<link rel="manifest" href="{pathto("_static/favicon/site.webmanifest", 1)}" />',
+    )
+    existing = context.get("metatags", "")
+    context["metatags"] = existing + "\n".join(links)
+
+
+def setup(app):
+    app.connect("html-page-context", _add_relative_favicon_links)

@@ -36,50 +36,7 @@ operator==(const Eigen::DenseBase<Derived>& eigenVec,
   return std::ranges::equal(eigenVec, stdVec);
 }
 
-template<typename Derived>
-typename Derived::Scalar
-median(const Eigen::DenseBase<Derived>& d)
-{
-  if (d.size() == 0) {
-    throw std::invalid_argument(
-      "Cannot compute median of empty Eigen expression.");
-  }
-  typename Derived::PlainObject copy = d.eval();
-  auto r = copy.reshaped();
-  const Eigen::Index n = r.size();
-  const Eigen::Index mid = n / 2;
-  std::nth_element(r.begin(), r.begin() + mid, r.end());
-  if (n % 2 != 0) {
-    return r(mid);
-  } else {
-    typename decltype(r)::iterator max_it =
-      std::max_element(r.begin(), r.begin() + mid);
-    return (*max_it + r(mid)) * 0.5;
-  }
-}
-
-static inline bool
-isSelfAdjoint(const SparseMatrix<double>& mat, const double tol = 1e-9)
-{
-  if (mat.rows() != mat.cols())
-    return false; // Must be square
-
-  for (Eigen::Index k = 0; k < mat.outerSize(); ++k) {
-    for (Eigen::SparseMatrix<double>::InnerIterator it(mat, k); it; ++it) {
-      const Eigen::Index row = it.row();
-      const Eigen::Index col = it.col();
-      const double value = it.value();
-
-      // Check symmetry within tolerance
-      if (std::abs(value - mat.coeff(col, row)) > tol) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-}
+} // namespace Eigen
 
 #ifdef OPENMP_FOUND
 #pragma omp declare reduction(+ : Eigen::VectorXd : omp_out =                  \

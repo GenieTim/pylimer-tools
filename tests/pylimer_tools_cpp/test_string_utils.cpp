@@ -334,9 +334,6 @@ TEST_CASE("appendDoubleGeneral formats like printf %g and round-trips",
 TEST_CASE("String utility functions work", "[utils][StringUtil]")
 {
   REQUIRE(pu::to_string("test") == "test");
-  REQUIRE(pu::isUpper("TEST"));
-  REQUIRE_FALSE(pu::isUpper("TeST"));
-  REQUIRE_FALSE(pu::isUpper(""));
   REQUIRE(pu::contains("TEST", "ES"));
   REQUIRE_FALSE(pu::contains("TEST", "es"));
   REQUIRE(pu::trim("  test ") == "test");
@@ -345,9 +342,7 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   REQUIRE(pu::truncateAtFirst("1 2 # a # b", "#") == "1 2 ");
   REQUIRE(pu::truncateAtFirst("test", "_") == "test");
   // REQUIRE(pu::lstrip("__test__", "_") == "test__");
-  REQUIRE(pu::startsWith("test", "te"));
-  REQUIRE_FALSE(pu::startsWith("test", "es"));
-  SECTION("trimLineOmitComment")
+  SECTION("trimLineOmitCommentView")
   {
     const auto [input, expected] = GENERATE(table<const char*, const char*>(
       { { "  test  ", "test  " },
@@ -355,13 +350,8 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
         { "  ITEM: TIMESTEP\r\n", "ITEM: TIMESTEP" },
         { "#  test  ", "" } }));
     CAPTURE(input, expected);
-    REQUIRE(pu::trimLineOmitComment(std::string(input)) == expected);
-    REQUIRE(pu::trimLineOmitComment(input) == expected);
+    REQUIRE(pu::trimLineOmitCommentView(input) == expected);
   }
-  const std::string vecStr = pu::to_string(Eigen::Vector3d(1.0, 2.0, 3.0));
-  CHECK(vecStr.find("1.0") != std::string::npos);
-  CHECK(vecStr.find("2.0") != std::string::npos);
-  CHECK(vecStr.find("3.0") != std::string::npos);
   CHECK(pu::to_string(std::make_pair(1, 2)) == "(1, 2)");
   CHECK(pu::to_string(std::make_pair(std::string("a"), std::string("b"))) ==
         "(a, b)");
@@ -369,10 +359,6 @@ TEST_CASE("String utility functions work", "[utils][StringUtil]")
   CHECK(pu::join(intVec.begin(), intVec.end(), std::string(", ")) == "1, 2, 3");
   const std::vector<std::string> strVec = { "x", "y" };
   CHECK(pu::join(strVec.begin(), strVec.end(), std::string("-")) == "x-y");
-  const std::chrono::milliseconds dur =
-    std::chrono::hours(1) + std::chrono::minutes(2) + std::chrono::seconds(3) +
-    std::chrono::milliseconds(45);
-  CHECK(pu::duration_to_string(dur) == "1:02:03.045");
 }
 
 TEST_CASE("parseNumericToken handles integer limits and leading characters",

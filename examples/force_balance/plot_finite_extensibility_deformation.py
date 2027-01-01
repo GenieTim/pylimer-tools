@@ -139,14 +139,14 @@ for label, evaluator, cfg in (
     (
         "SoftenedLangevin (Python)",
         SoftenedLangevinForceEvaluator(
-            l=l_kuhn,
+            kuhn_length=l_kuhn,
             x_c=0.88,
             regularization_mode=RegularizationMode.BOUNDED_SATURATION,
         ),
         nl_cfg,
     ),
 ):
-    sim = pt.MEHPSimulator(demo_net, evaluator, False)
+    sim = pt.MEHPSimulator(demo_net, evaluator, is_2d=False)
     sim.run(cfg)
     sim_def = copy.copy(sim)
     sim_def.deform_to(def_box)

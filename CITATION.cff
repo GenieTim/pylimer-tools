@@ -19,10 +19,10 @@ repository-code: 'https://github.com/GenieTim/pylimer-tools'
 url: 'https://genietim.github.io/pylimer-tools/'
 abstract: >-
   pylimer-tools is a collection of utility python functions
-  for handling handling bead-spring polymers in Python.
+  for handling bead-spring polymers in Python.
 
 
-  This toolbox provides an Monte Carlo (MC) structure
+  This toolbox provides a Monte Carlo (MC) structure
   generator, 
 
   simulation methods for Dissipative Particle Dynamics (DPD)
@@ -50,11 +50,17 @@ preferred-citation:
     authors:
       - family-names: Bernhard
         given-names: Tim
-      - family-names: Gusev
-        given-names: Andrei A.
       - family-names: Schwarz
         given-names: Fabian
+      - family-names: Gusev
+        given-names: Andrei A.
     title: "pylimer-tools: A Python Package for Generating and Analyzing Bead-Spring Polymer Networks"
+    journal: Journal of Open Research Software
+    volume: 13
+    issue: 1
+    year: 2025
+    month: 12
+    issn: 2049-9647
     doi: 10.5334/jors.609
 
 references:
@@ -106,7 +112,7 @@ references:
       - family-names: Ramirez
         given-names: Jorge
       - family-names: Sukumaran
-        given-names: Satihish K.
+        given-names: Sathish K.
       - family-names: Vorselaars
         given-names: Bart
       - family-names: Likhtman
@@ -122,7 +128,7 @@ references:
         given-names: Jurek
       - family-names: Fleck
         given-names: Frank
-      - family-names: Karimini-Varzaneh
+      - family-names: Karimi-Varzaneh
         given-names: Hossein Ali
       - family-names: Müller-Plathe
         given-names: Florian
@@ -130,3 +136,95 @@ references:
     type: article
     doi: 10.1021/acs.macromol.1c00567
     scope: Cite this paper if you use our DPD simulator with slip-springs
+  - authors:
+      - family-names: Bernhard
+        given-names: Tim
+      - family-names: Gusev
+        given-names: Andrei A.
+    title: >-
+      Phantom Force Balance Procedure for Predicting the Modulus of Entangled
+      Polymer Networks
+    type: article
+    journal: ACS Polymers Au
+    year: 2025
+    doi: 10.1021/acspolymersau.5c00036
+    scope: >-
+      Cite this paper if you use the phantom force balance procedure with
+      entanglements in pylimer-tools
+  - authors:
+      - family-names: Groot
+        given-names: Robert D.
+      - family-names: Warren
+        given-names: Patrick B.
+    title: >-
+      Dissipative Particle Dynamics: Bridging the Gap between Atomistic and
+      Mesoscopic Simulation
+    type: article
+    journal: The Journal of Chemical Physics
+    volume: 107
+    issue: 11
+    start: 4423
+    end: 4435
+    year: 1997
+    doi: 10.1063/1.474784
+    scope: Cite this paper if you use the DPD simulator
+  - authors:
+      - family-names: Langeloth
+        given-names: Michael
+      - family-names: Masubuchi
+        given-names: Yuichi
+      - family-names: Böhm
+        given-names: Michael C.
+      - family-names: Müller-Plathe
+        given-names: Florian
+    title: >-
+      Recovering the Reptation Dynamics of Polymer Melts in Dissipative Particle
+      Dynamics Simulations via Slip-Springs
+    type: article
+    journal: The Journal of Chemical Physics
+    volume: 138
+    issue: 10
+    year: 2013
+    month: 3
+    doi: 10.1063/1.4794156
+    scope: Cite this paper if you use slip-springs in the DPD simulator
+  - authors:
+      - family-names: Nikunen
+        given-names: Petri
+      - family-names: Vattulainen
+        given-names: Ilpo
+      - family-names: Karttunen
+        given-names: Mikko
+    title: >-
+      Reptational Dynamics in Dissipative Particle Dynamics Simulations of
+      Polymer Melts
+    type: article
+    journal: Physical Review E
+    volume: 75
+    issue: 3
+    year: 2007
+    doi: 10.1103/PhysRevE.75.036713
+    scope: Cite this paper if you use the DPD simulator for polymer melts
+  - authors:
+      - family-names: Masubuchi
+        given-names: Yuichi
+      - family-names: Langeloth
+        given-names: Michael
+      - family-names: Böhm
+        given-names: Michael C.
+      - family-names: Inoue
+        given-names: Tadashi
+      - family-names: Müller-Plathe
+        given-names: Florian
+    title: >-
+      A Multichain Slip-Spring Dissipative Particle Dynamics Simulation Method
+      for Entangled Polymer Solutions
+    type: article
+    journal: Macromolecules
+    volume: 49
+    issue: 23
+    start: 9186
+    end: 9191
+    year: 2016
+    doi: 10.1021/acs.macromol.6b01971
+    scope: Cite this paper if you use the multichain slip-spring DPD method

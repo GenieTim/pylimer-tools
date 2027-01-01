@@ -43,10 +43,21 @@ function(get_version_from_script VERSION_VAR)
     endif()
 endfunction()
 
-# macOS: require >= 13.3, the first release whose libc++ ships floating-point
-# std::to_chars (must be set before project()). Overridable by the user.
+# macOS: require >= 14.0 for C++23 / libc++ support (must be set before project()).
+# Overridable by the user.
 if (APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Minimum macOS deployment target")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum macOS deployment target")
+endif ()
+
+# Use vcpkg if VCPKG_ROOT is set (must be set before project()), e.g., for zlib and
+# zstd on Windows. Another toolchain takes precedence.
+if (DEFINED ENV{VCPKG_ROOT} AND NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED ENV{CMAKE_TOOLCHAIN_FILE})
+    cmake_path(SET _pylimer_vcpkg_toolchain "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+    if (EXISTS "${_pylimer_vcpkg_toolchain}")
+        set(CMAKE_TOOLCHAIN_FILE "${_pylimer_vcpkg_toolchain}" CACHE FILEPATH "The CMake toolchain file")
+    else ()
+        message(WARNING "VCPKG_ROOT is set, but ${_pylimer_vcpkg_toolchain} does not exist.")
+    endif ()
 endif ()
 
 # Project definition
@@ -62,7 +73,7 @@ if (APPLE)
 endif ()
 
 # Global project configuration
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)  # Disable compiler-specific extensions
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # For clang-tidy and other tools
@@ -95,7 +106,7 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
 # Detect if building with Pyodide BEFORE including vendor/ so vendor CMake
-# modules (myCompilerDefaultFlags, vendorForwardArgs) see BUILDING_WITH_PYODIDE.
+# modules (e.g. myCompilerDefaultFlags) see BUILDING_WITH_PYODIDE.
 if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten" OR
     CMAKE_C_COMPILER MATCHES "pyodide" OR
     CMAKE_CXX_COMPILER MATCHES "pyodide" OR
@@ -171,9 +182,19 @@ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/vendor/pybind11)
 # Add main library target
 add_subdirectory(src/pylimer_tools_cpp)
 
+# Build the tests in debug builds by default. An explicit BUILD_TESTING takes
+# precedence; pyproject.toml disables them for all build types.
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(_pylimer_build_testing_default ON)
+else ()
+    set(_pylimer_build_testing_default OFF)
+endif ()
+option(BUILD_TESTING "Build the C++ tests" ${_pylimer_build_testing_default})
+
 # Add tests unless disabled for Pyodide cross build (tests depend on full libc++)
 # Also check if tests directory exists (it's excluded from pip distribution)
-if (NOT BUILDING_WITH_PYODIDE AND (BUILD_TESTING OR CMAKE_BUILD_TYPE STREQUAL "Debug") AND EXISTS ${CMAKE_CURRENT_LIST_DIR}/tests)
+if (BUILD_TESTING AND NOT BUILDING_WITH_PYODIDE AND EXISTS ${CMAKE_CURRENT_LIST_DIR}/tests)
+    enable_testing()  # here, too, for ctest to find the tests from the build directory
     add_subdirectory(tests)
 endif ()
 
@@ -223,9 +244,6 @@ target_include_directories(pylimer_tools_cpp
 add_dependencies(pylimer_tools_cpp pylimer_tools)
 if (TARGET nlopt)
     add_dependencies(pylimer_tools_cpp nlopt)
-endif ()
-if (TARGET cerealLib)
-    add_dependencies(pylimer_tools_cpp cerealLib)
 endif ()
 if (TARGET Spectra)
     add_dependencies(pylimer_tools_cpp Spectra)

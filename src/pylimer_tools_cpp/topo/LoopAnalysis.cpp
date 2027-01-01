@@ -5,6 +5,7 @@
 #include "../entities/UniverseState.h"
 #include "../utils/utilityMacros.h"
 #include "CycleFinder.h"
+#include "FanIntersection.h"
 #include "TopologyCalc.h"
 
 #include <algorithm>
@@ -12,7 +13,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
+#include <map>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -436,189 +438,176 @@ findLoopEntanglements(
     rayMax = rayMax.cwiseMax(rayPts[j] + raySegs[j]);
   }
 
-  const double shiftMag =
-    std::max(1e-5 * 0.5 * (diskMax - diskMin).norm(), 1e-5);
+  const double shiftMag = computeFanShiftMag(diskMin, diskMax);
   const double pad = 2.0 * shiftMag + 1e-6;
-  const Eigen::Vector3d diffMin = (diskMin - rayMax).array() - pad;
-  const Eigen::Vector3d diffMax = (diskMax - rayMin).array() + pad;
-  const Eigen::Vector3d diffCenter = 0.5 * (diffMin + diffMax);
-  const Eigen::Vector3d diffHalf = 0.5 * (diffMax - diffMin);
 
   const Eigen::Matrix3d& H = box.getCellMatrix();
   const Eigen::Matrix3d& HInv = box.getInverseCellMatrix();
-  const Eigen::Vector3d fracCenter = HInv * diffCenter;
-  const Eigen::Vector3d fracHalf = HInv.cwiseAbs() * diffHalf;
+  const Eigen::Matrix3d absHInv = HInv.cwiseAbs();
+  const PeriodicShiftRange shiftRange = computePeriodicShiftRange(
+    diskMin, diskMax, rayMin, rayMax, HInv, absHInv, pad);
 
-  const long int nxMin =
-    static_cast<long int>(std::floor(fracCenter[0] - fracHalf[0] - 1e-6));
-  const long int nxMax =
-    static_cast<long int>(std::ceil(fracCenter[0] + fracHalf[0] + 1e-6));
-  const long int nyMin =
-    static_cast<long int>(std::floor(fracCenter[1] - fracHalf[1] - 1e-6));
-  const long int nyMax =
-    static_cast<long int>(std::ceil(fracCenter[1] + fracHalf[1] + 1e-6));
-  const long int nzMin =
-    static_cast<long int>(std::floor(fracCenter[2] - fracHalf[2] - 1e-6));
-  const long int nzMax =
-    static_cast<long int>(std::ceil(fracCenter[2] + fracHalf[2] + 1e-6));
+  using ShiftTriple = std::tuple<long int, long int, long int>;
+  // All images of a periodic loop shifted by multiples of its net lattice
+  // vector are part of the same infinite contour: their intersections with the
+  // disk must be summed. For closed loops, dNet is zero, and every shift is a
+  // class of its own.
+  const Eigen::Vector3d dNetD = HInv * (swapped ? net1 : net2);
+  Eigen::Matrix<long int, 3, 1> dNet(
+    std::llround(dNetD[0]), std::llround(dNetD[1]), std::llround(dNetD[2]));
+  Eigen::Index dNetPivot = 0;
+  const bool rayIsPeriodic = dNet.cwiseAbs().maxCoeff(&dNetPivot) > 0;
+  if (dNet[dNetPivot] < 0) {
+    dNet = -dNet;
+  }
 
-  const std::array<Eigen::Vector3d, 5>& apexDirs = getFanApexPerturbationDirs();
+  auto floorDiv = [](const long int a, const long int b) -> long int {
+    // Assumes b > 0
+    const long int q = a / b;
+    const long int r = a % b;
+    return (r < 0) ? (q - 1) : q;
+  };
 
-  for (long int nx = nxMin; nx <= nxMax; ++nx) {
-    for (long int ny = nyMin; ny <= nyMax; ++ny) {
-      for (long int nz = nzMin; nz <= nzMax; ++nz) {
+  // The loops may be unwrapped from different periodic images, i.e., a shared
+  // vertex does not necessarily coincide for a shift of zero
+  auto isSharedVertex = [&](const size_t diskIdx,
+                            const size_t rayIdx,
+                            const Eigen::Vector3d& rayPosition) -> bool {
+    return diskVerts[diskIdx] == rayVerts[rayIdx] &&
+           isSameLatticeImage(HInv, rayPosition - diskPts[diskIdx]);
+  };
+
+  auto emitClassHits = [&](const std::vector<Eigen::Vector3d>& shifts) {
+    const FanEvalResult<RawLoopHit> eval =
+      evaluateFanWithPerturbations<RawLoopHit>(
+        diskCentroid,
+        shiftMag,
+        [&](const Eigen::Vector3d& apex,
+            std::vector<RawLoopHit>& hits,
+            int& netLk,
+            size_t& unsignedCount,
+            size_t& grazeCount) {
+          for (const Eigen::Vector3d& shiftVec : shifts) {
+            for (size_t i = 0; i < nDisk; ++i) {
+              const size_t iPrev = (i == 0) ? (nDisk - 1) : (i - 1);
+              const Eigen::Vector3d& v0 = diskPts[iPrev];
+              const Eigen::Vector3d& v1 = diskPts[i];
+              const Eigen::Vector3d triMin = apex.cwiseMin(v0).cwiseMin(v1);
+              const Eigen::Vector3d triMax = apex.cwiseMax(v0).cwiseMax(v1);
+
+              for (size_t j = 0; j < nRay; ++j) {
+                const size_t jPrev = (j == 0) ? (nRay - 1) : (j - 1);
+                const Eigen::Vector3d segStart = rayPts[jPrev] + shiftVec;
+                const Eigen::Vector3d segEnd = segStart + raySegs[jPrev];
+                if (isSharedVertex(iPrev, jPrev, segStart) ||
+                    isSharedVertex(iPrev, j, segEnd) ||
+                    isSharedVertex(i, jPrev, segStart) ||
+                    isSharedVertex(i, j, segEnd)) {
+                  continue;
+                }
+                Eigen::Vector3d intersectionPt = Eigen::Vector3d::Zero();
+                int sign = 0;
+                bool grazed = false;
+                if (evaluateFanTriangleVsSegment(apex,
+                                                 v0,
+                                                 v1,
+                                                 segStart,
+                                                 segEnd,
+                                                 triMin,
+                                                 triMax,
+                                                 intersectionPt,
+                                                 sign,
+                                                 grazed)) {
+                  const Eigen::Vector3d triNormal =
+                    (v0 - apex).cross(v1 - apex);
+                  const double signedDot = triNormal.dot(segEnd - segStart);
+                  hits.push_back(RawLoopHit{
+                    i, iPrev, j, jPrev, intersectionPt, sign, signedDot });
+                  netLk += sign;
+                  unsignedCount += 1;
+                }
+                if (grazed) {
+                  grazeCount += 1;
+                }
+              }
+            }
+          }
+        });
+
+    if (eval.netLk == 0) {
+      return;
+    }
+
+    const std::vector<RawLoopHit> majorityHits = cancelOppositeSignHits(
+      eval.hits,
+      eval.netLk,
+      [](const RawLoopHit& hit) -> const Eigen::Vector3d& {
+        return hit.intersectionPoint;
+      },
+      [](const RawLoopHit& hit) { return hit.sign; });
+
+    for (const RawLoopHit& hit : majorityHits) {
+      LoopIntersectionInfo info;
+      info.involvedAtoms.reserve(4);
+      if (!swapped) {
+        info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskPrevIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayPrevIdx]));
+        info.edge1 = diskEdges.empty()
+                       ? -1L
+                       : static_cast<long int>(diskEdges[hit.diskPrevIdx]);
+        info.edge2 = rayEdges.empty()
+                       ? -1L
+                       : static_cast<long int>(rayEdges[hit.rayPrevIdx]);
+      } else {
+        info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayPrevIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskIdx]));
+        info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskPrevIdx]));
+        info.edge1 = rayEdges.empty()
+                       ? -1L
+                       : static_cast<long int>(rayEdges[hit.rayPrevIdx]);
+        info.edge2 = diskEdges.empty()
+                       ? -1L
+                       : static_cast<long int>(diskEdges[hit.diskPrevIdx]);
+      }
+      Eigen::Vector3d wrappedPt = hit.intersectionPoint;
+      box.wrapPosition(wrappedPt);
+      info.intersectionPoint = wrappedPt;
+      info.direction = hit.signedDot;
+      results.push_back(std::move(info));
+    }
+  };
+
+  std::map<ShiftTriple, std::vector<Eigen::Vector3d>> shiftClasses;
+  for (long int nx = shiftRange.nxMin; nx <= shiftRange.nxMax; ++nx) {
+    for (long int ny = shiftRange.nyMin; ny <= shiftRange.nyMax; ++ny) {
+      for (long int nz = shiftRange.nzMin; nz <= shiftRange.nzMax; ++nz) {
         const Eigen::Vector3d shiftVec =
           H * Eigen::Vector3d(static_cast<double>(nx),
                               static_cast<double>(ny),
                               static_cast<double>(nz));
-        if ((diskMax.array() + pad < (rayMin + shiftVec).array()).any() ||
-            ((rayMax + shiftVec).array() + pad < diskMin.array()).any()) {
+        if (!aabbOverlaps(
+              diskMin, diskMax, rayMin + shiftVec, rayMax + shiftVec, pad)) {
           continue;
         }
-
-        std::vector<RawLoopHit> bestHits;
-        int bestNetLk = 0;
-        size_t bestGrazeCount = std::numeric_limits<size_t>::max();
-
-        for (size_t attempt = 0; attempt < apexDirs.size(); ++attempt) {
-          const Eigen::Vector3d apex =
-            diskCentroid + shiftMag * apexDirs[attempt];
-          std::vector<RawLoopHit> hits;
-          int netLk = 0;
-          size_t grazeCount = 0;
-
-          for (size_t i = 0; i < nDisk; ++i) {
-            const size_t iPrev = (i == 0) ? (nDisk - 1) : (i - 1);
-            const Eigen::Vector3d& v0 = diskPts[iPrev];
-            const Eigen::Vector3d& v1 = diskPts[i];
-            const Eigen::Vector3d triMin = apex.cwiseMin(v0).cwiseMin(v1);
-            const Eigen::Vector3d triMax = apex.cwiseMax(v0).cwiseMax(v1);
-
-            for (size_t j = 0; j < nRay; ++j) {
-              const size_t jPrev = (j == 0) ? (nRay - 1) : (j - 1);
-              if (nx == 0 && ny == 0 && nz == 0 &&
-                  (diskVerts[iPrev] == rayVerts[jPrev] ||
-                   diskVerts[iPrev] == rayVerts[j] ||
-                   diskVerts[i] == rayVerts[jPrev] ||
-                   diskVerts[i] == rayVerts[j])) {
-                continue;
-              }
-              const Eigen::Vector3d segStart = rayPts[jPrev] + shiftVec;
-              const Eigen::Vector3d segEnd = segStart + raySegs[jPrev];
-              const Eigen::Vector3d segMin = segStart.cwiseMin(segEnd);
-              const Eigen::Vector3d segMax = segStart.cwiseMax(segEnd);
-              if ((triMax.array() + 1e-6 < segMin.array()).any() ||
-                  (segMax.array() + 1e-6 < triMin.array()).any()) {
-                continue;
-              }
-
-              Eigen::Vector3d intersectionPt = Eigen::Vector3d::Zero();
-              int sign = 0;
-              bool grazed = false;
-              if (segmentIntersectsTriangleSigned(segStart,
-                                                  segEnd,
-                                                  apex,
-                                                  v0,
-                                                  v1,
-                                                  intersectionPt,
-                                                  sign,
-                                                  grazed)) {
-                const Eigen::Vector3d triNormal = (v0 - apex).cross(v1 - apex);
-                const double signedDot = triNormal.dot(segEnd - segStart);
-                hits.push_back(RawLoopHit{
-                  i, iPrev, j, jPrev, intersectionPt, sign, signedDot });
-                netLk += sign;
-              }
-              if (grazed) {
-                grazeCount += 1;
-              }
-            }
-          }
-
-          if (grazeCount == 0) {
-            bestHits = std::move(hits);
-            bestNetLk = netLk;
-            break;
-          }
-          if (grazeCount < bestGrazeCount) {
-            bestGrazeCount = grazeCount;
-            bestHits = std::move(hits);
-            bestNetLk = netLk;
-          }
-        }
-
-        if (bestNetLk == 0) {
-          continue;
-        }
-
-        const int targetSign = (bestNetLk > 0) ? 1 : -1;
-        std::vector<RawLoopHit> majorityHits;
-        std::vector<RawLoopHit> minorityHits;
-        for (const RawLoopHit& hit : bestHits) {
-          if (hit.sign == targetSign) {
-            majorityHits.push_back(hit);
-          } else {
-            minorityHits.push_back(hit);
-          }
-        }
-
-        for (const RawLoopHit& minHit : minorityHits) {
-          if (majorityHits.empty()) {
-            break;
-          }
-          size_t closestIdx = 0;
-          double closestDistSq = std::numeric_limits<double>::infinity();
-          for (size_t k = 0; k < majorityHits.size(); ++k) {
-            const double dSq =
-              (majorityHits[k].intersectionPoint - minHit.intersectionPoint)
-                .squaredNorm();
-            if (dSq < closestDistSq) {
-              closestDistSq = dSq;
-              closestIdx = k;
-            }
-          }
-          majorityHits.erase(majorityHits.begin() +
-                             static_cast<std::ptrdiff_t>(closestIdx));
-        }
-
-        for (const RawLoopHit& hit : majorityHits) {
-          LoopIntersectionInfo info;
-          info.involvedAtoms.reserve(4);
-          if (!swapped) {
-            info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskIdx]));
-            info.involvedAtoms.push_back(
-              atoms.getAtom(diskVerts[hit.diskPrevIdx]));
-            info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayIdx]));
-            info.involvedAtoms.push_back(
-              atoms.getAtom(rayVerts[hit.rayPrevIdx]));
-            info.edge1 = diskEdges.empty()
-                           ? -1L
-                           : static_cast<long int>(diskEdges[hit.diskPrevIdx]);
-            info.edge2 = rayEdges.empty()
-                           ? -1L
-                           : static_cast<long int>(rayEdges[hit.rayPrevIdx]);
-          } else {
-            info.involvedAtoms.push_back(atoms.getAtom(rayVerts[hit.rayIdx]));
-            info.involvedAtoms.push_back(
-              atoms.getAtom(rayVerts[hit.rayPrevIdx]));
-            info.involvedAtoms.push_back(atoms.getAtom(diskVerts[hit.diskIdx]));
-            info.involvedAtoms.push_back(
-              atoms.getAtom(diskVerts[hit.diskPrevIdx]));
-            info.edge1 = rayEdges.empty()
-                           ? -1L
-                           : static_cast<long int>(rayEdges[hit.rayPrevIdx]);
-            info.edge2 = diskEdges.empty()
-                           ? -1L
-                           : static_cast<long int>(diskEdges[hit.diskPrevIdx]);
-          }
-          Eigen::Vector3d wrappedPt = hit.intersectionPoint;
-          box.handlePBC(wrappedPt);
-          info.intersectionPoint = wrappedPt;
-          info.direction = hit.signedDot;
-          results.push_back(std::move(info));
-        }
+        const std::array<long int, 3> shift = { nx, ny, nz };
+        const long int k =
+          rayIsPeriodic
+            ? floorDiv(shift[static_cast<size_t>(dNetPivot)], dNet[dNetPivot])
+            : 0;
+        const ShiftTriple classKey{ nx - k * dNet[0],
+                                    ny - k * dNet[1],
+                                    nz - k * dNet[2] };
+        shiftClasses[classKey].push_back(shiftVec);
       }
     }
+  }
+
+  for (const std::pair<const ShiftTriple, std::vector<Eigen::Vector3d>>& entry :
+       shiftClasses) {
+    emitClassHits(entry.second);
   }
 
   return results;

@@ -1,5 +1,6 @@
 #include "MEHPSimulator.h"
 #include "./MEHPLinearSystemSolver.h"
+#include "./MEHPNetworkInternal.h"
 #include "./MEHPNonlinearOptimizationSolver.h"
 #include "./MEHPSlipLinkRelaxationSolver.h"
 #include <Eigen/Dense>
@@ -156,8 +157,9 @@ MEHPSimulator::constructWithRandomEntanglements(
   const std::string& seed,
   const int crossLinkerType,
   const EntanglementMode entanglementMode,
-  const bool withCrosslinkers,
-  const bool filterDanglingAndSoluble,
+  const bool ignoreCrosslinks,
+  const pylimer_tools::topo::entanglement_detection::EntanglementFilteringMode
+    filteringMode,
   std::shared_ptr<MEHPForceEvaluator> evaluator,
   const bool is2D,
   const bool keep2FunctionalCrosslinkers,
@@ -174,8 +176,8 @@ MEHPSimulator::constructWithRandomEntanglements(
     seed,
     crossLinkerType,
     entanglementMode,
-    withCrosslinkers,
-    filterDanglingAndSoluble,
+    ignoreCrosslinks,
+    filteringMode,
     keep2FunctionalCrosslinkers,
     removePrimaryLoops,
     assumeBoxLargeEnough);
@@ -498,12 +500,27 @@ MEHPSimulator::getNrOfActiveStrands(const double tolerance) const
       .count());
 }
 
+bool
+MEHPSimulator::usesClampedContourLengths() const
+{
+  return detail::usesClampedContourLengths(
+    this->forceEvaluator.get(),
+    this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed);
+}
+
 double
 MEHPSimulator::getEnergy() const
 {
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Force evaluator cannot be null.");
   const Eigen::VectorXd springVectors = this->getSpringVectors();
+  if (this->usesClampedContourLengths()) {
+    return detail::computeClampedHookeanEnergy(
+      this->network,
+      springVectors,
+      this->forceEvaluator->getKappa(),
+      this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed);
+  }
   return this->forceEvaluator->evaluateNetworkEnergyAndGradient(
     this->network, springVectors, this->is2D, nullptr);
 }
@@ -513,9 +530,19 @@ MEHPSimulator::getResiduals() const
 {
   RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
                   "Force evaluator cannot be null.");
-  Eigen::VectorXd grad = Eigen::VectorXd::Zero(
-    static_cast<Eigen::Index>(3 * this->network.nrOfLinks));
+  if (this->usesClampedContourLengths()) {
+    Eigen::VectorXd forces;
+    detail::computeClampedHookeanForces(
+      this->network,
+      this->currentDisplacements,
+      this->forceEvaluator->getKappa(),
+      this->is2D,
+      this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed,
+      forces);
+    return forces;
+  }
   const Eigen::VectorXd springVectors = this->getSpringVectors();
+  Eigen::VectorXd grad(static_cast<Eigen::Index>(3 * this->network.nrOfLinks));
   (void)this->forceEvaluator->evaluateNetworkEnergyAndGradient(
     this->network, springVectors, this->is2D, grad.data());
   grad = -grad;
@@ -528,14 +555,7 @@ MEHPSimulator::getResidualNorm() const
   if (this->network.nrOfLinks == 0 || this->network.nrOfSprings == 0) {
     return 0.0;
   }
-  RUNTIME_EXP_IFN(this->forceEvaluator != nullptr,
-                  "Force evaluator cannot be null.");
-  Eigen::VectorXd grad = Eigen::VectorXd::Zero(
-    static_cast<Eigen::Index>(3 * this->network.nrOfLinks));
-  const Eigen::VectorXd springVectors = this->getSpringVectors();
-  (void)this->forceEvaluator->evaluateNetworkEnergyAndGradient(
-    this->network, springVectors, this->is2D, grad.data());
-  return grad.norm();
+  return this->getResiduals().norm();
 }
 
 Eigen::Matrix3d
@@ -546,12 +566,7 @@ MEHPSimulator::getStressTensor() const
   if (this->network.nrOfSprings == 0) {
     return Eigen::Matrix3d::Zero();
   }
-  // When sliding slip-links were solved with a partition clamp limit using the
-  // built-in Hookean evaluator, evaluate the stress tensor consistently with
-  // the clamped contour partitions (never bypassing custom Python overrides).
-  if (this->lastSolveResult.oneOverSpringPartitionUpperLimitUsed > 0.0 &&
-      dynamic_cast<const HookeanForceEvaluator*>(this->forceEvaluator.get()) !=
-        nullptr) {
+  if (this->usesClampedContourLengths()) {
     return this->network.evaluateStressTensor(
       this->currentDisplacements,
       this->forceEvaluator->getKappa(),

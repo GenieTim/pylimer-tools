@@ -9,87 +9,44 @@ Usage:
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 import sys
-from typing import Optional
 
-data_dir = Path(__file__).resolve().parent
-struct_dir = data_dir.parent
-examples_dir = struct_dir.parent
-repo_root = examples_dir.parent
-src_dir = repo_root / "src"
+_examples_dir = str(Path(__file__).resolve().parents[2])
+if _examples_dir not in sys.path:
+    sys.path.insert(0, _examples_dir)
 
-for p in (str(src_dir), str(examples_dir), str(struct_dir), str(repo_root)):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+from _example_cache import CacheTaskSpec, run_recompute_cli  # noqa: E402
 
-from _example_cache import get_example_cache_path, load_or_compute_cache  # noqa: E402
-from _loop_entanglement_pdms_runner import (  # noqa: E402
-    run_pdms_loop_entanglement_study,
+TASKS = (
+    CacheTaskSpec(
+        key="resistance",
+        title="Resistance vs. MEHP Stress",
+        cache_filename="resistance_vs_mehp_stress_cache.npz",
+        runner_module="_resistance_mehp_runner",
+        runner_name="run_resistance_mehp_study",
+        flag="--resistance-only",
+        help_text="Only recompute resistance_vs_mehp_stress_cache.npz.",
+    ),
+    CacheTaskSpec(
+        key="loop_entanglement",
+        title="PDMS Loop Entanglement",
+        cache_filename="loop_entanglement_pdms_cache.npz",
+        runner_module="_loop_entanglement_pdms_runner",
+        runner_name="run_pdms_loop_entanglement_study",
+        flag="--loop-entanglement-only",
+        help_text="Only recompute loop_entanglement_pdms_cache.npz.",
+    ),
 )
-from _resistance_mehp_runner import run_resistance_mehp_study  # noqa: E402
-
-
-def recompute_resistance_mehp(max_workers: Optional[int] = None) -> None:
-    """Recompute the multi-seed dataset for plot_resistance_vs_mehp_stress."""
-    cache_path = get_example_cache_path(
-        "resistance_vs_mehp_stress_cache.npz", "structure_analysis"
-    )
-    print(f"\n--- Recomputing Resistance vs. MEHP Stress cache ({cache_path.name}) ---")
-    load_or_compute_cache(
-        cache_path,
-        run_resistance_mehp_study,
-        recompute=True,
-        max_workers=max_workers,
-    )
-
-
-def recompute_loop_entanglement_pdms(max_workers: Optional[int] = None) -> None:
-    """Recompute the multi-seed dataset for plot_loop_entanglement_detection_pdms."""
-    cache_path = get_example_cache_path(
-        "loop_entanglement_pdms_cache.npz", "structure_analysis"
-    )
-    print(f"\n--- Recomputing PDMS Loop Entanglement cache ({cache_path.name}) ---")
-    load_or_compute_cache(
-        cache_path,
-        run_pdms_loop_entanglement_study,
-        recompute=True,
-        max_workers=max_workers,
-    )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Recompute cached datasets for structure_analysis examples."
+    run_recompute_cli(
+        example_folder="structure_analysis",
+        description="Recompute cached datasets for structure_analysis examples.",
+        tasks=TASKS,
+        mutually_exclusive=True,
     )
-    parser.add_argument(
-        "-j",
-        "--workers",
-        type=int,
-        default=None,
-        help="Number of parallel worker processes (default: all CPU cores).",
-    )
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--resistance-only",
-        action="store_true",
-        help="Only recompute resistance_vs_mehp_stress_cache.npz.",
-    )
-    group.add_argument(
-        "--loop-entanglement-only",
-        action="store_true",
-        help="Only recompute loop_entanglement_pdms_cache.npz.",
-    )
-    args = parser.parse_args()
-
-    if args.resistance_only:
-        recompute_resistance_mehp(max_workers=args.workers)
-    elif args.loop_entanglement_only:
-        recompute_loop_entanglement_pdms(max_workers=args.workers)
-    else:
-        recompute_resistance_mehp(max_workers=args.workers)
-        recompute_loop_entanglement_pdms(max_workers=args.workers)
 
 
 if __name__ == "__main__":

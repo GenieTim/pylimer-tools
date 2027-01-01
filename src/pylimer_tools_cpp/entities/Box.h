@@ -354,9 +354,58 @@ public:
                                                const int ny,
                                                const int nz) const
   {
+    if (this->orthogonal) {
+      return Eigen::Vector3d(static_cast<double>(nx) * this->L[0],
+                             static_cast<double>(ny) * this->L[1],
+                             static_cast<double>(nz) * this->L[2]);
+    }
     return this->cellMatrix * Eigen::Vector3d(static_cast<double>(nx),
                                               static_cast<double>(ny),
                                               static_cast<double>(nz));
+  }
+
+  /**
+   * @brief Wrap a 3D point position into the primary cell lo + H * [0, 1)^3,
+   * in-place.
+   */
+  inline void wrapPosition(Eigen::Vector3d& pos) const
+  {
+    if (this->orthogonal) {
+      for (Eigen::Index d = 0; d < 3; ++d) {
+        const double n = std::floor((pos[d] - this->loCoords[d]) / this->L[d]);
+        double wrapped = pos[d] - (n * this->L[d]);
+        // round-off may leave the result just outside of [lo, hi)
+        if (wrapped < this->loCoords[d]) {
+          wrapped += this->L[d];
+        }
+        if (wrapped >= this->hiCoords[d]) {
+          wrapped = this->loCoords[d];
+        }
+        pos[d] = wrapped;
+      }
+      return;
+    }
+    Eigen::Array3d frac = this->toFractional(pos).array();
+    const auto isOutside = [&frac]() {
+      return (frac < 0.0 || frac >= 1.0).any();
+    };
+    if (!isOutside()) {
+      return;
+    }
+    pos -= this->cellMatrix * frac.floor().matrix();
+    frac = this->toFractional(pos).array();
+    // Round-off may leave points next to a face just outside of the cell: move
+    // them onto the lower face, or as little as needed inside from it.
+    const double roundOff = 4.0 * std::numeric_limits<double>::epsilon() *
+                            (this->cellMatrixInv.cwiseAbs() *
+                             (this->cellMatrix.cwiseAbs().rowwise().sum() +
+                              this->loCoords.abs().matrix()))
+                              .maxCoeff();
+    for (int attempt = 0; attempt < 4 && isOutside(); ++attempt) {
+      frac = (frac < 0.0 || frac >= 1.0).select(attempt * roundOff, frac);
+      pos = this->fromFractional(frac.matrix());
+      frac = this->toFractional(pos).array();
+    }
   }
 
   /**
@@ -459,15 +508,13 @@ public:
     }
 
     const Eigen::Index nVecs = static_cast<Eigen::Index>(positions.size() / 3);
-    const Eigen::Matrix3d F = this->getDeformationGradientTo(newBox);
-    const Eigen::Vector3d originShift =
-      newBox.loCoords.matrix() - (F * this->loCoords.matrix());
 
     auto applyAffine = [&](auto mat) {
-      const bool hasShift = originShift.squaredNorm() > 0.0;
       if (this->orthogonal && newBox.orthogonal) {
-        const Eigen::Array3d scale = (newBox.L / this->L);
-        const Eigen::Array3d shiftArr = originShift.array();
+        const Eigen::Array3d scale = newBox.L / this->L;
+        const Eigen::Array3d shiftArr =
+          newBox.loCoords - (scale * this->loCoords);
+        const bool hasShift = (shiftArr != 0.0).any();
         // in-place, scaling and shift fused in a single pass
         // (scale * x + shift is the same operation sequence as scaling and
         // then shifting)
@@ -480,6 +527,10 @@ public:
           }
         }
       } else {
+        const Eigen::Matrix3d F = this->getDeformationGradientTo(newBox);
+        const Eigen::Vector3d originShift =
+          newBox.loCoords.matrix() - (F * this->loCoords.matrix());
+        const bool hasShift = originShift.squaredNorm() > 0.0;
 #pragma omp parallel for schedule(static) if (nVecs > kMinVectorsForOpenMP)
         for (Eigen::Index col = 0; col < nVecs; ++col) {
           const Eigen::Vector3d transformed = F * mat.col(col);

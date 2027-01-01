@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <type_traits>
 
 namespace pylimer_tools::utils {
 
@@ -60,8 +61,19 @@ public:
   /** Outcome of the last `compute()` */
   Eigen::ComputationInfo info() const;
 
-  Eigen::MatrixXd solve(const Eigen::MatrixXd& B) const;
-  Eigen::VectorXd solve(const Eigen::VectorXd& b) const;
+  template<typename Derived>
+  std::enable_if_t<Derived::ColsAtCompileTime != 1, Eigen::MatrixXd> solve(
+    const Eigen::MatrixBase<Derived>& B) const
+  {
+    return this->solveMatrix(Eigen::Ref<const Eigen::MatrixXd>(B.derived()));
+  }
+
+  template<typename Derived>
+  std::enable_if_t<Derived::ColsAtCompileTime == 1, Eigen::VectorXd> solve(
+    const Eigen::MatrixBase<Derived>& b) const
+  {
+    return this->solveVector(Eigen::Ref<const Eigen::VectorXd>(b.derived()));
+  }
 
   /**
    * @brief Solve A * X = B, reusing the memory of `X` if it has the right size.
@@ -69,9 +81,13 @@ public:
    * @param B Right-hand sides, must not alias `X`
    * @param X Receives the solutions
    */
-  void solve(const Eigen::MatrixXd& B, Eigen::MatrixXd& X) const;
+  void solve(const Eigen::Ref<const Eigen::MatrixXd>& B,
+             Eigen::MatrixXd& X) const;
 
 private:
+  Eigen::MatrixXd solveMatrix(const Eigen::Ref<const Eigen::MatrixXd>& B) const;
+  Eigen::VectorXd solveVector(const Eigen::Ref<const Eigen::VectorXd>& b) const;
+
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };

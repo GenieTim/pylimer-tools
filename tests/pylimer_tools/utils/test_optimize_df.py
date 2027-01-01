@@ -1,34 +1,34 @@
 import numpy as np
 import pandas as pd
 from pylimer_tools.utils.optimize_dataframe import reduce_mem_usage
-from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
+from tests.pylimer_tools.pd_comparing_test_case import PandasComparingTestCase
 
 
 class TestOptimizeDf(PandasComparingTestCase):
-    def testSeparateOptimizatios(self):
+    def test_separate_optimizations(self):
         class Object(object):
             pass
 
-        testObject = Object()
+        test_object = Object()
         df = pd.DataFrame(
             [
                 {
                     "testFloat": np.float64(1.01),
                     "testInt": np.int64(1e1),
-                    "testObject": testObject,
+                    "testObject": test_object,
                     "testUint64": np.uint64(np.iinfo(np.uint64).max - 1),
                     "testString": "strong",
                 }
             ]
         )
-        optimizedDf = reduce_mem_usage(df, allow_float32=True, obj_to_category=True)
+        optimized_df = reduce_mem_usage(df, allow_float32=True, obj_to_category=True)
 
-        expectedOptimizedDf = pd.DataFrame(
+        expected_optimized_df = pd.DataFrame(
             [
                 {
                     "testFloat": np.float32(1.01),
                     "testInt": np.int8(1e1),
-                    "testObject": testObject,
+                    "testObject": test_object,
                     "testUint64": np.uint64(np.iinfo(np.uint64).max - 1),
                     "testString": "strong",
                 }
@@ -38,19 +38,19 @@ class TestOptimizeDf(PandasComparingTestCase):
         # the original is not modified
         self.assertEqual(df["testFloat"].dtype, np.float64)
         self.assertEqual(df["testInt"].dtype, np.int64)
-        self.assertEqual(expectedOptimizedDf, optimizedDf)
+        self.assertEqual(expected_optimized_df, optimized_df)
 
-    def testReduceMemUseage(self):
+    def test_reduce_mem_usage(self):
         class Object(object):
             pass
 
-        testObject = Object()
-        dfExtra = pd.DataFrame(
+        test_object = Object()
+        df_extra = pd.DataFrame(
             [
                 {
                     "testFloat": np.float64(1.01),
                     "testInt": np.int64(1e1),
-                    "testObject": testObject,
+                    "testObject": test_object,
                     "testUint64": np.uint64(np.iinfo(np.uint64).max - 1),
                     "testFloat64": np.float64(1e39),
                     "testString": "strong",
@@ -58,24 +58,24 @@ class TestOptimizeDf(PandasComparingTestCase):
             ]
         )
 
-        reducedMemDf = reduce_mem_usage(dfExtra, inplace=True, allow_float32=True)
-        self.assertIs(reducedMemDf, dfExtra)
-        expectedReducedMemDf = pd.DataFrame(
+        reduced_mem_df = reduce_mem_usage(df_extra, inplace=True, allow_float32=True)
+        self.assertIs(reduced_mem_df, df_extra)
+        expected_reduced_mem_df = pd.DataFrame(
             [
                 {
                     "testFloat": np.float32(1.01),
                     "testInt": np.int8(1e1),
-                    "testObject": testObject,
+                    "testObject": test_object,
                     "testUint64": np.uint64(np.iinfo(np.uint64).max - 1),
                     "testFloat64": np.float64(1e39),
                     "testString": "strong",
                 }
             ]
         )
-        self.assertEqual(expectedReducedMemDf, dfExtra)
-        self.assertEqual(expectedReducedMemDf, reducedMemDf)
+        self.assertEqual(expected_reduced_mem_df, df_extra)
+        self.assertEqual(expected_reduced_mem_df, reduced_mem_df)
 
-    def testCategoriesAreInitiated(self):
+    def test_categories_are_initiated(self):
         class Object(object):
             def __init__(self, value):
                 self.value = value
@@ -89,26 +89,26 @@ class TestOptimizeDf(PandasComparingTestCase):
             def __hash__(self):
                 return hash(self.value)
 
-        testObject1 = Object(0)
-        testObject2 = Object(2)
+        test_object_1 = Object(0)
+        test_object_2 = Object(2)
 
         df = pd.DataFrame(
             {
                 "categoryThingy": [
-                    testObject1,
-                    testObject1,
-                    testObject1,
-                    testObject1,
-                    testObject2,
-                    testObject2,
-                    testObject1,
-                    testObject1,
+                    test_object_1,
+                    test_object_1,
+                    test_object_1,
+                    test_object_1,
+                    test_object_2,
+                    test_object_2,
+                    test_object_1,
+                    test_object_1,
                 ],
                 "value": [1.1, 1.2, 3.2, 1.3, 7.9, 8.9, 9.9, 10.0],
             }
         )
-        reducedDf = reduce_mem_usage(df, obj_to_category=True)
-        self.assertEqual(reducedDf["categoryThingy"].dtype, "category")
+        reduced_df = reduce_mem_usage(df, obj_to_category=True)
+        self.assertEqual(reduced_df["categoryThingy"].dtype, "category")
 
     def test_only_columns_of_one_type_become_categories(self) -> None:
         nr_of_rows = 20
@@ -136,28 +136,40 @@ class TestOptimizeDf(PandasComparingTestCase):
                     reduced[name].dropna().tolist(), df[name].dropna().tolist()
                 )
 
-    def testDatetimeFeatures(self):
+    def test_datetime_features(self):
         df = pd.DataFrame({"dateThingy": ["2022-08-12", "2021-07-13"]})
-        optimizedDf = reduce_mem_usage(df, datetime_features=["dateThingy"])
+        optimized_df = reduce_mem_usage(df, datetime_features=["dateThingy"])
         self.assertTrue(
             len(
-                optimizedDf.loc[
-                    :, [np.issubdtype(t, np.datetime64) for t in optimizedDf.dtypes]
+                optimized_df.loc[
+                    :, [np.issubdtype(t, np.datetime64) for t in optimized_df.dtypes]
                 ]
             )
             > 0
         )
 
-    def testDeepIntOptimization(self):
+    def test_datetime_format_is_the_same_for_the_whole_column(self):
+        df = pd.DataFrame({"date": ["01/13/2024", "01/02/2024"]})
+        reduced = reduce_mem_usage(df, datetime_features=["date"])
+        self.assertListEqual(
+            reduced["date"].tolist(),
+            [pd.Timestamp(2024, 1, 13), pd.Timestamp(2024, 1, 2)],
+        )
+        # the format of the first entry does not match the second one
+        df = pd.DataFrame({"date": ["02/01/2024", "13/01/2024"]})
+        with self.assertRaises(ValueError):
+            reduce_mem_usage(df, datetime_features=["date"])
+
+    def test_deep_int_optimization(self):
         data = {}
         for i in range(52):
             data[str(i)] = np.uint64(2**i + 1)
         df = pd.DataFrame([data])
-        optimizedDf = reduce_mem_usage(df)
+        optimized_df = reduce_mem_usage(df)
         for i in range(52):
-            self.assertEqual(optimizedDf[str(i)][0], 2**i + 1)
+            self.assertEqual(optimized_df[str(i)][0], 2**i + 1)
 
-    def testBoundaryZeroBoolTimedeltaAndStringDtypes(self):
+    def test_boundary_zero_bool_timedelta_and_string_dtypes(self):
         df = pd.DataFrame(
             {
                 "zero_int": np.array([0, 127, -128], dtype=np.int64),
@@ -256,3 +268,17 @@ class TestOptimizeDf(PandasComparingTestCase):
     def test_duplicate_column_names_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             reduce_mem_usage(pd.DataFrame([[1, 2]], columns=["a", "a"]))
+
+    def test_metadata_is_kept(self) -> None:
+        for columns in (
+            pd.Index(["a", "b"], name="quantity"),
+            pd.MultiIndex.from_tuples([("a", 1), ("b", 2)], names=["x", "y"]),
+        ):
+            df = pd.DataFrame([[1, 1.5], [2, 2.5]], columns=columns)
+            df.attrs["source"] = "log.lammps"
+            for inplace in (False, True):
+                with self.subTest(columns=columns, inplace=inplace):
+                    reduced = reduce_mem_usage(df.copy(), inplace=inplace)
+                    self.assertEqual(reduced.attrs, df.attrs)
+                    self.assertEqual(reduced.columns.names, df.columns.names)
+                    self.assertTrue(reduced.columns.equals(df.columns))

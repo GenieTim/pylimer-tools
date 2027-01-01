@@ -133,9 +133,11 @@ private:
 
   // properties
   pylimer_tools::entities::Universe universe;
-  std::unordered_map<long int, long int> oldNewAtomIdMap;
-  std::vector<long int> flatAtomIdMap;
-  long int flatAtomIdOffset = 0;
+  std::unordered_map<pylimer_tools::entities::AtomId,
+                     pylimer_tools::entities::AtomId>
+    oldNewAtomIdMap;
+  std::vector<pylimer_tools::entities::AtomId> flatAtomIdMap;
+  pylimer_tools::entities::AtomId flatAtomIdOffset = 0;
   bool useFlatIdMap = false;
 
   // config
@@ -155,7 +157,8 @@ private:
   int compressionLevel = 0;
 
   // helpers
-  [[nodiscard]] long int mapAtomId(long int originalId) const;
+  [[nodiscard]] pylimer_tools::entities::AtomId mapAtomId(
+    pylimer_tools::entities::AtomId originalId) const;
   [[nodiscard]] int resolveTdpdSpeciesCount() const;
   [[nodiscard]] std::vector<WriteColumn> buildWriteColumns(
     int resolvedTdpdSpeciesCount) const;

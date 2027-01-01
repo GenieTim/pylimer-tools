@@ -801,3 +801,124 @@ TEST_CASE("Box geometry matches the lattice vectors of general cells",
   offsets[7] += 0.1;
   CHECK_FALSE(box.isValidOffset(offsets));
 }
+
+TEST_CASE("Box::wrapPosition wraps points into the primary cell",
+          "[entity][Box][header_tests]")
+{
+  SECTION("Orthogonal [0, L]^3 including exact boundaries")
+  {
+    const pe::Box box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0);
+    Eigen::Vector3d p1(10.0, 20.0, -10.0);
+    box.wrapPosition(p1);
+    CHECK_THAT(p1[0], Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(p1[1], Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(p1[2], Catch::Matchers::WithinAbs(0.0, 1e-15));
+
+    Eigen::Vector3d p2(-1e-17, -0.25, 10.75);
+    box.wrapPosition(p2);
+    CHECK(p2[0] >= 0.0);
+    CHECK(p2[0] < 10.0);
+    CHECK_THAT(p2[0], Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(p2[1], Catch::Matchers::WithinAbs(9.75, 1e-12));
+    CHECK_THAT(p2[2], Catch::Matchers::WithinAbs(0.75, 1e-12));
+
+    const pe::Box box49(0.0, 49.0, 0.0, 49.0, 0.0, 49.0);
+    Eigen::Vector3d p49(49.0, 98.0, -49.0);
+    box49.wrapPosition(p49);
+    CHECK_THAT(p49[0], Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(p49[1], Catch::Matchers::WithinAbs(0.0, 1e-15));
+    CHECK_THAT(p49[2], Catch::Matchers::WithinAbs(0.0, 1e-15));
+  }
+
+  SECTION("Shifted orthogonal [10, 20]^3")
+  {
+    const pe::Box box(10.0, 20.0, 10.0, 20.0, 10.0, 20.0);
+    Eigen::Vector3d p(9.5, 20.0, 32.5);
+    box.wrapPosition(p);
+    CHECK_THAT(p[0], Catch::Matchers::WithinAbs(19.5, 1e-12));
+    CHECK_THAT(p[1], Catch::Matchers::WithinAbs(10.0, 1e-12));
+    CHECK_THAT(p[2], Catch::Matchers::WithinAbs(12.5, 1e-12));
+
+    Eigen::Vector3d pAgain = p;
+    box.wrapPosition(pAgain);
+    CHECK(pAgain.isApprox(p, 1e-15));
+
+    // Orthogonal fast path in adjustPositionsTo matches affine mapping
+    const pe::Box box2(2.0, 22.0, -5.0, 15.0, 0.0, 30.0);
+    Eigen::VectorXd coords(6);
+    coords << 10.0, 15.0, 20.0, 12.5, 10.0, 17.5;
+    Eigen::VectorXd expected = coords;
+    const Eigen::Matrix3d F = box.getDeformationGradientTo(box2);
+    const Eigen::Vector3d originShift =
+      box2.getOrigin() - (F * box.getOrigin());
+    for (Eigen::Index i = 0; i < 2; ++i) {
+      expected.segment<3>(3 * i) = F * expected.segment<3>(3 * i) + originShift;
+    }
+    box.adjustPositionsTo(coords, box2);
+    CHECK(coords.isApprox(expected, 1e-12));
+  }
+
+  SECTION("Triclinic box with non-zero origin")
+  {
+    const pe::Box triBox(-2.0, 8.0, 1.0, 11.0, 3.0, 13.0, 3.0, -2.0, 1.5);
+    const Eigen::Vector3d origPt(17.3, -11.8, 22.4);
+    Eigen::Vector3d wrapped = origPt;
+    triBox.wrapPosition(wrapped);
+    const Eigen::Vector3d frac = triBox.toFractional(wrapped);
+    for (int d = 0; d < 3; ++d) {
+      CHECK(frac[d] >= -1e-12);
+      CHECK(frac[d] < 1.0 + 1e-12);
+    }
+    CHECK(triBox.isValidOffset(wrapped - origPt));
+    Eigen::Vector3d wrappedTwice = wrapped;
+    triBox.wrapPosition(wrappedTwice);
+    CHECK(wrappedTwice.isApprox(wrapped, 1e-12));
+  }
+
+  SECTION("Points next to the faces stay strictly within [0, 1)")
+  {
+    const pe::Box unitLike(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 3.0, -2.0, 1.5);
+    const pe::Box box(0.1, 0.8, -0.3, 0.4, 7.7, 8.4);
+    const pe::Box triBox(0.1, 0.8, -0.3, 0.4, 7.7, 8.4, 0.2, -0.1, 0.15);
+    const pe::Box farBox(
+      1000.1, 1000.8, -300.3, -299.6, 77.7, 78.4, 0.2, -0.1, 0.15);
+    for (int cell = -3; cell <= 3; ++cell) {
+      for (const double eps : { -1e-13, -1e-15, -1e-17, 0.0, 1e-17, 1e-15 }) {
+        for (int axis = 0; axis < 4; ++axis) {
+          // next to one face, or to the corner
+          Eigen::Vector3d frac(0.3, 0.6, 0.9);
+          if (axis < 3) {
+            frac[axis] = cell + eps;
+          } else {
+            frac.setConstant(cell + eps);
+          }
+          CAPTURE(cell, eps, axis);
+          Eigen::Vector3d p = box.fromFractional(frac);
+          box.wrapPosition(p);
+          CHECK((p.array() >= box.getLowL()).all());
+          CHECK((p.array() < box.getHighL()).all());
+
+          for (const pe::Box& triclinic : { unitLike, triBox, farBox }) {
+            const Eigen::Vector3d original = triclinic.fromFractional(frac);
+            Eigen::Vector3d wrapped = original;
+            triclinic.wrapPosition(wrapped);
+            const Eigen::Vector3d wrappedFrac = triclinic.toFractional(wrapped);
+            CHECK(wrappedFrac.minCoeff() >= 0.0);
+            CHECK(wrappedFrac.maxCoeff() < 1.0);
+            CHECK(triclinic.isValidOffset(wrapped - original, 1e-9));
+          }
+        }
+      }
+    }
+  }
+
+  SECTION("Points inside of the cell are not changed")
+  {
+    const pe::Box triBox(0.1, 0.8, -0.3, 0.4, 7.7, 8.4, 0.2, -0.1, 0.15);
+    const Eigen::Vector3d inside =
+      triBox.fromFractional(Eigen::Vector3d(0.1, 0.5, 0.999));
+    Eigen::Vector3d wrapped = inside;
+    triBox.wrapPosition(wrapped);
+    CHECK(wrapped == inside);
+  }
+}

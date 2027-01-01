@@ -37,7 +37,7 @@ from pylimer_tools_cpp import MoleculeType, Universe
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
 
-from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+from tests.pylimer_tools.universe_using_test_case import UniverseUsingTestCase
 
 
 def _make_universe(
@@ -72,45 +72,45 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         """Test weight fraction calculations for dangling chains, backbone, and soluble material."""
         self.assertEqual(
             (0.0, 0.0),
-            measure_weight_fraction_of_dangling_chains(self.emptyUniverse, 2),
+            measure_weight_fraction_of_dangling_chains(self.empty_universe, 2),
         )
         # empty weight -> empty weight fraction
-        self.testUniverse.set_masses({1: 0, 2: 0})
+        self.universe.set_masses({1: 0, 2: 0})
         self.assertEqual(
-            0.0, measure_weight_fraction_of_soluble_material(self.testUniverse, 2)
+            0.0, measure_weight_fraction_of_soluble_material(self.universe, 2)
         )
-        self.assertEqual(1.0, measure_weight_fraction_of_backbone(self.testUniverse, 2))
+        self.assertEqual(1.0, measure_weight_fraction_of_backbone(self.universe, 2))
         # non-empty weights
-        self.testUniverse.set_masses({1: 1, 2: 0})
-        self.assertTrue(self.testUniverse.get_nr_of_atoms() > 0)
-        self.assertEqual(self.testUniverse.get_masses(), {1: 1, 2: 0})
-        all_chains = self.testUniverse.get_chains_with_crosslinker(2)
+        self.universe.set_masses({1: 1, 2: 0})
+        self.assertTrue(self.universe.get_nr_of_atoms() > 0)
+        self.assertEqual(self.universe.get_masses(), {1: 1, 2: 0})
+        all_chains = self.universe.get_chains_with_crosslinker(2)
         self.assertEqual(all_chains[2].get_strand_type(), MoleculeType.DANGLING_CHAIN)
         self.assertEqual(
             (0.2, 0.25),
             measure_weight_fraction_of_dangling_chains(
-                self.testUniverse, crosslinker_type=2
+                self.universe, crosslinker_type=2
             ),
         )
 
     def test_crosslinker_functionality_calculation(self):
         """Test crosslinker functionality and conversion calculations."""
         self.assertCountEqual(
-            [], compute_effective_crosslinker_functionalities(self.emptyUniverse, 2)
+            [], compute_effective_crosslinker_functionalities(self.empty_universe, 2)
         )
         self.assertSequenceEqual(
             [0, 2, 3],
-            compute_effective_crosslinker_functionalities(self.testUniverse, 2),
+            compute_effective_crosslinker_functionalities(self.universe, 2),
         )
         self.assertEqual(
-            5.0 / 3.0, compute_effective_crosslinker_functionality(self.testUniverse, 2)
+            5.0 / 3.0, compute_effective_crosslinker_functionality(self.universe, 2)
         )
         self.assertEqual(
-            5.0 / 3.0 / 3.0, compute_crosslinker_conversion(self.testUniverse, 2, f=3)
+            5.0 / 3.0 / 3.0, compute_crosslinker_conversion(self.universe, 2, f=3)
         )
         self.assertRaises(
             ValueError,
-            lambda: compute_crosslinker_conversion(self.testUniverse, 2, np.inf),  # type: ignore
+            lambda: compute_crosslinker_conversion(self.universe, 2, np.inf),  # type: ignore
         )
 
     def test_mean_end_to_end_computation(self):
@@ -118,14 +118,14 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         self.assertCountEqual([], compute_mean_end_to_end_vectors([], 2))
         self.assertDictEqual(
             {"1-2-3-6-7": 1.0, "5-6-7": 1.0},
-            compute_mean_end_to_end_distances([self.testUniverse], 2),
+            compute_mean_end_to_end_distances([self.universe], 2),
         )
 
     def test_compute_fraction_of_bifunctional_reactive_sites(self):
         """Test b2 calculation with monofunctional chains, empty/crosslinker-only, and solvent."""
         # Empty and all-crosslinker networks should not raise ZeroDivisionError
         self.assertEqual(
-            1.0, compute_fraction_of_bifunctional_reactive_sites(self.emptyUniverse, 2)
+            1.0, compute_fraction_of_bifunctional_reactive_sites(self.empty_universe, 2)
         )
         xlink_only = Universe(10, 10, 10)
         xlink_only.add_atoms(
@@ -182,7 +182,7 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         """Test that compute_stoichiometric_imbalance does not mutate ignore_types."""
         ignore = [3]
         compute_stoichiometric_imbalance(
-            self.testUniverse, crosslinker_type=2, ignore_types=ignore
+            self.universe, crosslinker_type=2, ignore_types=ignore
         )
         self.assertEqual([3], ignore)
 
@@ -216,7 +216,9 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         """Test C++-backed lower-bound soluble weight fraction across edge cases."""
         self.assertEqual(
             0.0,
-            measure_lower_bound_weight_fraction_of_soluble_material(self.emptyUniverse),
+            measure_lower_bound_weight_fraction_of_soluble_material(
+                self.empty_universe
+            ),
         )
 
         # Backbone tree (mass 5), small tree (mass 2), self-loop (mass 1),
@@ -263,13 +265,13 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
         """Test that missing molecules in a subset of networks raises ValueError."""
         with self.assertRaises(ValueError):
             compute_mean_end_to_end_vectors(
-                [self.testUniverse, self.testUniverse, self.saturatedTestUniverse],
+                [self.universe, self.universe, self.saturated_universe],
                 crosslinker_type=2,
             )
 
     def test_compute_end_to_end_vectors_matches_per_molecule_definition(self):
         """The vectors are the sum of the bond vectors along the strand, incl. primary loops."""
-        for universe in [self.testUniverse, self.saturatedTestUniverse]:
+        for universe in [self.universe, self.saturated_universe]:
             expected = {}
             for molecule in universe.get_chains_with_crosslinker(2):
                 if molecule.get_strand_type() not in [
@@ -432,7 +434,7 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
 
     def test_displace_atoms(self):
         """Test displacing all atoms at once."""
-        universe = self.testUniverse
+        universe = self.universe
         before = np.array(
             [[a.get_x(), a.get_y(), a.get_z()] for a in universe.get_atoms()]
         )
@@ -448,7 +450,7 @@ class TestStructureAnalysisWithUniverse(UniverseUsingTestCase):
     def test_determine_chain_functionality_per_type(self):
         """Test chain functionality inference for B2, B1, B0, primary loops, and unreacted networks."""
         self.assertEqual(
-            {}, determine_chain_functionality_per_type(self.emptyUniverse, 2)
+            {}, determine_chain_functionality_per_type(self.empty_universe, 2)
         )
 
         # Network with A4 crosslinkers (2), multi-bead B2 (1), multi-bead B1 (3), multi-bead B0 (4)

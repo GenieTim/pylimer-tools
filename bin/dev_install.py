@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """
 Development installation script that preserves the build directory
-and enables faster incremental builds.
+and enables faster incremental builds via scikit-build-core.
 """
+
 import os
 import subprocess
 import sys
@@ -18,6 +19,7 @@ if __name__ == "__main__":
         ".",
         "--no-deps",
         "--no-build-isolation",
+        "-Cbuild-dir=build-editable",
     ]
 
     # Add any additional arguments

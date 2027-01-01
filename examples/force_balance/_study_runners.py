@@ -653,8 +653,8 @@ def _simulate_sampling_cutoff_single_repeat(
     # -------------------------------------------------------------
     # 1. Standard Network: N=50, r=1.0, p=0.95 (Links vs. Springs)
     # -------------------------------------------------------------
-    N_std = 50
-    vol_std = (n_strands * N_std + int(0.5 * n_strands)) / rho
+    n_beads_std = 50
+    vol_std = (n_strands * n_beads_std + int(0.5 * n_strands)) / rho
     box_l_std = vol_std ** (1.0 / 3.0)
     n_ent_std = int(ent_density * vol_std)
 
@@ -663,7 +663,7 @@ def _simulate_sampling_cutoff_single_repeat(
     gen_std.config_nr_of_mc_steps(0)
     gen_std.set_bead_distance(b)
     gen_std.set_mean_squared_bead_distance(b**2)
-    gen_std.add_strands(n_strands, [N_std] * n_strands)
+    gen_std.add_strands(n_strands, [n_beads_std] * n_strands)
     gen_std.add_crosslinkers(int(0.5 * n_strands), 4)
     gen_std.link_strands_to_conversion(0.95)
 
@@ -761,7 +761,7 @@ def _simulate_sampling_cutoff_single_repeat(
     gen_p82.config_nr_of_mc_steps(0)
     gen_p82.set_bead_distance(b)
     gen_p82.set_mean_squared_bead_distance(b**2)
-    gen_p82.add_strands(n_strands, [N_std] * n_strands)
+    gen_p82.add_strands(n_strands, [n_beads_std] * n_strands)
     gen_p82.add_crosslinkers(int(0.5 * n_strands), 4)
     gen_p82.link_strands_to_conversion(0.82)
 
@@ -779,7 +779,7 @@ def _simulate_sampling_cutoff_single_repeat(
     # Stoichiometric Imbalance: r = 0.75 (xlinks = round(0.75 * 0.5 *
     # n_strands) = 112, p = 0.90)
     n_xlinks_r75 = int(0.75 * 0.5 * n_strands)
-    vol_r75 = (n_strands * N_std + n_xlinks_r75) / rho
+    vol_r75 = (n_strands * n_beads_std + n_xlinks_r75) / rho
     box_l_r75 = vol_r75 ** (1.0 / 3.0)
     n_ent_r75 = int(ent_density * vol_r75)
     gen_r75 = pt.MCUniverseGenerator(box_l_r75, box_l_r75, box_l_r75)
@@ -787,7 +787,7 @@ def _simulate_sampling_cutoff_single_repeat(
     gen_r75.config_nr_of_mc_steps(0)
     gen_r75.set_bead_distance(b)
     gen_r75.set_mean_squared_bead_distance(b**2)
-    gen_r75.add_strands(n_strands, [N_std] * n_strands)
+    gen_r75.add_strands(n_strands, [n_beads_std] * n_strands)
     gen_r75.add_crosslinkers(n_xlinks_r75, 4)
     gen_r75.link_strands_to_conversion(0.90)
 
@@ -1103,8 +1103,8 @@ def _simulate_inactive_removal_single_repeat(
             )
         )
         g_unf_nosimp[i] = gamma_conv * np.sum(fb1.get_gamma_factors(r02)) / vol
-        sp_unf_nosimp[i] = fb1.network.nr_of_springs
-        links_unf_nosimp[i] = fb1.network.nr_of_links
+        sp_unf_nosimp[i] = fb1.get_nr_of_springs()
+        links_unf_nosimp[i] = fb1.get_nr_of_links()
         iter_unf_nosimp[i] = fb1.get_nr_of_iterations()
 
         # 2. Unfiltered + INACTIVE_ONLY
@@ -1116,8 +1116,8 @@ def _simulate_inactive_removal_single_repeat(
             )
         )
         g_unf_inact[i] = gamma_conv * np.sum(fb2.get_gamma_factors(r02)) / vol
-        sp_unf_inact[i] = fb2.network.nr_of_springs
-        links_unf_inact[i] = fb2.network.nr_of_links
+        sp_unf_inact[i] = fb2.get_nr_of_springs()
+        links_unf_inact[i] = fb2.get_nr_of_links()
         iter_unf_inact[i] = fb2.get_nr_of_iterations()
 
         # 3. Unfiltered + INACTIVE_THEN_X2F
@@ -1129,8 +1129,8 @@ def _simulate_inactive_removal_single_repeat(
             )
         )
         g_unf_x2f[i] = gamma_conv * np.sum(fb3.get_gamma_factors(r02)) / vol
-        sp_unf_x2f[i] = fb3.network.nr_of_springs
-        links_unf_x2f[i] = fb3.network.nr_of_links
+        sp_unf_x2f[i] = fb3.get_nr_of_springs()
+        links_unf_x2f[i] = fb3.get_nr_of_links()
         iter_unf_x2f[i] = fb3.get_nr_of_iterations()
 
         # 4. Filtered + No Simplification
@@ -1141,8 +1141,8 @@ def _simulate_inactive_removal_single_repeat(
             )
         )
         g_filt_nosimp[i] = gamma_conv * np.sum(fb4.get_gamma_factors(r02)) / vol
-        sp_filt_nosimp[i] = fb4.network.nr_of_springs
-        links_filt_nosimp[i] = fb4.network.nr_of_links
+        sp_filt_nosimp[i] = fb4.get_nr_of_springs()
+        links_filt_nosimp[i] = fb4.get_nr_of_links()
         iter_filt_nosimp[i] = fb4.get_nr_of_iterations()
 
         # 5. Filtered + INACTIVE_THEN_X2F
@@ -1154,8 +1154,8 @@ def _simulate_inactive_removal_single_repeat(
             )
         )
         g_filt_x2f[i] = gamma_conv * np.sum(fb5.get_gamma_factors(r02)) / vol
-        sp_filt_x2f[i] = fb5.network.nr_of_springs
-        links_filt_x2f[i] = fb5.network.nr_of_links
+        sp_filt_x2f[i] = fb5.get_nr_of_springs()
+        links_filt_x2f[i] = fb5.get_nr_of_links()
         iter_filt_x2f[i] = fb5.get_nr_of_iterations()
 
     return (
@@ -1488,7 +1488,14 @@ if mode == "discrete":
     u = gen.get_universe()
     t_universe = time.perf_counter()
     ents = pt.randomly_sample_entanglements(
-        u, n_ent, cutoff, 0.0, 0, 3.0, samp_seed, filtering_mode=filt
+        u,
+        n_ent,
+        cutoff,
+        lower_cutoff=0.0,
+        minimum_nr_of_samples=0,
+        same_strand_cutoff=3.0,
+        seed=samp_seed,
+        filtering_mode=filt,
     )
     n_sampled = len(ents.pairs_of_atoms)
     t_sample = time.perf_counter()
@@ -1701,10 +1708,10 @@ def run_distribution_comparison(
 
     n_atoms = n_strands * strand_len + int(0.5 * n_strands)
     vol = n_atoms / bead_density
-    L = vol ** (1.0 / 3.0)
+    box_length = vol ** (1.0 / 3.0)
     n_ent = int(ent_density * vol)
 
-    gen = pt.MCUniverseGenerator(L, L, L)
+    gen = pt.MCUniverseGenerator(box_length, box_length, box_length)
     gen.config_nr_of_mc_steps(0)
     gen.set_seed(seed)
     gen.set_bead_distance(b)
@@ -1728,14 +1735,20 @@ def run_distribution_comparison(
     pos1_od = np.array(es_od.position_1).reshape(-1, 3)
     pos2_od = np.array(es_od.position_2).reshape(-1, 3)
     diff_od = pos2_od - pos1_od
-    diff_od = diff_od - np.round(diff_od / L) * L
+    diff_od = diff_od - np.round(diff_od / box_length) * box_length
     dist_od = np.linalg.norm(diff_od, axis=1)
 
     # 3. Discrete sampling on explicit Universe beads
     u = gen.get_universe()
     cu = gen.get_crosslinker_universe()
     atom_pairs = pt.randomly_sample_entanglements(
-        u, n_ent, cutoff, 0.0, 0, 3.0, "disc_seed"
+        u,
+        n_ent,
+        cutoff,
+        lower_cutoff=0.0,
+        minimum_nr_of_samples=0,
+        same_strand_cutoff=3.0,
+        seed="disc_seed",
     )
 
     n_xlinks = len(cu.xlink_x)
@@ -1784,19 +1797,22 @@ def run_distribution_comparison(
 def _count_active_entanglements(fb: pt.MEHPSimulator) -> int:
     """Count the number of active load-bearing entanglements in the network."""
     net = fb.network
-    if hasattr(net, "spring_is_entanglement") and net.spring_is_entanglement.any():
-        return int(net.spring_is_entanglement.sum())
-    count = 0
-    for i in range(net.nr_of_links):
-        if net.link_is_entanglement[i] and len(net.strand_indices_of_link[i]) >= 2:
-            count += 1
-    return count
+    nr_of_entanglement_springs = int(net.spring_is_entanglement.sum())
+    if nr_of_entanglement_springs > 0:
+        return nr_of_entanglement_springs
+    return sum(
+        1
+        for is_entanglement, strands in zip(
+            net.link_is_entanglement, net.strand_indices_of_link
+        )
+        if is_entanglement and len(strands) >= 2
+    )
 
 
 def _simulate_conversion_sweep_single_repeat(
     r: int,
     seed: int,
-    L: float,
+    box_length: float,
     b: float,
     b2: float,
     n_strands: int,
@@ -1832,7 +1848,7 @@ def _simulate_conversion_sweep_single_repeat(
     n_odu = np.zeros(n_p)
 
     for i, p in enumerate(conversions):
-        gen = pt.MCUniverseGenerator(L, L, L)
+        gen = pt.MCUniverseGenerator(box_length, box_length, box_length)
         gen.config_nr_of_mc_steps(0)
         gen.set_seed(seed)
         gen.set_bead_distance(b)
@@ -1842,7 +1858,7 @@ def _simulate_conversion_sweep_single_repeat(
         gen.link_strands_to_conversion(p)
 
         # 1. Discrete Full Universe with INACTIVE_THEN_X2F simplification
-        # (filter_dangling_and_soluble=True and same_strand_cutoff=3.0 must be
+        # (filtering_mode=OMIT_INACTIVE and same_strand_cutoff=3.0 must be
         # passed explicitly to match the "On-Demand (Filtered)" configuration)
         u = gen.get_universe()
         fb_disc = pt.MEHPSimulator.construct_with_random_entanglements(
@@ -1852,7 +1868,7 @@ def _simulate_conversion_sweep_single_repeat(
             same_strand_cutoff=3.0,
             seed=f"seed_disc_{seed}",
             entanglement_mode=pt.EntanglementMode.MERGED_LINKS,
-            filter_dangling_and_soluble=True,
+            filtering_mode=pt.EntanglementFilteringMode.OMIT_INACTIVE,
         )
         fb_disc.run(
             pt.MEHPLinearSolverConfig(
@@ -1947,7 +1963,7 @@ def run_conversion_sweep(
 
     n_atoms = n_strands * strand_len + int(0.5 * n_strands)
     vol = n_atoms / bead_density
-    L = vol ** (1.0 / 3.0)
+    box_length = vol ** (1.0 / 3.0)
     n_ent = int(ent_density * vol)
 
     n_p = len(conversions)
@@ -1965,7 +1981,7 @@ def run_conversion_sweep(
         (
             r,
             base_seed + 101 * r,
-            L,
+            box_length,
             b,
             b2,
             n_strands,

@@ -48,7 +48,7 @@ from pylimer_tools_cpp import (
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../"))
 
-from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+from tests.pylimer_tools.universe_using_test_case import UniverseUsingTestCase
 
 
 class TestMEHPSimulatorBindings(UniverseUsingTestCase):
@@ -61,7 +61,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             NonlinearSolverAlgorithm.LD_MMA, NonlinearSolverAlgorithm.LD_LBFGS
         )
 
-        sim = MEHPSimulator(self.testUniverse)
+        sim = MEHPSimulator(self.universe)
         gaussian_eval = HookeanForceEvaluator(1.0)
         self.assertIsInstance(gaussian_eval, HookeanForceEvaluator)
         self.assertIsInstance(gaussian_eval, MEHPForceEvaluator)
@@ -76,20 +76,20 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         self.assertAlmostEqual(non_gaussian_eval.get_kappa(), 1.0)
         self.assertAlmostEqual(non_gaussian_eval.l, 0.98)
 
-        net = MEHPNetwork.from_universe(self.testUniverse)
-        sim_net = MEHPSimulator(net, non_gaussian_eval, False)
+        net = MEHPNetwork.from_universe(self.universe)
+        sim_net = MEHPSimulator(net, non_gaussian_eval, is_2d=False)
         self.assertEqual(sim_net.get_nr_of_iterations(), 0)
         self.assertFalse(sim_net.get_simulation_has_run())
         self.assertEqual(sim_net.get_exit_reason(), ExitReason.UNSET)
 
-        cu = self.testUniverse.to_crosslinker_universe(2)
-        sim_cu = MEHPSimulator(self.testUniverse.get_box(), cu)
+        cu = self.universe.to_crosslinker_universe(2)
+        sim_cu = MEHPSimulator(self.universe.get_box(), cu)
         self.assertEqual(sim_cu.get_nr_of_nodes(), 4)
         self.assertEqual(sim_cu.get_nr_of_strands(), 3)
         self.assertEqual(sim.get_nr_of_nodes(), 2)
 
         sim_rand = MEHPSimulator.construct_with_random_entanglements(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             nr_of_entanglements_to_sample=3,
             upper_sampling_cutoff=3.0,
             seed="rand_ctor_seed",
@@ -100,7 +100,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
     def test_mehp_network_builders_and_properties(self) -> None:
         """Test MEHPNetwork factory methods and exposed topology properties."""
         ents = randomly_sample_entanglements(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             nr_of_samples=2,
             upper_cutoff=4.0,
             seed="net_ent_seed",
@@ -108,25 +108,25 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             filtering_mode=EntanglementFilteringMode.NONE,
         )
         net_none = MEHPNetwork.from_universe(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             ents,
             crosslinker_type=2,
             entanglement_mode=EntanglementMode.NONE,
         )
         net_merged = MEHPNetwork.from_universe(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             ents,
             crosslinker_type=2,
             entanglement_mode=EntanglementMode.MERGED_LINKS,
         )
         net_spring = MEHPNetwork.from_universe(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             ents,
             crosslinker_type=2,
             entanglement_mode=EntanglementMode.SPRING,
         )
         net_rand = MEHPNetwork.from_universe_with_random_entanglements(
-            self.saturatedTestUniverse,
+            self.saturated_universe,
             nr_of_entanglements_to_sample=2,
             upper_sampling_cutoff=4.0,
             seed="net_rand_seed",
@@ -170,7 +170,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             net_none.nr_of_strands,
         )
         self.assertEqual(
-            len(net_none.get_gamma_factors_in_dir(u_zero, 1.0, Axis.X)),
+            len(net_none.get_gamma_factors_in_dir(u_zero, Axis.X, 1.0)),
             net_none.nr_of_springs,
         )
         if net_none.nr_of_links > 0:
@@ -215,12 +215,12 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         """Test shared_ptr lifetime keeps evaluator alive with MEHPSimulator."""
 
         def create_sim_from_network() -> MEHPSimulator:
-            net = MEHPNetwork.from_universe(self.testUniverse)
+            net = MEHPNetwork.from_universe(self.universe)
             evaluator = HookeanForceEvaluator(2.5)
-            return MEHPSimulator(net, evaluator, False)
+            return MEHPSimulator(net, evaluator, is_2d=False)
 
         def create_sim_via_setter() -> MEHPSimulator:
-            sim = MEHPSimulator(self.testUniverse)
+            sim = MEHPSimulator(self.universe)
             sim.set_force_evaluator(HookeanForceEvaluator(2.5))
             return sim
 
@@ -244,7 +244,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
     def test_metal_cg_force_balance_relaxation(self) -> None:
         """Test that MEHPSimulator with METAL_CG completes force relaxation."""
         try:
-            sim = MEHPSimulator(self.testUniverseSmall)
+            sim = MEHPSimulator(self.small_universe)
             cfg = MEHPLinearSolverConfig()
             cfg.solver = SLESolver.METAL_CG
             sim.run(cfg)
@@ -259,7 +259,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
 
     def test_auto_sle_solver_relaxation(self) -> None:
         """Test that MEHPSimulator with SLESolver.AUTO completes and rejects strings."""
-        sim1 = MEHPSimulator(self.testUniverseSmall)
+        sim1 = MEHPSimulator(self.small_universe)
         cfg1 = MEHPLinearSolverConfig()
         cfg1.solver = SLESolver.AUTO
         res1 = sim1.run(cfg1)
@@ -357,14 +357,14 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         np.testing.assert_allclose(sim.get_current_displacements(), disps)
 
         # Test 2D toggle zeros z-components
-        sim_2d = MEHPSimulator(self.saturatedTestUniverse)
+        sim_2d = MEHPSimulator(self.saturated_universe)
         sim_2d.set_is_2d(True)
         self.assertTrue(sim_2d.get_is_2d())
         sim_2d.run()
         self.assertEqual(sim_2d.get_stress_tensor()[2, 2], 0.0)
 
         # Test dynamic slip-link insertion on simulator
-        sim_sl = MEHPSimulator(self.saturatedTestUniverse)
+        sim_sl = MEHPSimulator(self.saturated_universe)
         added = sim_sl.randomly_add_slip_links(2, cutoff=4.0, seed="add_sl_seed")
         self.assertGreaterEqual(added, 0)
         sim_sl.validate_network()
@@ -373,7 +373,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         """Test that violated solver preconditions raise ValueError."""
         non_gaussian_eval = NonGaussianSpringForceEvaluator(1.0, 1.0)
         sim_ng = MEHPSimulator(
-            MEHPNetwork.from_universe(self.testUniverse), non_gaussian_eval
+            MEHPNetwork.from_universe(self.universe), non_gaussian_eval
         )
 
         # LinearSystemMEHPSolver rejects nonlinear evaluator
@@ -385,7 +385,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             sim_ng.run(MEHPSlipLinkSolverConfig())
 
         # LinearSystemMEHPSolver rejects SlipMode.SLIDING
-        sim_hookean = MEHPSimulator(self.testUniverse)
+        sim_hookean = MEHPSimulator(self.universe)
         lin_sliding = MEHPLinearSolverConfig()
         lin_sliding.slip_mode = SlipMode.SLIDING
         with self.assertRaises(ValueError):
@@ -461,13 +461,15 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             gen.get_mehp_network(crosslinker_type=2)  # type: ignore[call-arg]
         deformed_box = Box(22.0, 19.0, 19.5)
 
-        sim_linear = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), False)
+        sim_linear = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), is_2d=False)
         sim_linear.deform_to(deformed_box)
         lin_cfg = MEHPLinearSolverConfig()
         lin_cfg.residual_reduction = 1e-14
         sim_linear.run(lin_cfg)
 
-        sim_sliplink_fixed = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), False)
+        sim_sliplink_fixed = MEHPSimulator(
+            base_net, HookeanForceEvaluator(1.0), is_2d=False
+        )
         sim_sliplink_fixed.deform_to(deformed_box)
         sl_fixed_cfg = MEHPSlipLinkSolverConfig()
         sl_fixed_cfg.slip_mode = SlipMode.FIXED
@@ -475,7 +477,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         sl_fixed_cfg.max_nr_of_steps = 50000
         sim_sliplink_fixed.run(sl_fixed_cfg)
 
-        sim_nonlinear = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), False)
+        sim_nonlinear = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), is_2d=False)
         sim_nonlinear.deform_to(deformed_box)
         nl_cfg = MEHPNonlinearSolverConfig()
         nl_cfg.algorithm = NonlinearSolverAlgorithm.LD_LBFGS
@@ -506,7 +508,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             )
 
         # Sliding slip-links relax further than fixed links
-        sim_sliding = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), False)
+        sim_sliding = MEHPSimulator(base_net, HookeanForceEvaluator(1.0), is_2d=False)
         sim_sliding.deform_to(deformed_box)
         sl_sliding_cfg = MEHPSlipLinkSolverConfig()
         sl_sliding_cfg.slip_mode = SlipMode.SLIDING
@@ -537,7 +539,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
         )
         net = gen.get_mehp_network(es, EntanglementMode.MERGED_LINKS)
-        sim = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.0, 1.0), False)
+        sim = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.0, 1.0), is_2d=False)
         sim.deform_to(Box(22.0, 19.0, 19.0))
 
         # Auto-dispatches to NonlinearOptimizationSolver since evaluator.is_linear() is False
@@ -782,17 +784,17 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         sim_direct = gen.get_mehp_simulator(
             40,
             2.5,
-            0.2,
-            10,
-            3.0,
-            "od_seed_direct",
+            lower_cutoff=0.2,
+            minimum_nr_of_entanglements=10,
+            same_strand_cutoff=3.0,
+            seed="od_seed_direct",
         )
         sim_direct.validate_network()
         self.assertGreater(sim_direct.get_nr_of_links(), sim_direct.get_nr_of_nodes())
 
     def test_universe_to_crosslinker_universe_and_leaf_peeling(self) -> None:
         """Test Universe.to_crosslinker_universe, peel_topological_leaves, identify_active_atoms."""
-        u = self.testUniverse
+        u = self.universe
         cu = u.to_crosslinker_universe(2)
         self.assertIsInstance(cu, CrosslinkerUniverse)
         self.assertGreater(len(cu.xlink_types), 0)
@@ -814,7 +816,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         self.assertEqual(int(EntanglementFilteringMode.OMIT_INACTIVE), 1)
         self.assertEqual(int(EntanglementFilteringMode.PRUNE_UPFRONT), 2)
 
-        u = self.testUniverse
+        u = self.universe
         # Sample with EntanglementFilteringMode.PRUNE_UPFRONT
         es_prune = randomly_sample_entanglements(
             u,
@@ -878,8 +880,8 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
 
     def test_cereal_serialization_and_pickle(self) -> None:
         """Test Cereal string/file serialization and pickle round-tripping."""
-        net = MEHPNetwork.from_universe(self.saturatedTestUniverse)
-        sim = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.5, 0.9), False)
+        net = MEHPNetwork.from_universe(self.saturated_universe)
+        sim = MEHPSimulator(net, NonGaussianSpringForceEvaluator(1.5, 0.9), is_2d=False)
         sim.deform_to(Box(11.0, 10.0, 10.0))
         sim.run()
 
@@ -1000,14 +1002,14 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
 
     def test_triclinic_deformation_and_frame_objectivity(self) -> None:
         """Verify MEHPSimulator under simple shear and general triclinic deformation."""
-        sim_eq = MEHPSimulator(self.saturatedTestUniverse)
+        sim_eq = MEHPSimulator(self.saturated_universe)
         sim_eq.run(MEHPLinearSolverConfig())
-        vol = self.saturatedTestUniverse.get_volume()
+        vol = self.saturated_universe.get_volume()
         g_eq = float(np.sum(sim_eq.get_gamma_factors(1.0))) / vol
         stress_eq = np.asarray(sim_eq.get_stress_tensor(), dtype=float)
         self.assertAlmostEqual(float(np.trace(stress_eq)), g_eq, places=8)
 
-        F = np.array(
+        deformation = np.array(
             [
                 [1.12, 0.30, -0.15],
                 [0.05, 0.94, 0.22],
@@ -1015,17 +1017,19 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             ],
             dtype=float,
         )
-        F /= np.linalg.det(F) ** (1.0 / 3.0)
-        tri_box = self.saturatedTestUniverse.get_box().deformed_by(F)
+        deformation /= np.linalg.det(deformation) ** (1.0 / 3.0)
+        tri_box = self.saturated_universe.get_box().deformed_by(deformation)
         sim_tri = copy.copy(sim_eq)
         sim_tri.deform_to(tri_box)
         sim_tri.run(MEHPLinearSolverConfig())
         stress_tri = np.asarray(sim_tri.get_stress_tensor(), dtype=float)
-        expected = (F @ stress_eq @ F.T) / np.linalg.det(F)
+        expected = (deformation @ stress_eq @ deformation.T) / np.linalg.det(
+            deformation
+        )
         np.testing.assert_allclose(stress_tri, expected, rtol=1e-6, atol=1e-9)
 
         theta = 0.6
-        Q = np.array(
+        rotation = np.array(
             [
                 [np.cos(theta), -np.sin(theta), 0.0],
                 [np.sin(theta), np.cos(theta), 0.0],
@@ -1033,12 +1037,14 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
             ],
             dtype=float,
         )
-        rot_box = self.saturatedTestUniverse.get_box().deformed_by(Q @ F)
+        rot_box = self.saturated_universe.get_box().deformed_by(rotation @ deformation)
         sim_rot = copy.copy(sim_eq)
         sim_rot.deform_to(rot_box)
         sim_rot.run(MEHPLinearSolverConfig())
         stress_rot = np.asarray(sim_rot.get_stress_tensor(), dtype=float)
-        np.testing.assert_allclose(stress_rot, Q @ stress_tri @ Q.T, atol=1e-9)
+        np.testing.assert_allclose(
+            stress_rot, rotation @ stress_tri @ rotation.T, atol=1e-9
+        )
 
     def test_outputs_simplification_2d_gamma_and_custom_stress(self) -> None:
         """Test step/average outputs, simplification, 2D invariants, get_gamma, and custom evaluator stress."""
@@ -1170,7 +1176,7 @@ class TestMEHPSimulatorBindings(UniverseUsingTestCase):
         self.assertGreaterEqual(unlinked, 0)
         self.assertLessEqual(sim_simp.get_nr_of_links(), n_links_before)
 
-        sim_simp2 = MEHPSimulator(self.saturatedTestUniverse)
+        sim_simp2 = MEHPSimulator(self.saturated_universe)
         sim_simp2.run()
         simplified = sim_simp2.simplify_network(
             StructureSimplificationMode.INACTIVE_THEN_X2F, tolerance=1e-6

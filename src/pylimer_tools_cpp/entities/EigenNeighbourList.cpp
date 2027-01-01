@@ -82,6 +82,8 @@ namespace entities {
     this->totalNrOfBuckets = dims[0] * dims[1] * dims[2];
     this->gridGeom =
       pylimer_tools::utils::PeriodicGridGeometry(this->box, dims);
+    this->reducedCellIsOrthogonal_ =
+      this->box.getReducedCellMatrix().isDiagonal();
     this->bucketWidths = this->gridGeom.cellWidth;
 
     const pylimer_tools::utils::PeriodicStencilSpan stencilSpan =
@@ -412,36 +414,18 @@ namespace entities {
     bucketIdxs.reserve(
       static_cast<size_t>(stencil.span[0] * stencil.span[1] * stencil.span[2]));
 
-    const long int nB0 = this->nrOfBuckets[0];
-    const long int nB1 = this->nrOfBuckets[1];
-    const long int nB2 = this->nrOfBuckets[2];
-    const long int nB0x1 = nB0 * nB1;
-
-    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
-      const long int nz =
-        stencil.fullAxis[2]
-          ? kz
-          : this->normalizeBucketIndex(stencil.start[2] + kz,
-                                       static_cast<size_t>(nB2));
-      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
-        const long int ny =
-          stencil.fullAxis[1]
-            ? ky
-            : this->normalizeBucketIndex(stencil.start[1] + ky,
-                                         static_cast<size_t>(nB1));
-        for (long int kx = 0; kx < stencil.span[0]; ++kx) {
-          const long int nx =
-            stencil.fullAxis[0]
-              ? kx
-              : this->normalizeBucketIndex(stencil.start[0] + kx,
-                                           static_cast<size_t>(nB0));
-          const bucket_idx_t bucketIndex = nx + ny * nB0 + nz * nB0x1;
+    this->forEachStencilSlice(
+      sourceCoords,
+      newCutoff,
+      isDefault,
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        for (size_t b = firstBucket; b < lastBucketExcl; ++b) {
+          const bucket_idx_t bucketIndex = static_cast<bucket_idx_t>(b);
           bucketIdxs.push_back(bucketIndex);
           foundSource = foundSource || (baseBucketIndex == bucketIndex);
           foundTarget = foundTarget || (targetBucketIndex == bucketIndex);
         }
-      }
-    }
+      });
 
     if (!foundTarget || !foundSource) {
       if (isDefault) {
@@ -848,8 +832,7 @@ namespace entities {
       }
     }
 
-    const Eigen::Matrix3d cell = this->box.getReducedCellMatrix();
-    const bool isOrthogonal = cell.isDiagonal();
+    const bool isOrthogonal = this->reducedCellIsOrthogonal_;
     const double maxDistanceSq = maxDistance * maxDistance;
     const long int nB0 = this->nrOfBuckets[0];
     const long int nB0x1 = nB0 * this->nrOfBuckets[1];
@@ -895,10 +878,13 @@ namespace entities {
     if (!this->isInitialized()) {
       return sizes;
     }
-    for (size_t b = 0; b < this->totalNrOfBuckets; ++b) {
-      sizes[static_cast<Eigen::Index>(b)] =
-        static_cast<int>(this->bucketOffsets[b + 1] - this->bucketOffsets[b]);
-    }
+    std::transform(this->bucketOffsets.begin() + 1,
+                   this->bucketOffsets.end(),
+                   this->bucketOffsets.begin(),
+                   sizes.begin(),
+                   [](const size_t end, const size_t start) {
+                     return static_cast<int>(end - start);
+                   });
     return sizes;
   }
 
@@ -948,33 +934,15 @@ namespace entities {
     res.reserve(
       static_cast<size_t>(stencil.span[0] * stencil.span[1] * stencil.span[2]));
 
-    const long int nB0 = this->nrOfBuckets[0];
-    const long int nB1 = this->nrOfBuckets[1];
-    const long int nB2 = this->nrOfBuckets[2];
-    const long int nB0x1 = nB0 * nB1;
-
-    for (long int kz = 0; kz < stencil.span[2]; ++kz) {
-      const long int nz =
-        stencil.fullAxis[2]
-          ? kz
-          : this->normalizeBucketIndex(stencil.start[2] + kz,
-                                       static_cast<size_t>(nB2));
-      for (long int ky = 0; ky < stencil.span[1]; ++ky) {
-        const long int ny =
-          stencil.fullAxis[1]
-            ? ky
-            : this->normalizeBucketIndex(stencil.start[1] + ky,
-                                         static_cast<size_t>(nB1));
-        for (long int kx = 0; kx < stencil.span[0]; ++kx) {
-          const long int nx =
-            stencil.fullAxis[0]
-              ? kx
-              : this->normalizeBucketIndex(stencil.start[0] + kx,
-                                           static_cast<size_t>(nB0));
-          res.push_back(nx + ny * nB0 + nz * nB0x1);
+    this->forEachStencilSlice(
+      coordinates,
+      newCutoff,
+      false,
+      [&](const size_t firstBucket, const size_t lastBucketExcl) {
+        for (size_t b = firstBucket; b < lastBucketExcl; ++b) {
+          res.push_back(static_cast<bucket_idx_t>(b));
         }
-      }
-    }
+      });
 
     if (sort) {
       std::sort(res.begin(), res.end());

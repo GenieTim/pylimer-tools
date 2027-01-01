@@ -1,66 +1,33 @@
+# load the cereal library (header-only serialization)
 include(FetchContent)
 
-if (NOT DEFINED vendor_suffix)
-    set(vendor_suffix "")
-endif ()
-
 if (NOT DEFINED cereal_LOADED)
-    # include(FetchContent)
-    # FetchContent_Declare(
-    # 	cereal
-    # 	GIT_REPOSITORY https://github.com/USCiLab/cereal.git
-    # 	GIT_TAG        v1.3.2
-    # )
-    # FetchContent_MakeAvailable(cereal)
-    set(cereal_PREFIX_PATH "${CMAKE_CURRENT_LIST_DIR}/cereal${vendor_suffix}")
+    message(STATUS "Using FetchContent to load cereal")
+    FetchContent_Declare(
+        cereal
+        GIT_REPOSITORY https://github.com/USCiLab/cereal.git
+        GIT_TAG v1.3.2
+        GIT_SHALLOW TRUE
+        # Only the headers are needed: a directory without a CMakeLists.txt
+        # makes FetchContent skip cereal's own build configuration
+        SOURCE_SUBDIR headers-only
+    )
+    FetchContent_MakeAvailable(cereal)
 
-    include(${CMAKE_CURRENT_LIST_DIR}/vendorForwardArgs.cmake)
+    set(cereal_INCLUDE_DIRS "${cereal_SOURCE_DIR}/include")
 
-    include(ExternalProject)
-    if (EXISTS "${cereal_PREFIX_PATH}/cerealLib-install/include/cereal")
-        add_custom_target(cerealLib)
-    else ()
-        ExternalProject_Add(cerealLib
-                GIT_REPOSITORY https://github.com/GenieTim/cereal.git # https://github.com/USCiLab/cereal.git
-                # A shallow clone could not check out this commit anymore
-                # once the branch has moved on
-                GIT_TAG 8a8ef6bd5e5416de839f1fb164b734292d2641e4
-                GIT_SUBMODULES_RECURSE ON
-                UPDATE_COMMAND ""
-                PREFIX ${cereal_PREFIX_PATH}
-                INSTALL_DIR ${cereal_PREFIX_PATH}/cerealLib-install
-                CMAKE_ARGS
-                    ${VENDOR_FORWARD_CMAKE_ARGS}
-                    -DCMAKE_INSTALL_PREFIX=${cereal_PREFIX_PATH}/cerealLib-install
-                    -DINSTALL_LIBDIR=${cereal_PREFIX_PATH}/cerealLib-install/lib
-                    -DCMAKE_INSTALL_LIBDIR=${cereal_PREFIX_PATH}/cerealLib-install/lib
-                    -DJUST_INSTALL_CEREAL=ON
-                    -DSKIP_PORTABILITY_TEST=ON
-                    -DBUILD_TESTS=OFF
-                    -DBUILD_SHARED_LIBS=OFF
-        )
-    endif ()
-
-    # add_library(cereal STATIC IMPORTED)
-    # add_dependencies(cereal cerealLib)
-    # set(cereal_INCLUDE_DIRS "${cereal_PREFIX_PATH}/cerealLib-install/include")
-    # file(GLOB cereal_LIBRARIES "${cereal_PREFIX_PATH}/cerealLib-install/lib/${LIBRARY_PREFIX}cereal*")
-    # set_target_properties(cereal PROPERTIES IMPORTED_LOCATION ${cereal_LIBRARIES})
-    if (EXISTS "${cereal_PREFIX_PATH}/cerealLib-install/include")
-        set(cereal_INCLUDE_DIRS "${cereal_PREFIX_PATH}/cerealLib-install/include")
-    else ()
-        set(cereal_INCLUDE_DIRS "${cereal_PREFIX_PATH}/src/cerealLib/include")
+    if (NOT TARGET cereal)
+        add_library(cereal INTERFACE)
+        target_include_directories(cereal SYSTEM INTERFACE "${cereal_INCLUDE_DIRS}")
     endif ()
 
     set(cereal_LOADED ON)
 endif ()
 
-
 if (NOT DEFINED CEREALIZABLE)
     option(CEREALIZABLE "Enable serialisation of various classes" ON)
 endif ()
 if (CEREALIZABLE)
-    add_definitions(-DCEREALIZABLE)
     add_compile_definitions(CEREALIZABLE)
     message(STATUS "Enabling serialization for classes in the project. Use the CEREALIZABLE CMake option to enable/disable this feature.")
 else ()

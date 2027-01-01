@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 from dataclasses import FrozenInstanceError
+import math
 import os
 import statistics
 import tempfile
@@ -114,6 +115,34 @@ class TestCliAndGenerate(unittest.TestCase):
                 n_beads_per_chain_1=10,
                 seed=1,
             )
+
+    def test_generated_bonds_have_gaussian_statistics(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        universe = generate_structure(
+            params=params,
+            target_p=0.9,
+            n_chains_crosslinkers=250,
+            n_chains_1=500,
+            n_beads_per_chain_1=50,
+            seed=1,
+        )
+        lengths = universe.compute_bond_lengths()
+        mean_square = statistics.fmean(b**2 for b in lengths)
+        expected_mean_square = (
+            params.get("<b^2>").to(params.get("distance_units") ** 2).magnitude
+        )
+        self.assertAlmostEqual(mean_square / expected_mean_square, 1.0, delta=0.05)
+        # <b>^2 / <b^2> = 8 / (3 pi) and <b^4> / <b^2>^2 = 5 / 3 for Gaussian bonds
+        self.assertAlmostEqual(
+            statistics.fmean(lengths) ** 2 / mean_square,
+            8.0 / (3.0 * math.pi),
+            delta=0.01,
+        )
+        self.assertAlmostEqual(
+            statistics.fmean(b**4 for b in lengths) / mean_square**2,
+            5.0 / 3.0,
+            delta=0.07,
+        )
 
     def test_generate_structure_target_wsol(self) -> None:
         params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
@@ -463,6 +492,23 @@ class TestCliAndGenerate(unittest.TestCase):
         float_f_cfg.validate()
         generator = prepare_structure_generation(params=params, config=float_f_cfg)
         self.assertGreater(generator.get_nr_of_atoms(), 0)
+
+    def test_more_functional_groups_than_beads(self) -> None:
+        params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)
+        for functionalize_discrete in (True, False):
+            with self.subTest(functionalize_discrete=functionalize_discrete):
+                config = NetworkGenerationConfig(
+                    target_p=0.9,
+                    n_chains_crosslinkers=50,
+                    n_beads_per_xlink=2,
+                    target_f=4,
+                    functionalize_discrete=functionalize_discrete,
+                    n_chains_1=100,
+                    n_beads_per_chain_1=6,
+                    seed=1,
+                )
+                generator = prepare_structure_generation(params=params, config=config)
+                self.assertEqual(generator.get_nr_of_atoms(), 50 * 2 + 100 * 6)
 
     def test_generate_without_crosslinkers(self) -> None:
         params = get_parameters_for_polymer("PDMS", ParameterType.GAUSSIAN)

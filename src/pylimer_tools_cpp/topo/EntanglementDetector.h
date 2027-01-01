@@ -275,7 +275,8 @@ randomlyFindEntanglementsOnDemand(
   const double upperCutoff,
   const double lowerCutoff = 0.,
   const size_t minimumNrOfEntanglements = 0,
-  const double sameStrandCutoff = 3,
+  const double sameStrandCutoff =
+    pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
   const std::string& seed = "",
   EntanglementFilteringMode filteringMode =
     EntanglementFilteringMode::OMIT_INACTIVE,
@@ -318,7 +319,8 @@ randomlyFindEntanglements(
   const double upperCutoff,
   const double lowerCutoff = 0.,
   const size_t minimumNrOfEntanglements = 0,
-  const double sameStrandCutoff = 3,
+  const double sameStrandCutoff =
+    pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
   const std::string& seed = "",
   const EntanglementFilteringMode filteringMode =
     EntanglementFilteringMode::OMIT_INACTIVE,
@@ -381,17 +383,19 @@ randomlyFindEntanglements(
  * @return AtomPairEntanglements
  */
 AtomPairEntanglements
-randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
-                          const size_t nrOfEntanglementsToSample,
-                          const double upperCutoff,
-                          const double lowerCutoff = 0.,
-                          const size_t minimumNrOfEntanglements = 0,
-                          const double sameStrandCutoff = 3,
-                          const std::string& seed = "",
-                          int crossLinkerType = 2,
-                          bool ignoreCrosslinks = true,
-                          EntanglementFilteringMode filteringMode =
-                            EntanglementFilteringMode::OMIT_INACTIVE);
+randomlyFindEntanglements(
+  const pylimer_tools::entities::Universe& universe,
+  const size_t nrOfEntanglementsToSample,
+  const double upperCutoff,
+  const double lowerCutoff = 0.,
+  const size_t minimumNrOfEntanglements = 0,
+  const double sameStrandCutoff =
+    pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
+  const std::string& seed = "",
+  int crossLinkerType = 2,
+  bool ignoreCrosslinks = true,
+  EntanglementFilteringMode filteringMode =
+    EntanglementFilteringMode::OMIT_INACTIVE);
 
 inline AtomPairEntanglements
 randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
@@ -424,17 +428,19 @@ randomlyFindEntanglements(const pylimer_tools::entities::Universe& universe,
  * lists and topological leaf peeling.
  */
 inline AtomPairEntanglements
-randomlyFindEntanglementsV2(const pylimer_tools::entities::Universe& universe,
-                            const size_t nrOfEntanglementsToSample,
-                            const double upperCutoff,
-                            const double lowerCutoff = 0.,
-                            const size_t minimumNrOfEntanglements = 0,
-                            const double sameStrandCutoff = 3,
-                            const std::string& seed = "",
-                            int crossLinkerType = 2,
-                            bool ignoreCrosslinks = true,
-                            EntanglementFilteringMode filteringMode =
-                              EntanglementFilteringMode::OMIT_INACTIVE)
+randomlyFindEntanglementsV2(
+  const pylimer_tools::entities::Universe& universe,
+  const size_t nrOfEntanglementsToSample,
+  const double upperCutoff,
+  const double lowerCutoff = 0.,
+  const size_t minimumNrOfEntanglements = 0,
+  const double sameStrandCutoff =
+    pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
+  const std::string& seed = "",
+  int crossLinkerType = 2,
+  bool ignoreCrosslinks = true,
+  EntanglementFilteringMode filteringMode =
+    EntanglementFilteringMode::OMIT_INACTIVE)
 {
   return randomlyFindEntanglements(universe,
                                    nrOfEntanglementsToSample,
@@ -548,7 +554,8 @@ struct LoopEntanglementResult
  * @param upperCutoff Optional maximum 3D bead-pair distance (< 0 disables,
  * default: -1.0)
  * @param sameStrandCutoff Minimum bond separation between entangled beads on
- * the same strand / across a shared junction (default: 3.0)
+ * the same strand / across a shared junction (default:
+ * DEFAULT_SAME_STRAND_CUTOFF)
  * @param cycleMode Cycle basis extraction mode (default: MINIMUM_CYCLE_BASIS)
  * @param filteringMode Filtering mode for inactive/soluble rings (default:
  * OMIT_INACTIVE)
@@ -560,7 +567,8 @@ detectLoopEntanglements(
   int crossLinkerType = 2,
   int maxCycleOrder = 8,
   double upperCutoff = -1.0,
-  double sameStrandCutoff = 3.0,
+  double sameStrandCutoff =
+    pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
   LoopCycleMode cycleMode = LoopCycleMode::MINIMUM_CYCLE_BASIS,
   EntanglementFilteringMode filteringMode =
     EntanglementFilteringMode::OMIT_INACTIVE);

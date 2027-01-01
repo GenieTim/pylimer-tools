@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 
-cd "$(dirname "$0")/.." || exit
+set -euo pipefail
 
-# Make sure you have the latest version of PyPA’s build installed:
+cd "$(dirname "$0")/.."
+
+# Make sure you have the latest version of PyPA's build installed:
 # python3 -m pip install --upgrade build
 # python3 -m pip install --upgrade twine
 
 rm -rf dist/
 
+# The package contains the stubs, i.e., they have to be up to date beforehand
+./bin/make-stubs.sh
+
 python -m build
-pybind11-stubgen pylimer_tools_cpp -o src --numpy-array-remove-parameters

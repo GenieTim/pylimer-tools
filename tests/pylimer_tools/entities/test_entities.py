@@ -24,7 +24,7 @@ from pylimer_tools_cpp import (
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../.."))
-from tests.pylimer_tools.universeUsingTestCase import UniverseUsingTestCase
+from tests.pylimer_tools.universe_using_test_case import UniverseUsingTestCase
 
 
 class TestEntities(UniverseUsingTestCase):
@@ -39,40 +39,40 @@ class TestEntities(UniverseUsingTestCase):
         super().setUp()
 
     def test_universe(self):
-        self.assertIsInstance(self.emptyUniverse, Universe)
+        self.assertIsInstance(self.empty_universe, Universe)
         # check that the except paths work too: non-existant atom ids & type
-        self.assertEqual([], self.emptyUniverse.get_atoms_by_type(1))
-        self.assertRaises(IndexError, lambda: self.emptyUniverse.get_atom(1))
+        self.assertEqual([], self.empty_universe.get_atoms_by_type(1))
+        self.assertRaises(IndexError, lambda: self.empty_universe.get_atom(1))
 
-        self.assertCountEqual([], self.emptyUniverse.get_molecules(0))
-        self.assertCountEqual([], self.emptyUniverse.get_chains_with_crosslinker(0))
-        self.assertEqual(0, self.emptyUniverse.get_nr_of_atoms())
+        self.assertCountEqual([], self.empty_universe.get_molecules(0))
+        self.assertCountEqual([], self.empty_universe.get_chains_with_crosslinker(0))
+        self.assertEqual(0, self.empty_universe.get_nr_of_atoms())
 
-        atom = self.testUniverseSmall.get_atom(1)
+        atom = self.small_universe.get_atom(1)
         self.assertEqual(
             atom,
             Atom(
-                self.testAtomsSmall.iloc[0]["id"],
-                self.testAtomsSmall.iloc[0]["type"],
-                self.testAtomsSmall.iloc[0]["x"],
-                self.testAtomsSmall.iloc[0]["y"],
-                self.testAtomsSmall.iloc[0]["z"],
-                self.testAtomsSmall.iloc[0]["nx"],
-                self.testAtomsSmall.iloc[0]["ny"],
-                self.testAtomsSmall.iloc[0]["nz"],
+                self.small_atoms.iloc[0]["id"],
+                self.small_atoms.iloc[0]["type"],
+                self.small_atoms.iloc[0]["x"],
+                self.small_atoms.iloc[0]["y"],
+                self.small_atoms.iloc[0]["z"],
+                self.small_atoms.iloc[0]["nx"],
+                self.small_atoms.iloc[0]["ny"],
+                self.small_atoms.iloc[0]["nz"],
             ),
         )
         self.assertIsInstance(atom, Atom)
 
     def test_molecule_entity(self):
-        universe = self.testUniverseSmall
+        universe = self.small_universe
         self.assertEqual(4, len(universe.get_atoms_by_type(1)))
         self.assertEqual(2, len(universe.get_atoms_by_type(2)))
         molecules = universe.get_molecules(0)
         self.assertEqual(len(molecules), 2)
         self.assertEqual(molecules[0].get_nr_of_atoms(), 3)
         self.assertEqual(
-            np.sum([m.get_nr_of_atoms() for m in molecules]), len(self.testAtomsSmall)
+            np.sum([m.get_nr_of_atoms() for m in molecules]), len(self.small_atoms)
         )
         molecules = universe.get_molecules(2)
         self.assertEqual(len(molecules), 2)
@@ -96,10 +96,10 @@ class TestEntities(UniverseUsingTestCase):
         self.assertEqual(universe.get_nr_of_atoms(), universe_clone.get_nr_of_atoms())
 
         # New cluster / molecule count and multi-type omission APIs
-        self.assertEqual(self.emptyUniverse.get_nr_of_clusters(), 0)
-        self.assertEqual(self.emptyUniverse.get_cluster_sizes(), [])
-        self.assertEqual(self.emptyUniverse.get_nr_of_molecules(-1), 0)
-        self.assertEqual(self.emptyUniverse.get_molecules([2, 3]), [])
+        self.assertEqual(self.empty_universe.get_nr_of_clusters(), 0)
+        self.assertEqual(self.empty_universe.get_cluster_sizes(), [])
+        self.assertEqual(self.empty_universe.get_nr_of_molecules(-1), 0)
+        self.assertEqual(self.empty_universe.get_molecules([2, 3]), [])
 
         self.assertEqual(universe.get_nr_of_clusters(), len(universe.get_clusters()))
         self.assertEqual(
@@ -113,7 +113,7 @@ class TestEntities(UniverseUsingTestCase):
         self.assertEqual(universe.get_molecules([1, 2]), [])
 
     def test_molecule_entity_iterations(self):
-        molecules = self.testUniverseSmall.get_molecules(0)
+        molecules = self.small_universe.get_molecules(0)
         # test iteration & return type
         for molecule in molecules:
             self.assertIsInstance(molecule, Molecule)

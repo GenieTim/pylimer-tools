@@ -73,25 +73,31 @@ gradientDescent(const MatrixType& A,
     initialX.size() == b.size()
       ? initialX
       : Eigen::VectorXd::Zero(b.size()); // Initialize solution vector
-  Eigen::VectorXd residual = b - A * x;  // Compute initial residual r = b - Ax
   Eigen::VectorXd Ar(b.size());
+  Ar.noalias() = A * x;
+  Eigen::VectorXd residual = b - Ar; // Compute initial residual r = b - Ax
 
-  const double initialNorm =
-    initialResidual > 0.0 ? initialResidual : residual.norm();
   double residualNorm = residual.norm();
+  const double initialNorm =
+    initialResidual > 0.0 ? initialResidual : residualNorm;
 
   while (needsGradientDescentIteration(
     residualNorm, initialNorm, tolerance, iteration, maxIterations)) {
     Ar.noalias() = A * residual;
-    const double rDotR = residual.squaredNorm();
-    const double stepSize =
-      rDotR / residual.dot(Ar); // Optimal step size for SPD systems
+    const double rDotR = residualNorm * residualNorm;
+    const double denom = residual.dot(Ar);
+    if (!std::isfinite(denom) || denom <= 0.0) {
+      throw std::runtime_error(
+        "Steepest descent broke down: non-positive or non-finite curvature.");
+    }
+    const double stepSize = rDotR / denom; // Optimal step size for SPD systems
     x += stepSize * residual;
     iteration += 1;
 
     // Recompute residual periodically to prevent floating point drift
     if (iteration % 50 == 0) {
-      residual.noalias() = b - A * x;
+      Ar.noalias() = A * x;
+      residual = b - Ar;
     } else {
       // Efficient residual update: r_{k+1} = r_k - alpha * A * r_k
       residual -= stepSize * Ar;
@@ -157,37 +163,43 @@ gradientDescentBarzilaiBorwein(
     initialX.size() == b.size()
       ? initialX
       : Eigen::VectorXd::Zero(b.size()); // Initialize solution vector
-  Eigen::VectorXd gradient = A * x - b; // Compute initial gradient: ∇f = Ax - b
-  double alpha = learningRate;          // Initial step size
-
   Eigen::VectorXd nextX(b.size());
   Eigen::VectorXd nextGradient(b.size());
   Eigen::VectorXd deltaGradient(b.size());
+  nextGradient.noalias() = A * x;
+  nextGradient -= b; // Compute initial gradient: ∇f = Ax - b
+  Eigen::VectorXd gradient = nextGradient;
+  double alpha = learningRate; // Initial step size
 
-  const double initialNorm =
-    initialResidual > 0.0 ? initialResidual : gradient.norm();
   double gradientNorm = gradient.norm();
+  const double initialNorm =
+    initialResidual > 0.0 ? initialResidual : gradientNorm;
   while (needsGradientDescentIteration(
     gradientNorm, initialNorm, tolerance, iteration, maxIterations)) {
     nextX.noalias() = x - alpha * gradient;
-    nextGradient.noalias() = A * nextX - b;
+    nextGradient.noalias() = A * nextX;
+    nextGradient -= b;
     deltaGradient.noalias() = nextGradient - gradient;
 
     // Since deltaX = nextX - x = -alpha * gradient:
     // deltaX . deltaX = alpha^2 * gradient.squaredNorm()
     // deltaX . deltaGradient = -alpha * gradient.dot(deltaGradient)
-    const double sTs = alpha * alpha * gradient.squaredNorm();
+    const double sTs = alpha * alpha * gradientNorm * gradientNorm;
     const double sTy = -alpha * gradient.dot(deltaGradient);
-    const double alphaLong = sTs / sTy;
-    const double alphaShort = sTy / deltaGradient.squaredNorm();
+    double nextAlpha = learningRate;
+    if (shortAlpha) {
+      const double yTy = deltaGradient.squaredNorm();
+      if (yTy > 0.0 && std::isfinite(yTy)) {
+        nextAlpha = sTy / yTy;
+      }
+    } else if (std::abs(sTy) > 0.0 && std::isfinite(sTy)) {
+      nextAlpha = sTs / sTy;
+    }
 
     x.swap(nextX);
     gradient.swap(nextGradient);
     gradientNorm = gradient.norm();
-    alpha = shortAlpha ? alphaShort : alphaLong;
-    if (!std::isfinite(alpha)) {
-      alpha = learningRate; // Reset alpha to a reasonable value
-    }
+    alpha = std::isfinite(nextAlpha) ? nextAlpha : learningRate;
 
     iteration++;
 
@@ -299,7 +311,8 @@ gradientDescentHeavyBallBarzilaiBorwein(
     }
 
     nextX.noalias() = x + step;
-    nextGradient.noalias() = A * nextX - b;
+    nextGradient.noalias() = A * nextX;
+    nextGradient -= b;
     double nextGradientNorm = nextGradient.norm();
     const double currentGradientNorm = gradientNorm;
 
@@ -316,7 +329,8 @@ gradientDescentHeavyBallBarzilaiBorwein(
         }
         step.noalias() = -safeAlpha * gradient;
         nextX.noalias() = x + step;
-        nextGradient.noalias() = A * nextX - b;
+        nextGradient.noalias() = A * nextX;
+        nextGradient -= b;
         nextGradientNorm = nextGradient.norm();
         iteration++;
         if (std::isfinite(nextGradientNorm) &&

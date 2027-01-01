@@ -84,11 +84,12 @@ class Atom:
                     :param pbc_box: The periodic boundary conditions box
                     :return: Euclidean distance between the atoms
         """
-    def distance_to_unwrapped(self, arg0: Atom, arg1: Box) -> float:
+    def distance_to_unwrapped(self, to_atom: Atom, pbc_box: Box) -> float:
         """
                  Compute the distance to another atom respecting the periodic image flags.
                  
                  :param to_atom: The target atom
+                 :param pbc_box: The periodic boundary conditions box
                  :return: Unwrapped distance to the target atom
         """
     def get_coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
@@ -141,7 +142,7 @@ class Atom:
                     
                     :return: The atom's type classification
         """
-    def get_unwrapped_coordinates(self, arg0: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+    def get_unwrapped_coordinates(self, box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
                  Get the unwrapped coordinates of this atom.
                  
@@ -203,11 +204,12 @@ class Atom:
                  :param pbc_box: The periodic boundary conditions box  
                  :return: Vector representing the mean position (unwrapped)
         """
-    def vector_to_unwrapped(self, arg0: Atom, arg1: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
+    def vector_to_unwrapped(self, to_atom: Atom, pbc_box: Box) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
                  Compute the vector to another atom respecting the periodic image flags.
                  
                  :param to_atom: The target atom
+                 :param pbc_box: The periodic boundary conditions box
                  :return: Unwrapped vector to the target atom
         """
 class AtomPairEntanglements:
@@ -216,10 +218,16 @@ class AtomPairEntanglements:
           A struct to store pairs of atoms that are close together and could be entanglements.
         
     """
+    def __getstate__(self) -> tuple[list[tuple[int, int]], list[int]]:
+        ...
     def __init__(self) -> None:
         """
         Get an instance of this struct
         """
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     @property
     def pair_of_atom(self) -> list[int]:
         """
@@ -376,6 +384,8 @@ class BatchedCorrelator:
                  :param m: Averaging factor between consecutive levels; ``p`` must be a
                            multiple of ``m`` if ``num_correlators > 1`` (default: 2)
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def add(self, values: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> None:
@@ -944,6 +954,8 @@ class Correlator:
                  :param m: Averaging factor between consecutive levels; ``p`` must be a
                            multiple of ``m`` if ``num_correlators > 1`` (default: 2)
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def add(self, value: typing.SupportsFloat | typing.SupportsIndex) -> None:
@@ -1020,12 +1032,20 @@ class CrosslinkerUniverse:
     
           A struct representing the topological and spatial state of crosslinkers and strands
           without explicitly instantiating all individual strand beads.
+    
+          The array properties are read-only copies; assign a whole array to change them.
         
     """
+    def __getstate__(self) -> tuple[numpy.typing.NDArray[numpy.int32], numpy.typing.NDArray[numpy.float64], numpy.typing.NDArray[numpy.float64], numpy.typing.NDArray[numpy.float64], list[list[int]], numpy.typing.NDArray[numpy.int32], numpy.typing.NDArray[numpy.int64], numpy.typing.NDArray[numpy.int64], numpy.typing.NDArray[numpy.int32], numpy.typing.NDArray[numpy.int32], numpy.typing.NDArray[numpy.float64], numpy.typing.NDArray[numpy.float64], numpy.typing.NDArray[numpy.uint64]]:
+        ...
     def __init__(self) -> None:
         """
         Get an instance of this struct
         """
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     def classify_strand(self, strand_idx: typing.SupportsInt | typing.SupportsIndex) -> StrandCategory:
         """
               Classify a strand into its topological StrandCategory.
@@ -1085,46 +1105,46 @@ class CrosslinkerUniverse:
               :return: Dict mapping atom type to mean degree.
         """
     @property
-    def bead_distance_in_strand(self) -> list[float]:
+    def bead_distance_in_strand(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @bead_distance_in_strand.setter
-    def bead_distance_in_strand(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
+    def bead_distance_in_strand(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def beads_in_strand(self) -> list[int]:
+    def beads_in_strand(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @beads_in_strand.setter
-    def beads_in_strand(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def beads_in_strand(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def mean_squared_bead_distance_in_strand(self) -> list[float]:
+    def mean_squared_bead_distance_in_strand(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @mean_squared_bead_distance_in_strand.setter
-    def mean_squared_bead_distance_in_strand(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
+    def mean_squared_bead_distance_in_strand(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def strand_bead_type(self) -> list[int]:
+    def strand_bead_type(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @strand_bead_type.setter
-    def strand_bead_type(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def strand_bead_type(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def strand_from(self) -> list[int]:
+    def strand_from(self) -> numpy.typing.NDArray[numpy.int64]:
         ...
     @strand_from.setter
-    def strand_from(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def strand_from(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def strand_seeds(self) -> list[int]:
+    def strand_seeds(self) -> numpy.typing.NDArray[numpy.uint64]:
         ...
     @strand_seeds.setter
-    def strand_seeds(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def strand_seeds(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def strand_to(self) -> list[int]:
+    def strand_to(self) -> numpy.typing.NDArray[numpy.int64]:
         ...
     @strand_to.setter
-    def strand_to(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def strand_to(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
     def strands_of_xlink(self) -> list[list[int]]:
@@ -1133,34 +1153,34 @@ class CrosslinkerUniverse:
     def strands_of_xlink(self, arg0: collections.abc.Sequence[collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]]) -> None:
         ...
     @property
-    def xlink_chain_id(self) -> list[int]:
+    def xlink_chain_id(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @xlink_chain_id.setter
-    def xlink_chain_id(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def xlink_chain_id(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def xlink_types(self) -> list[int]:
+    def xlink_types(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @xlink_types.setter
-    def xlink_types(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
+    def xlink_types(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def xlink_x(self) -> list[float]:
+    def xlink_x(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @xlink_x.setter
-    def xlink_x(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
+    def xlink_x(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def xlink_y(self) -> list[float]:
+    def xlink_y(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @xlink_y.setter
-    def xlink_y(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
+    def xlink_y(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
     @property
-    def xlink_z(self) -> list[float]:
+    def xlink_z(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @xlink_z.setter
-    def xlink_z(self, arg0: collections.abc.Sequence[typing.SupportsFloat | typing.SupportsIndex]) -> None:
+    def xlink_z(self, arg1: numpy.typing.ArrayLike) -> None:
         ...
 class DPDBackend(enum.Enum):
     """
@@ -1202,19 +1222,14 @@ class DPDSimulator:
         """
     def __getstate__(self) -> tuple[bytes]:
         ...
-    def __init__(self, universe: Universe, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, slipspring_bond_type: typing.SupportsInt | typing.SupportsIndex = 9, is_2d: bool = False, seed: str = '', assume_box_large_enough: bool = False) -> None:
+    def __init__(self, universe: Universe, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, slipspring_bond_type: typing.SupportsInt | typing.SupportsIndex = 9, *, is_2d: bool = False, seed: str = '', assume_box_large_enough: bool = False) -> None:
         """
         Get an instance of this class
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
-    def assume_box_large_enough(self, assume: bool = True) -> None:
-        """
-                  Configure whether to assume minimum-image PBC is sufficient for all bonds.
-        
-                  If your bonds could exceed half the box length, keep this ``False`` (default) so per-bond periodic box offsets are tracked.
-                  Set to ``True`` to apply minimum-image PBC on every bond evaluation.
-        """
     def assumes_box_large_enough(self) -> bool:
         """
                   Return ``True`` if minimum-image PBC is assumed sufficient for bonds, ``False`` if per-bond periodic box offsets are tracked.
@@ -1244,8 +1259,16 @@ class DPDSimulator:
         """
                   Configure whether to assume minimum-image PBC is sufficient for all bonds.
         
-                  If your bonds could exceed half the box length, keep this ``False`` (default) so per-bond periodic box offsets are tracked.
-                  Set to ``True`` to apply minimum-image PBC on every bond evaluation.
+                  .. warning::
+                     Calling this method with no arguments defaults ``assume=True``
+                     (the opposite of the constructor, which defaults to
+                     ``assume_box_large_enough=False``). When ``assume=True``,
+                     minimum-image PBC is applied directly on every bond evaluation;
+                     any bond or strand exceeding half the box length (:math:`L / 2`)
+                     flips direction across the boundary, causing box-spanning strands
+                     and PBC-wrapping self-loops to silently collapse. Keep ``False``
+                     so per-bond periodic box offsets are tracked unless all bonds are
+                     guaranteed shorter than :math:`L / 2`.
         """
     def config_auto_correlator_output(self, values: collections.abc.Sequence[OutputConfiguration], num_corr_in: typing.SupportsInt | typing.SupportsIndex = 32, p: typing.SupportsInt | typing.SupportsIndex = 16, m: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
@@ -1269,7 +1292,7 @@ class DPDSimulator:
         
                   :param backend: Compute backend (``DPDBackend.CPU``, ``DPDBackend.METAL``, or ``DPDBackend.AUTO``)
         """
-    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1, allow_intramolecular: bool = True) -> None:
+    def config_bond_formation(self, num_bonds_to_form: typing.SupportsInt | typing.SupportsIndex, max_bonds_per_atom_type: collections.abc.Mapping[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex], *, bond_formation_dist: typing.SupportsFloat | typing.SupportsIndex = 1.1, attempt_bond_formation_every: typing.SupportsInt | typing.SupportsIndex = 10, atom_type_form_from: typing.SupportsInt | typing.SupportsIndex = 2, atom_type_form_to: typing.SupportsInt | typing.SupportsIndex = 1, allow_intramolecular: bool = True) -> None:
         """
                   Configure how to do bond formation during the run.
         
@@ -1918,153 +1941,155 @@ class DataFileReader:
         """
                  Initialize a new data file parser.
         """
+    def __repr__(self) -> str:
+        ...
     def get_additional_atom_data(self) -> dict[str, list[float]]:
         """
                  Get additional per-atom properties parsed from the data file (e.g., charge, diameter, density, vx, vy, vz).
         
                  :return: Dictionary mapping property names to lists of values
         """
-    def get_angle_from(self) -> list[int]:
+    def get_angle_from(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get starting atom IDs for all angles.
                  
-                 :return: Vector of starting atom IDs for angles
+                 :return: NumPy array of starting atom IDs for angles
         """
-    def get_angle_ids(self) -> list[int]:
+    def get_angle_ids(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get all angle IDs from the data file.
                  
-                 :return: Vector of angle IDs
+                 :return: NumPy array of angle IDs
         """
-    def get_angle_to(self) -> list[int]:
+    def get_angle_to(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get ending atom IDs for all angles.
                  
-                 :return: Vector of ending atom IDs for angles
+                 :return: NumPy array of ending atom IDs for angles
         """
-    def get_angle_types(self) -> list[int]:
+    def get_angle_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get all angle types from the data file.
                  
-                 :return: Vector of angle types
+                 :return: NumPy array of angle types
         """
-    def get_angle_via(self) -> list[int]:
+    def get_angle_via(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get central atom IDs for all angles.
                  
-                 :return: Vector of central atom IDs for angles
+                 :return: NumPy array of central atom IDs for angles
         """
-    def get_atom_ids(self) -> list[int]:
+    def get_atom_ids(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get all atom IDs from the data file.
                  
-                 :return: Vector of atom IDs
+                 :return: NumPy array of atom IDs
         """
-    def get_atom_nx(self) -> list[int]:
+    def get_atom_nx(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get periodic image flags in x direction for all atoms.
                  
-                 :return: Vector of nx values (image flags)
+                 :return: NumPy array of nx values (image flags)
         """
-    def get_atom_ny(self) -> list[int]:
+    def get_atom_ny(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get periodic image flags in y direction for all atoms.
                  
-                 :return: Vector of ny values (image flags)
+                 :return: NumPy array of ny values (image flags)
         """
-    def get_atom_nz(self) -> list[int]:
+    def get_atom_nz(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get periodic image flags in z direction for all atoms.
                  
-                 :return: Vector of nz values (image flags)
+                 :return: NumPy array of nz values (image flags)
         """
-    def get_atom_types(self) -> list[int]:
+    def get_atom_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get all atom types from the data file.
                  
-                 :return: Vector of atom types
+                 :return: NumPy array of atom types
         """
-    def get_atom_x(self) -> list[float]:
+    def get_atom_x(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Get x coordinates of all atoms.
                  
-                 :return: Vector of x coordinates
+                 :return: NumPy array of x coordinates
         """
-    def get_atom_y(self) -> list[float]:
+    def get_atom_y(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Get y coordinates of all atoms.
                  
-                 :return: Vector of y coordinates
+                 :return: NumPy array of y coordinates
         """
-    def get_atom_z(self) -> list[float]:
+    def get_atom_z(self) -> numpy.typing.NDArray[numpy.float64]:
         """
                  Get z coordinates of all atoms.
                  
-                 :return: Vector of z coordinates
+                 :return: NumPy array of z coordinates
         """
-    def get_bond_from(self) -> list[int]:
+    def get_bond_from(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get starting atom IDs for all bonds.
                  
-                 :return: Vector of starting atom IDs for bonds
+                 :return: NumPy array of starting atom IDs for bonds
         """
-    def get_bond_ids(self) -> list[int]:
+    def get_bond_ids(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get all bond IDs from the data file.
                  
-                 :return: Vector of bond IDs
+                 :return: NumPy array of bond IDs
         """
-    def get_bond_to(self) -> list[int]:
+    def get_bond_to(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get ending atom IDs for all bonds.
                  
-                 :return: Vector of ending atom IDs for bonds
+                 :return: NumPy array of ending atom IDs for bonds
         """
-    def get_bond_types(self) -> list[int]:
+    def get_bond_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get all bond types from the data file.
                  
-                 :return: Vector of bond types
+                 :return: NumPy array of bond types
         """
     def get_box(self) -> Box:
         """
                  Construct a Box matching the parsed orthogonal or triclinic bounds.
         """
-    def get_dihedral_angle_from(self) -> list[int]:
+    def get_dihedral_angle_from(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get first atom IDs for all dihedral angles.
                  
-                 :return: Vector of first atom IDs for dihedral angles
+                 :return: NumPy array of first atom IDs for dihedral angles
         """
-    def get_dihedral_angle_ids(self) -> list[int]:
+    def get_dihedral_angle_ids(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get all dihedral angle IDs from the data file.
                  
-                 :return: Vector of dihedral angle IDs
+                 :return: NumPy array of dihedral angle IDs
         """
-    def get_dihedral_angle_to(self) -> list[int]:
+    def get_dihedral_angle_to(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get fourth atom IDs for all dihedral angles.
                  
-                 :return: Vector of fourth atom IDs for dihedral angles
+                 :return: NumPy array of fourth atom IDs for dihedral angles
         """
-    def get_dihedral_angle_types(self) -> list[int]:
+    def get_dihedral_angle_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get all dihedral angle types from the data file.
                  
-                 :return: Vector of dihedral angle types
+                 :return: NumPy array of dihedral angle types
         """
-    def get_dihedral_angle_via1(self) -> list[int]:
+    def get_dihedral_angle_via1(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get second atom IDs for all dihedral angles.
                  
-                 :return: Vector of second atom IDs for dihedral angles
+                 :return: NumPy array of second atom IDs for dihedral angles
         """
-    def get_dihedral_angle_via2(self) -> list[int]:
+    def get_dihedral_angle_via2(self) -> numpy.typing.NDArray[numpy.int64]:
         """
                  Get third atom IDs for all dihedral angles.
                  
-                 :return: Vector of third atom IDs for dihedral angles
+                 :return: NumPy array of third atom IDs for dihedral angles
         """
     def get_high_x(self) -> float:
         """
@@ -2126,11 +2151,11 @@ class DataFileReader:
                  
                  :return: Map of atom types to their masses
         """
-    def get_molecule_ids(self) -> list[int]:
+    def get_molecule_ids(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Get all molecule IDs from the data file.
                  
-                 :return: Vector of molecule IDs
+                 :return: NumPy array of molecule IDs
         """
     def get_nr_of_angle_types(self) -> int:
         """
@@ -2237,6 +2262,8 @@ class DataFileWriter:
                 
                 :param universe: The universe to write to the data file
         """
+    def __repr__(self) -> str:
+        ...
     def config_atom_style(self, atom_style: AtomStyle = ...) -> None:
         """
                 Set the (LAMMPS) atom style to use for writing the atoms.
@@ -2558,6 +2585,8 @@ class HookeanForceEvaluator(MEHPForceEvaluator):
         ...
     def __init__(self, kappa: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
         ...
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
 class HybridConfig:
@@ -2663,7 +2692,7 @@ class LazyUniverseSequenceIterator:
            An iterator to iterate through the universes in :obj:`~pylimer_tools_cpp.UniverseSequence`.
       
     """
-    def __iter__(self) -> LazyUniverseSequenceIterator:
+    def __iter__(self) -> typing.Any:
         ...
     def __next__(self) -> Universe:
         ...
@@ -2698,6 +2727,8 @@ class LinearSystemMEHPSolver(MEHPSolver):
     """
     config: MEHPLinearSolverConfig
     def __init__(self, config: MEHPLinearSolverConfig = ...) -> None:
+        ...
+    def __repr__(self) -> str:
         ...
     def get_config(self) -> MEHPLinearSolverConfig:
         ...
@@ -2734,9 +2765,15 @@ class LoopEntanglementResult:
           Result of network-wide topological loop-catenation entanglement detection.
         
     """
+    def __getstate__(self) -> tuple[AtomPairEntanglements, list[int], list[int], list[int], list[float], int, int, int]:
+        ...
     def __init__(self) -> None:
         ...
     def __len__(self) -> int:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def size(self) -> int:
         ...
@@ -2773,6 +2810,12 @@ class LoopIntersectionInfo:
           :meth:`~pylimer_tools_cpp.Universe.find_loop_entanglements`.
         
     """
+    def __getstate__(self) -> tuple[list[Atom], int, int, typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"], float]:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     @property
     def direction(self) -> float:
         ...
@@ -2832,6 +2875,8 @@ class MCUniverseGenerator:
         
                  :param box: The simulation box.
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def add_crosslinkers(self, nr_of_crosslinkers: typing.SupportsInt | typing.SupportsIndex, crosslinker_functionality: typing.SupportsInt | typing.SupportsIndex = 4, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, position_distribution: PositionDistribution = ...) -> None:
@@ -3105,7 +3150,7 @@ class MCUniverseGenerator:
         
                   :return: The currently configured mean squared distance between beads
         """
-    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPNetwork:
+    def get_mehp_network(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., *, remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPNetwork:
         """
                  Build a canonical MEHPNetwork from the current simplified universe and optional sampled entanglements.
         
@@ -3116,7 +3161,7 @@ class MCUniverseGenerator:
                  :return: Configured MEHPNetwork instance.
         """
     @typing.overload
-    def get_mehp_simulator(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPSimulator:
+    def get_mehp_simulator(self, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, *, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, remove_dangling_chains: bool = False, include_free_chains: bool = False) -> MEHPSimulator:
         """
               Construct a unified MEHPSimulator from the current simplified universe and optional pre-sampled entanglements,
               bypassing the creation of a Universe.
@@ -3131,7 +3176,7 @@ class MCUniverseGenerator:
               :return: Configured MEHPSimulator instance.
         """
     @typing.overload
-    def get_mehp_simulator(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filter_dangling_and_soluble: bool = True, entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> MEHPSimulator:
+    def get_mehp_simulator(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., entanglement_mode: EntanglementMode = ..., force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> MEHPSimulator:
         """
               Sample random entanglements from the simplified universe and construct a unified MEHPSimulator,
               bypassing the creation of a Universe.
@@ -3142,7 +3187,7 @@ class MCUniverseGenerator:
               :param minimum_nr_of_entanglements: Minimum entanglements required; raises if fewer are found (default: 0).
               :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
               :param seed: PRNG seed string (empty uses generator seed).
-              :param filter_dangling_and_soluble: Omit entanglements on inactive strands (default: True).
+              :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
               :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
               :param force_evaluator: Optional constitutive force evaluator (defaults to HookeanForceEvaluator(1.0) when None).
               :param is_2d: Treat system as 2D when True (default: False).
@@ -3431,7 +3476,13 @@ class MEHPLinearSolverConfig:
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
     solver: SLESolver
-    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-09, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+    def __getstate__(self) -> tuple[SLESolver, StructureSimplificationMode, float, float, int, float, float, int, float, SlipMode, int, NonConvergenceBehaviour]:
+        ...
+    def __init__(self, solver: SLESolver = ..., simplification_mode: StructureSimplificationMode = ..., *, inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, residual_reduction: typing.SupportsFloat | typing.SupportsIndex = 1e-09, max_iterations: typing.SupportsInt | typing.SupportsIndex = 50000, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, in_place_rebuild_threshold: typing.SupportsFloat | typing.SupportsIndex = 0.15, cg_fallback_max_iterations: typing.SupportsInt | typing.SupportsIndex = 20000, gradient_descent_learning_rate: typing.SupportsFloat | typing.SupportsIndex = 0.01, slip_mode: SlipMode = ..., auto_amg_min_nr_of_links: typing.SupportsInt | typing.SupportsIndex = 300000, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def auto_amg_min_nr_of_links(self) -> int:
@@ -3488,12 +3539,14 @@ class MEHPNetwork:
     
           Canonical polymer network representation shared across MEHP linear-system,
           slip-link relaxation, and nonlinear optimization solvers.
+    
+          The array properties are read-only copies; assign a whole array to change them.
         
     """
     assume_box_large_enough: bool
     assume_complete: bool
     @staticmethod
-    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
+    def from_crosslinker_universe(box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., entanglement_mode: EntanglementMode = ..., *, remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
         """
                 Build a canonical MEHPNetwork from a coarse-grained CrosslinkerUniverse and optional StrandPairEntanglements.
         
@@ -3508,7 +3561,7 @@ class MEHPNetwork:
                 :return: Constructed MEHPNetwork.
         """
     @staticmethod
-    def from_universe(universe: Universe, entanglements: AtomPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
+    def from_universe(universe: Universe, entanglements: AtomPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., *, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
         """
                 Build a canonical MEHPNetwork from an atomistic Universe using DFS strand contraction.
         
@@ -3522,7 +3575,7 @@ class MEHPNetwork:
                 :return: Constructed MEHPNetwork.
         """
     @staticmethod
-    def from_universe_with_random_entanglements(universe: Universe, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., with_crosslinkers: bool = True, filter_dangling_and_soluble: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
+    def from_universe_with_random_entanglements(universe: Universe, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ..., keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPNetwork:
         """
                 Sample random entanglements from an atomistic Universe and build a canonical MEHPNetwork.
         
@@ -3531,12 +3584,12 @@ class MEHPNetwork:
                 :param upper_sampling_cutoff: Upper distance cutoff for pair sampling.
                 :param lower_sampling_cutoff: Lower distance cutoff for pair sampling.
                 :param min_nr_of_entanglements: Minimum entanglements required; raises if fewer are found.
-                :param same_strand_cutoff: Minimum chemical distance for same-strand pairs.
+                :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
                 :param seed: PRNG seed string (empty for random seed).
                 :param crosslinker_type: Atom type identifying crosslinker beads.
                 :param entanglement_mode: Entanglement representation mode.
-                :param with_crosslinkers: Exclude crosslinker beads as entanglement targets when True.
-                :param filter_dangling_and_soluble: Omit entanglements touching dangling/soluble strands during sampling.
+                :param ignore_crosslinks: Exclude crosslinker beads as entanglement targets when True.
+                :param filtering_mode: Filtering mode for entanglement sampling (default: EntanglementFilteringMode.NONE).
                 :param keep_2functional_crosslinkers: Keep degree-2 crosslinkers as explicit nodes.
                 :param remove_primary_loops: Remove polymer primary loops upon construction.
                 :param assume_box_large_enough: Assume box large enough for minimum-image PBC.
@@ -3548,6 +3601,8 @@ class MEHPNetwork:
         """
         Construct an empty MEHPNetwork.
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def compute_active_weight_fraction(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001, is_2d: bool = False) -> float:
@@ -3618,7 +3673,7 @@ class MEHPNetwork:
         """
         Compute per-spring phantom/affine Gamma factors ``|r_i|^2 / (N_i * b02)``.
         """
-    def get_gamma_factors_in_dir(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], b02: typing.SupportsFloat | typing.SupportsIndex, dir: Axis, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def get_gamma_factors_in_dir(self, u: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"], dir: Axis, b02: typing.SupportsFloat | typing.SupportsIndex = -1.0, is_2d: bool = False) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
         Compute per-spring directional Gamma factors ``r_{i,dir}^2 / (N_i * b02)`` along Cartesian axis dir.
         """
@@ -3645,15 +3700,17 @@ class MEHPNetwork:
         ...
     @property
     def box(self) -> Box:
-        ...
+        """
+        Copy of the simulation box; use :meth:`deform_to` to change it.
+        """
     @property
     def box_halfs(self) -> typing.Annotated[list[float], "FixedSize(3)"]:
         ...
     @property
-    def coordinates(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def coordinates(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @coordinates.setter
-    def coordinates(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def coordinates(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
     def default_bond_length(self) -> float:
@@ -3674,10 +3731,10 @@ class MEHPNetwork:
     def link_indices_of_strand(self, arg0: collections.abc.Sequence[collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]]) -> None:
         ...
     @property
-    def link_is_entanglement(self) -> typing.Annotated[numpy.typing.NDArray[numpy.bool], "[m, 1]"]:
+    def link_is_entanglement(self) -> numpy.typing.NDArray[numpy.bool]:
         ...
     @link_is_entanglement.setter
-    def link_is_entanglement(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.bool, "[m, 1]"]) -> None:
+    def link_is_entanglement(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.bool, "[m, 1]"]) -> None:
         ...
     @property
     def mean_spring_contour_length(self) -> float:
@@ -3692,10 +3749,10 @@ class MEHPNetwork:
     def mean_strand_contour_length(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> None:
         ...
     @property
-    def nr_of_crosslink_swaps_endured(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def nr_of_crosslink_swaps_endured(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @nr_of_crosslink_swaps_endured.setter
-    def nr_of_crosslink_swaps_endured(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def nr_of_crosslink_swaps_endured(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
         ...
     @property
     def nr_of_links(self) -> int:
@@ -3722,40 +3779,40 @@ class MEHPNetwork:
     def nr_of_strands(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
     @property
-    def old_atom_ids(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int64], "[m, 1]"]:
+    def old_atom_ids(self) -> numpy.typing.NDArray[numpy.int64]:
         ...
     @old_atom_ids.setter
-    def old_atom_ids(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int64, "[m, 1]"]) -> None:
+    def old_atom_ids(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int64, "[m, 1]"]) -> None:
         ...
     @property
-    def old_atom_types(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def old_atom_types(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @old_atom_types.setter
-    def old_atom_types(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def old_atom_types(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
         ...
     @property
-    def spring_box_offset(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def spring_box_offset(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @spring_box_offset.setter
-    def spring_box_offset(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def spring_box_offset(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def spring_contour_length(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def spring_contour_length(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @spring_contour_length.setter
-    def spring_contour_length(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def spring_contour_length(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def spring_index_a(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def spring_index_a(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @spring_index_a.setter
-    def spring_index_a(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def spring_index_a(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
         ...
     @property
-    def spring_index_b(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def spring_index_b(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @spring_index_b.setter
-    def spring_index_b(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def spring_index_b(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
         ...
     @property
     def spring_indices_of_strand(self) -> list[list[int]]:
@@ -3764,28 +3821,28 @@ class MEHPNetwork:
     def spring_indices_of_strand(self, arg0: collections.abc.Sequence[collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]]) -> None:
         ...
     @property
-    def spring_is_entanglement(self) -> typing.Annotated[numpy.typing.NDArray[numpy.bool], "[m, 1]"]:
+    def spring_is_entanglement(self) -> numpy.typing.NDArray[numpy.bool]:
         ...
     @spring_is_entanglement.setter
-    def spring_is_entanglement(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.bool, "[m, 1]"]) -> None:
+    def spring_is_entanglement(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.bool, "[m, 1]"]) -> None:
         ...
     @property
-    def spring_partitions(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def spring_partitions(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @spring_partitions.setter
-    def spring_partitions(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def spring_partitions(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def strand_contour_length(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def strand_contour_length(self) -> numpy.typing.NDArray[numpy.float64]:
         ...
     @strand_contour_length.setter
-    def strand_contour_length(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def strand_contour_length(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def strand_index_of_spring(self) -> typing.Annotated[numpy.typing.NDArray[numpy.int32], "[m, 1]"]:
+    def strand_index_of_spring(self) -> numpy.typing.NDArray[numpy.int32]:
         ...
     @strand_index_of_spring.setter
-    def strand_index_of_spring(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
+    def strand_index_of_spring(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.int32, "[m, 1]"]) -> None:
         ...
     @property
     def strand_indices_of_link(self) -> list[list[int]]:
@@ -3804,7 +3861,13 @@ class MEHPNonlinearSolverConfig:
     non_convergence_behaviour: NonConvergenceBehaviour
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, algorithm: NonlinearSolverAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ..., max_relative_residual: typing.SupportsFloat | typing.SupportsIndex = 0.001, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+    def __getstate__(self) -> tuple[NonlinearSolverAlgorithm, int, float, float, StructureSimplificationMode, float, float, SlipMode, float, NonConvergenceBehaviour]:
+        ...
+    def __init__(self, algorithm: NonlinearSolverAlgorithm = ..., max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 250000, *, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-12, ftol: typing.SupportsFloat | typing.SupportsIndex = 1e-09, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 1e-06, spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, slip_mode: SlipMode = ..., max_relative_residual: typing.SupportsFloat | typing.SupportsIndex = 0.001, non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def ftol(self) -> float:
@@ -3856,7 +3919,7 @@ class MEHPSimulator:
         Restore an MEHPSimulator from a serialized bytes buffer.
         """
     @staticmethod
-    def construct_with_random_entanglements(universe: Universe, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., with_crosslinkers: bool = True, filter_dangling_and_soluble: bool = False, force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPSimulator:
+    def construct_with_random_entanglements(universe: Universe, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, upper_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_sampling_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ..., force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, is_2d: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> MEHPSimulator:
         """
         Construct MEHPSimulator from a Universe with randomly sampled entanglements.
         """
@@ -3872,20 +3935,22 @@ class MEHPSimulator:
     def __getstate__(self) -> tuple[bytes]:
         ...
     @typing.overload
-    def __init__(self, network: MEHPNetwork, force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
+    def __init__(self, network: MEHPNetwork, force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, *, is_2d: bool = False, crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2) -> None:
         """
         Instantiate MEHPSimulator from an existing MEHPNetwork.
         """
     @typing.overload
-    def __init__(self, universe: Universe, entanglements: AtomPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
+    def __init__(self, universe: Universe, entanglements: AtomPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, *, is_2d: bool = False, keep_2functional_crosslinkers: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
         """
         Instantiate MEHPSimulator from an atomistic Universe.
         """
     @typing.overload
-    def __init__(self, box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: MEHPForceEvaluator = None, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
+    def __init__(self, box: Box, crosslinker_universe: CrosslinkerUniverse, entanglements: StrandPairEntanglements = ..., crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, entanglement_mode: EntanglementMode = ..., force_evaluator: pylimer_tools_cpp.MEHPForceEvaluator | None = None, *, is_2d: bool = False, remove_dangling_chains: bool = False, include_free_chains: bool = False, remove_primary_loops: bool = False, assume_box_large_enough: bool = False) -> None:
         """
         Instantiate MEHPSimulator from a Box and a CrosslinkerUniverse.
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     @typing.overload
@@ -3924,7 +3989,17 @@ class MEHPSimulator:
         """
     def config_assume_box_large_enough(self, assume: bool = True) -> None:
         """
-        Configure minimum-image PBC evaluation (assume_box_large_enough).
+                  Configure minimum-image PBC evaluation (``assume_box_large_enough``).
+        
+                  .. warning::
+                     Calling this method with no arguments defaults ``assume=True``
+                     (the opposite of constructors, which default to
+                     ``assume_box_large_enough=False``). When ``assume=True``,
+                     minimum-image PBC is applied directly to endpoint coordinate
+                     differences on every evaluation; any strand exceeding half the
+                     box length (:math:`L / 2`) flips direction across the boundary,
+                     causing box-spanning strands and PBC-wrapping self-loops to
+                     silently collapse.
         """
     def config_assume_network_is_complete(self, assume: bool = True) -> None:
         """
@@ -4016,7 +4091,7 @@ class MEHPSimulator:
         """
     def get_energy(self) -> float:
         """
-        Evaluate total network elastic energy using unclamped contour lengths.
+        Evaluate total network elastic energy (applies solver partition clamp for HookeanForceEvaluator).
         """
     def get_exit_reason(self) -> ExitReason:
         """
@@ -4075,7 +4150,7 @@ class MEHPSimulator:
         """
     def get_network(self) -> MEHPNetwork:
         """
-        Return a reference to the underlying MEHPNetwork.
+        Return a copy of the underlying MEHPNetwork.
         """
     def get_nr_of_active_nodes(self, tolerance: typing.SupportsFloat | typing.SupportsIndex = 0.001) -> int:
         """
@@ -4163,11 +4238,11 @@ class MEHPSimulator:
         """
     def get_residual_norm(self) -> float:
         """
-        Evaluate Euclidean norm of nodal force residuals (unclamped).
+        Evaluate Euclidean norm of nodal force residuals (applies solver partition clamp for HookeanForceEvaluator).
         """
     def get_residuals(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
         """
-        Evaluate nodal force residuals using unclamped contour lengths.
+        Evaluate nodal force residuals (applies solver partition clamp for HookeanForceEvaluator).
         """
     def get_simulation_has_run(self) -> bool:
         """
@@ -4217,11 +4292,11 @@ class MEHPSimulator:
         """
         Return whether any step, average, or correlator outputs are configured.
         """
-    def randomly_add_slip_links(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, seed: str = '', clamp_alpha: bool = False) -> int:
+    def randomly_add_slip_links(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', clamp_alpha: bool = False) -> int:
         """
         Randomly sample and insert slip-links on the current network.
         """
-    def randomly_add_sliplinks(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, seed: str = '', clamp_alpha: bool = False) -> int:
+    def randomly_add_sliplinks(self, nr_of_entanglements_to_sample: typing.SupportsInt | typing.SupportsIndex, cutoff: typing.SupportsFloat | typing.SupportsIndex = 2.0, min_nr_of_entanglements: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', clamp_alpha: bool = False) -> int:
         """
         Randomly sample and insert slip-links on the current network.
         """
@@ -4310,7 +4385,7 @@ class MEHPSimulator:
     @property
     def network(self) -> MEHPNetwork:
         """
-        Underlying canonical MEHPNetwork.
+        Copy of the underlying canonical MEHPNetwork.
         """
 class MEHPSlipLinkSolverConfig:
     """
@@ -4322,7 +4397,13 @@ class MEHPSlipLinkSolverConfig:
     non_convergence_behaviour: NonConvergenceBehaviour
     simplification_mode: StructureSimplificationMode
     slip_mode: SlipMode
-    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, method: SlipLinkRelaxationMethod = ..., non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+    def __getstate__(self) -> tuple[int, float, float, StructureSimplificationMode, float, bool, LinkSwappingMode, int, float, int, SlipMode, float, SlipLinkRelaxationMethod, NonConvergenceBehaviour]:
+        ...
+    def __init__(self, max_nr_of_steps: typing.SupportsInt | typing.SupportsIndex = 50000, xtol: typing.SupportsFloat | typing.SupportsIndex = 1e-05, *, initial_residual_to_use: typing.SupportsFloat | typing.SupportsIndex = -1.0, simplification_mode: StructureSimplificationMode = ..., inactive_removal_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.001, do_inner_iterations: bool = False, link_swapping_mode: LinkSwappingMode = ..., swapping_frequency: typing.SupportsInt | typing.SupportsIndex = 10, one_over_spring_partition_upper_limit: typing.SupportsFloat | typing.SupportsIndex = 1.0, nr_of_crosslink_swaps_allowed_per_sliplink: typing.SupportsInt | typing.SupportsIndex = -1, slip_mode: SlipMode = ..., spring_breaking_length: typing.SupportsFloat | typing.SupportsIndex = -1.0, method: SlipLinkRelaxationMethod = ..., non_convergence_behaviour: NonConvergenceBehaviour = ...) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def inactive_removal_cutoff(self) -> float:
@@ -4376,7 +4457,13 @@ class MEHPSolveResult:
     """
     Diagnostic summary returned by an MEHPSolver execution.
     """
+    def __getstate__(self) -> tuple[ExitReason, int, float, float, bool, SLESolver, int, int, float]:
+        ...
     def __init__(self) -> None:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
     def cg_fallback_triggered(self) -> bool:
@@ -4453,9 +4540,9 @@ class Molecule:
         """
     def __eq__(self, arg0: Molecule) -> bool:
         ...
-    def __getitem__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> Atom:
+    def __getitem__(self, index: typing.SupportsInt | typing.SupportsIndex) -> Atom:
         """
-               Access an atom by its vertex index.
+               Access an atom by its vertex index (supports negative indexing).
         """
     def __init__(self, other: Molecule) -> None:
         """
@@ -4471,6 +4558,12 @@ class Molecule:
     def __len__(self) -> int:
         """
                Get the number of atoms in this molecule.
+        """
+    def __repr__(self) -> str:
+        """
+                 Return a string representation of this Molecule.
+        
+                 :return: String representation showing atom count, bond count, and type
         """
     def compute_bond_lengths(self) -> numpy.typing.NDArray[numpy.float64]:
         """
@@ -4602,11 +4695,11 @@ class Molecule:
                  :param vertex_id: The vertex index in the underlying graph
                  :return: The atom ID corresponding to the vertex
         """
-    def get_atom_types(self) -> list[int]:
+    def get_atom_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                  Query all types (each one for each atom) ordered by atom vertex id.
                  
-                 :return: A vector of atom types in vertex order
+                 :return: A NumPy array of atom types in vertex order
         """
     def get_atoms(self) -> list[Atom]:
         """
@@ -4660,7 +4753,7 @@ class Molecule:
                     :param close_loop: Whether to close loops
                     :return: List of atoms in connected order
         """
-    def get_bonds(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_bonds(self) -> dict[str, numpy.ndarray]:
         """
                     Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
                     
@@ -4681,7 +4774,7 @@ class Molecule:
                  :param vertex_id_to: Ending vertex ID
                  :return: Vector of edge IDs between the specified vertices
         """
-    def get_edges(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_edges(self) -> dict[str, numpy.ndarray]:
         """
                     Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
                     The order is not necessarily related to any structural property.
@@ -4691,6 +4784,10 @@ class Molecule:
                        Use :meth:`~pylimer_tools_cpp.Molecule.get_atom_id_by_vertex_idx` to translate them to atom ids, or 
                        :meth:`~pylimer_tools_cpp.Molecule.get_bonds` to have that done for you.
                        
+                    .. note::
+                       'edge_from' and 'edge_to' are unsigned 32-bit integers. Convert them, e.g., with
+                       ``.astype(np.int64)``, before computing differences or products, which wrap around otherwise.
+        
                     :return: Dictionary with edge information
         """
     def get_key(self) -> str:
@@ -4756,7 +4853,7 @@ class MoleculeIterator:
            An iterator to iterate through the atoms in :class:`~pylimer_tools_cpp.Molecule`.
       
     """
-    def __iter__(self) -> MoleculeIterator:
+    def __iter__(self) -> typing.Any:
         ...
     def __next__(self) -> Atom:
         ...
@@ -4813,6 +4910,8 @@ class NonGaussianSpringForceEvaluator(MEHPForceEvaluator):
         ...
     def __init__(self, kappa: typing.SupportsFloat | typing.SupportsIndex = 1.0, l: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None:
         ...
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def get_segment_length(self) -> float:
@@ -4830,6 +4929,8 @@ class NonlinearOptimizationSolver(MEHPSolver):
     """
     config: MEHPNonlinearSolverConfig
     def __init__(self, config: MEHPNonlinearSolverConfig = ...) -> None:
+        ...
+    def __repr__(self) -> str:
         ...
     def get_config(self) -> MEHPNonlinearSolverConfig:
         ...
@@ -4897,6 +4998,8 @@ class NormalModeAnalyzer:
                  :param weights: Per-spring weights (empty defaults to unit weight 1.0)
                  :param num_nodes: Total number of nodes, to include isolated vertices (deduced if 0)
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def chebyshev_moments(self, config: KPMConfig = ...) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
@@ -5054,6 +5157,8 @@ class NormalModeSpectrum:
         """
     def __len__(self) -> int:
         ...
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def loss_modulus(self, omega: typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
@@ -5125,12 +5230,18 @@ class OutputConfiguration:
          during simulations.
         
     """
+    def __getstate__(self) -> tuple[list[ComputedIntValues], list[ComputedDoubleValues], int, bool, str, int]:
+        ...
     def __init__(self) -> None:
         """
                   Create a new OutputConfiguration instance.
         
                   :return: A new OutputConfiguration object with default settings
         """
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
+        ...
     @property
     def append(self) -> bool:
         """
@@ -5291,6 +5402,8 @@ class ResistanceDistanceAnalysis:
         
                    :param universe: Universe instance
         """
+    def __repr__(self) -> str:
+        ...
     def compute_all_pairs_commute_time(self, chunk_size: typing.SupportsInt | typing.SupportsIndex = 8) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]:
         """
                    Compute the N x N matrix of all-pairs random-walk commute times.
@@ -5541,6 +5654,8 @@ class RouseBrownianSimulator:
                    :param dt: Integration time step
                    :param unwrap_mode: How to unwrap the coordinates
         """
+    def __repr__(self) -> str:
+        ...
     def get_center_of_mass(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[3, 1]"]:
         """
         Compute the 3D center of mass of all nodes.
@@ -5705,6 +5820,8 @@ class RouseSimulationResult:
     """
     def __getstate__(self) -> tuple[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], list[typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, n]"]]]:
         ...
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     @property
@@ -5837,6 +5954,8 @@ class SlipLinkRelaxationSolver(MEHPSolver):
     config: MEHPSlipLinkSolverConfig
     def __init__(self, config: MEHPSlipLinkSolverConfig = ...) -> None:
         ...
+    def __repr__(self) -> str:
+        ...
     def get_config(self) -> MEHPSlipLinkSolverConfig:
         ...
     def set_config(self, config: MEHPSlipLinkSolverConfig) -> None:
@@ -5893,11 +6012,17 @@ class StrandPairEntanglements:
           A struct to store sampled entanglements on strands (without requiring an explicit Universe of all beads).
         
     """
+    def __getstate__(self) -> tuple[list[int], list[int], list[float], list[float], list[int], list[int], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"], typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]]:
+        ...
     def __init__(self) -> None:
         """
         Get an instance of this struct
         """
     def __len__(self) -> int:
+        ...
+    def __repr__(self) -> str:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def size(self) -> int:
         ...
@@ -5938,38 +6063,36 @@ class StrandPairEntanglements:
     def bead_idx_2(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
         ...
     @property
-    def contour_vector_1(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def contour_vector_1(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Vectors from the start of the first strand to its entangled bead, following the contour
-              (not reduced to the minimum image). They select the periodic image of the entanglement.
-              If empty, the image closest to the straight line between the strand ends is used.
+        Vectors from the start of the first strand to its entangled bead, following the contour (not reduced to the minimum image). They select the periodic image of the entanglement. If empty, the image closest to the straight line between the strand ends is used.
         """
     @contour_vector_1.setter
-    def contour_vector_1(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def contour_vector_1(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def contour_vector_2(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def contour_vector_2(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Same as ``contour_vector_1``, for the second strand.
+        Same as ``contour_vector_1``, for the second strand.
         """
     @contour_vector_2.setter
-    def contour_vector_2(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def contour_vector_2(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def position_1(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def position_1(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Sampled 3D positions of the first entangled beads.
+        Sampled 3D positions of the first entangled beads.
         """
     @position_1.setter
-    def position_1(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def position_1(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def position_2(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def position_2(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Sampled 3D positions of the second entangled beads.
+        Sampled 3D positions of the second entangled beads.
         """
     @position_2.setter
-    def position_2(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def position_2(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
     def strand_idx_1(self) -> list[int]:
@@ -5988,28 +6111,28 @@ class StrandPairEntanglements:
     def strand_idx_2(self, arg0: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
         ...
     @property
-    def x(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def x(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              X-coordinates of the sampled entanglement midpoints.
+        X-coordinates of the sampled entanglement midpoints.
         """
     @x.setter
-    def x(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def x(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def y(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def y(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Y-coordinates of the sampled entanglement midpoints.
+        Y-coordinates of the sampled entanglement midpoints.
         """
     @y.setter
-    def y(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def y(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
     @property
-    def z(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float64], "[m, 1]"]:
+    def z(self) -> numpy.typing.NDArray[numpy.float64]:
         """
-              Z-coordinates of the sampled entanglement midpoints.
+        Z-coordinates of the sampled entanglement midpoints.
         """
     @z.setter
-    def z(self, arg0: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
+    def z(self, arg1: typing.Annotated[numpy.typing.ArrayLike, numpy.float64, "[m, 1]"]) -> None:
         ...
 class StructureSimplificationMode(enum.Enum):
     """
@@ -6045,9 +6168,9 @@ class Universe:
                  
                  :return: A new Universe instance that is a copy of this one
         """
-    def __getitem__(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> Atom:
+    def __getitem__(self, index: typing.SupportsInt | typing.SupportsIndex) -> Atom:
         """
-               Access an atom by its vertex index.
+               Access an atom by its vertex index (supports negative indexing).
         """
     def __getstate__(self) -> tuple[bytes]:
         ...
@@ -6071,6 +6194,8 @@ class Universe:
         """
                Get the number of atoms in this universe.
         """
+    def __repr__(self) -> str:
+        ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
     def add_angles(self, angles_from: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], angles_via: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], angles_to: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], angle_types: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None:
@@ -6451,7 +6576,7 @@ class Universe:
                     :param ignore_types: Atom types without reactive sites
                     :return: Dictionary mapping the functionality to the number of strands
         """
-    def detect_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def detect_angles(self) -> dict[str, numpy.ndarray]:
         """
                   Detect angles in the network based on the current bonds.
                   Return the result in the same format as :meth:`~pylimer_tools_cpp.Universe.get_angles`, 
@@ -6465,7 +6590,7 @@ class Universe:
         
                   :return: Dictionary with detected angle information
         """
-    def detect_dihedral_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def detect_dihedral_angles(self) -> dict[str, numpy.ndarray]:
         """
                   Detect dihedral angles in the network based on the current bonds.
                   Returns all dihedral angles that are detected in the network, rather than the ones already set,
@@ -6550,7 +6675,7 @@ class Universe:
                     :param skip_self_loops: Whether to skip self-loops (i.e., loops that start and end at the same atom; only relevant if `loop_start` is equal to `loop_step1`)
                     :return: List of loops found
         """
-    def get_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_angles(self) -> dict[str, numpy.ndarray]:
         """
                    Get all angles added to this network.
         
@@ -6584,11 +6709,11 @@ class Universe:
                  :param vertex_id: The vertex index in the underlying graph
                  :return: The atom ID corresponding to the vertex
         """
-    def get_atom_types(self) -> list[int]:
+    def get_atom_types(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                   Get all types (each one for each atom) ordered by atom vertex ID.
                   
-                  :return: Vector of atom types in vertex order
+                  :return: NumPy array of atom types in vertex order
         """
     def get_atoms(self) -> list[Atom]:
         """
@@ -6620,7 +6745,7 @@ class Universe:
                     :param vertex_idx: The vertex index to query
                     :return: List of connected atoms
         """
-    def get_bonds(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_bonds(self) -> dict[str, numpy.ndarray]:
         """
                     Get all bonds. Returns a dict of integer arrays: 'bond_from', 'bond_to' and 'bond_type'.
                     The order is not necessarily related to any structural characteristic.
@@ -6667,7 +6792,7 @@ class Universe:
                   
                   :return: List of disconnected Universe components
         """
-    def get_dihedral_angles(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_dihedral_angles(self) -> dict[str, numpy.ndarray]:
         """
                    Get all dihedral angles added to this network.
         
@@ -6692,7 +6817,7 @@ class Universe:
                   :param vertex_id_to: The ending vertex ID
                   :return: List of edge IDs connecting the two vertices
         """
-    def get_edges(self) -> dict[str, numpy.typing.NDArray[numpy.int64]]:
+    def get_edges(self) -> dict[str, numpy.ndarray]:
         """
                     Get all edges. Returns a dict of integer arrays: 'edge_from', 'edge_to' and 'edge_type'.
                     The order is not necessarily related to any structural characteristic.
@@ -6702,9 +6827,13 @@ class Universe:
                        Use :meth:`~pylimer_tools_cpp.Universe.get_atom_id_by_vertex_idx` to translate them to atom IDs, or
                        :meth:`~pylimer_tools_cpp.Universe.get_bonds` to have that done for you.
                        
+                    .. note::
+                       'edge_from' and 'edge_to' are unsigned 32-bit integers. Convert them, e.g., with
+                       ``.astype(np.int64)``, before computing differences or products, which wrap around otherwise.
+        
                     :return: Dictionary with edge information
         """
-    def get_functionalities_of_type(self, atom_type: typing.SupportsInt | typing.SupportsIndex) -> numpy.typing.NDArray[numpy.int64]:
+    def get_functionalities_of_type(self, atom_type: typing.SupportsInt | typing.SupportsIndex) -> numpy.typing.NDArray[numpy.int32]:
         """
                     Get the functionality of each atom of one type, in the order of
                     :meth:`get_atoms_by_type`.
@@ -6765,14 +6894,14 @@ class Universe:
         """
                     Query the number of bonds associated with this universe.
         """
-    def get_nr_of_bonds_of_atom(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int:
+    def get_nr_of_bonds_of_atom(self, atom_id: typing.SupportsInt | typing.SupportsIndex) -> int:
         """
                Count the number of immediate neighbors of an atom, specified by its ID.
         
                :param atom_id: The ID of the atom to query
                :return: Number of bonds connected to the atom
         """
-    def get_nr_of_bonds_of_vertex(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> int:
+    def get_nr_of_bonds_of_vertex(self, vertex_id: typing.SupportsInt | typing.SupportsIndex) -> int:
         """
                Count the number of immediate neighbors of an atom, specified by its vertex ID.
         
@@ -6813,9 +6942,11 @@ class Universe:
         """
                     Query the timestep when this universe was captured.
         """
-    def get_vertex_degrees(self) -> list[int]:
+    def get_vertex_degrees(self) -> numpy.typing.NDArray[numpy.int32]:
         """
                   Get the degree (functionality) of each vertex.
+        
+                  :return: NumPy array of vertex degrees
         """
     def get_vertex_idx_by_atom_id(self, atom_id: typing.SupportsInt | typing.SupportsIndex) -> int:
         """
@@ -6837,7 +6968,7 @@ class Universe:
                  :param atom_id: The atom ID to check
                  :return: True if the atom exists in this universe, False otherwise
         """
-    def has_infinite_strand(self, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: typing.SupportsInt | typing.SupportsIndex) -> bool:
+    def has_infinite_strand(self, crosslinker_type: typing.SupportsInt | typing.SupportsIndex, max_length: typing.SupportsInt | typing.SupportsIndex = -1) -> bool:
         """
                    Check whether there is a strand (with crosslinker) in the universe that loops through periodic images without coming back.
                    
@@ -6845,6 +6976,8 @@ class Universe:
                        There are exponentially many paths between two crosslinkers of a network,
                        and you may run out of memory when using this function, if your Universe/Network is lattice-like. 
                        
+                   :param crosslinker_type: Atom type considered a crosslinker (kept for API compatibility)
+                   :param max_length: Maximum cycle length to consider (-1 for no limit)
                    :return: True if infinite strands are detected, False otherwise
         """
     def hash_angle_type(self, angle_from: typing.SupportsInt | typing.SupportsIndex, angle_via: typing.SupportsInt | typing.SupportsIndex, angle_to: typing.SupportsInt | typing.SupportsIndex) -> int:
@@ -7097,6 +7230,8 @@ class UniverseSequence:
                  
                  :return: The total number of universes available
         """
+    def __repr__(self) -> str:
+        ...
     def at_index(self, index: typing.SupportsInt | typing.SupportsIndex) -> Universe:
         """
                  Get the Universe at the given index (as of in the sequence given 
@@ -7351,7 +7486,7 @@ def peel_topological_leaves(crosslinker_universe: CrosslinkerUniverse) -> list[b
         :return: Boolean vector of ignored/pruned strands.
     """
 @typing.overload
-def randomly_sample_entanglements(universe: Universe, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ...) -> AtomPairEntanglements:
+def randomly_sample_entanglements(universe: Universe, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ...) -> AtomPairEntanglements:
     """
         Randomly find pairs of atoms that are close together and could be entanglements.
     
@@ -7367,13 +7502,13 @@ def randomly_sample_entanglements(universe: Universe, nr_of_samples: typing.Supp
         :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.NONE).
     """
 @typing.overload
-def randomly_sample_entanglements(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
+def randomly_sample_entanglements(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
 @typing.overload
-def randomly_sample_entanglements(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
+def randomly_sample_entanglements(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
 @typing.overload
-def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
+def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: CrosslinkerUniverse, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     """
         Sample pairs of strand beads that could form entanglements on demand from a CrosslinkerUniverse
         using per-strand bounding boxes and on-demand Brownian bridge bead resampling.
@@ -7393,9 +7528,9 @@ def randomly_sample_entanglements_on_demand(box: Box, crosslinker_universe: Cros
         :param equilibration_mode: Algorithm to sample the bead positions (default: ChainEquilibrationMode.METROPOLIS_MC). EXACT_GAUSSIAN does not use `n_mc_steps`.
     """
 @typing.overload
-def randomly_sample_entanglements_on_demand(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
+def randomly_sample_entanglements_on_demand(crosslinker_universe: CrosslinkerUniverse, box: Box, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', filtering_mode: EntanglementFilteringMode = ..., n_mc_steps: typing.SupportsInt | typing.SupportsIndex = 0, equilibration_mode: ChainEquilibrationMode = ...) -> StrandPairEntanglements:
     ...
-def randomly_sample_entanglements_v2(universe: Universe, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ...) -> AtomPairEntanglements:
+def randomly_sample_entanglements_v2(universe: Universe, nr_of_samples: typing.SupportsInt | typing.SupportsIndex, upper_cutoff: typing.SupportsFloat | typing.SupportsIndex, *, lower_cutoff: typing.SupportsFloat | typing.SupportsIndex = 0.0, minimum_nr_of_samples: typing.SupportsInt | typing.SupportsIndex = 0, same_strand_cutoff: typing.SupportsFloat | typing.SupportsIndex = 3.0, seed: str = '', crosslinker_type: typing.SupportsInt | typing.SupportsIndex = 2, ignore_crosslinks: bool = True, filtering_mode: EntanglementFilteringMode = ...) -> AtomPairEntanglements:
     """
     Alias for randomly_sample_entanglements (v2 has been unified into standard method).
     """

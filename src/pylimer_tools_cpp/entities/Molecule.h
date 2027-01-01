@@ -2,6 +2,7 @@
 
 #include "Atom.h"
 #include "Box.h"
+#include "CacheMutex.h"
 #include "EntityTypes.h"
 #include "UniverseState.h"
 
@@ -130,6 +131,8 @@ public:
   }
 
 private:
+  using GlobalToLocalMap = std::unordered_map<VertexIdx, VertexIdx>;
+
   struct LocalCsr
   {
     std::vector<uint32_t> offsets{};
@@ -145,8 +148,39 @@ private:
     }
   };
 
+  struct LocalAdjEntry
+  {
+    VertexIdx neighbor = kInvalidVertexIdx;
+    EdgeIdx localEdge = 0;
+  };
+
+  struct LocalAdjCsr
+  {
+    std::vector<uint32_t> offsets{};
+    std::vector<LocalAdjEntry> entries{};
+
+    [[nodiscard]] std::span<const LocalAdjEntry> entriesOf(
+      const VertexIdx v) const noexcept
+    {
+      const uint32_t start = this->offsets[v];
+      const uint32_t end = this->offsets[static_cast<size_t>(v) + 1];
+      return std::span<const LocalAdjEntry>(this->entries.data() + start,
+                                            end - start);
+    }
+  };
+
   [[nodiscard]] LocalCsr buildLocalCsr(bool includeSelfLoops) const;
+  [[nodiscard]] const LocalAdjCsr& ensureLocalAdjCsr() const;
   [[nodiscard]] const UniverseState& requireState() const;
+  /**
+   * @brief Get the cached map from global to local vertex indices, or nullptr
+   * for molecules that are small enough for a linear search. Valid until the
+   * caches are cleared.
+   */
+  [[nodiscard]] const GlobalToLocalMap* ensureGlobalToLocal() const;
+  /// Look up a vertex without locking, given the result of ensureGlobalToLocal
+  [[nodiscard]] VertexIdx lookupLocal(const GlobalToLocalMap* globalToLocal,
+                                      VertexIdx globalV) const;
   [[nodiscard]] VertexIdx mapGlobalToLocal(VertexIdx globalV) const;
   void validateLocalIndex(VertexIdx localIdx) const;
 
@@ -157,10 +191,11 @@ private:
   bool isOrdered_ = false;
   bool closesLoop_ = false;
   int orderedForCrosslinkerType_ = -1;
-  mutable std::string key_{};
-  mutable bool keyInitialized_ = false;
-  mutable std::unique_ptr<std::unordered_map<VertexIdx, VertexIdx>>
-    globalToLocal_{};
+  mutable CacheMutex cacheMutex_{};
+  // pointers, such that the caches of a moved-from molecule are unset
+  mutable std::unique_ptr<const std::string> key_{};
+  mutable std::unique_ptr<const GlobalToLocalMap> globalToLocal_{};
+  mutable std::unique_ptr<LocalAdjCsr> localAdjCsr_{};
 };
 
 } // namespace pylimer_tools::entities

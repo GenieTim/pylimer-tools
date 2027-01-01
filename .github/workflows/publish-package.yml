@@ -34,17 +34,8 @@ jobs:
           cache: "pip"
           python-version: ${{ matrix.python-version }}
 
-      # No restore-keys: the build reuses whatever is there, also if it is outdated
-      - name: Cache vendored libraries
-        uses: actions/cache@v6
-        with:
-          path: |
-            ./vendor/nlopt-skbuild-*
-            ./vendor/cereal-skbuild-*
-          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
-
       - name: Install Dependencies
-        run: pip install cmake setuptools wheel build
+        run: pip install build
 
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@v3
@@ -103,15 +94,6 @@ jobs:
         with:
           cache: "pip"
           python-version: "3.13"
-
-      # No restore-keys: the build reuses whatever is there, also if it is outdated
-      - name: Cache vendored libraries
-        uses: actions/cache@v6
-        with:
-          path: |
-            ./vendor/nlopt-skbuild-*
-            ./vendor/cereal-skbuild-*
-          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake', 'pyproject.toml') }}
 
       # The wheels bundle libomp and contain zstd. Homebrew's require the macOS version
       # of the runner, the ones of conda-forge support macOS 11 and newer.
@@ -174,7 +156,7 @@ jobs:
         run: sudo apt install ninja-build cmake python3-dev
 
       - name: Install Dependencies
-        run: pip install cmake ninja setuptools wheel build pyodide-build
+        run: pip install cmake ninja scikit-build-core wheel build pyodide-build
 
       - uses: emscripten-core/setup-emsdk@v16
         with:
@@ -258,7 +240,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install Dependencies
-        run: pip install cmake ninja setuptools wheel build
+        run: pip install build
 
       - name: Ensure version file exists
         run: python bin/get_version.py --ensure-file

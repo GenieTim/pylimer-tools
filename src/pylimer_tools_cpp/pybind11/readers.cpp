@@ -6,6 +6,8 @@
 #include "../io/CompressedStream.h"
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
+#include "ArrayConversions.h"
+#include "GilRelease.h"
 
 #include <pybind11/native_enum.h>
 #include <pybind11/pybind11.h>
@@ -16,6 +18,8 @@
 namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 using namespace pylimer_tools::utils;
+using pylimer_tools::bindings::copyToArray;
+using pylimer_tools::bindings::ReleaseGil;
 
 // struct LazyDumpFileIterator {
 //     LazyDumpFileIterator(const DumpFileParser &fileParser, py::object ref) :
@@ -67,7 +71,8 @@ init_pylimer_bound_readers(py::module_& m)
          
          :param file_path: Path to the averages file to read
          )pbdoc",
-         py::arg("file_path"))
+         py::arg("file_path"),
+         ReleaseGil())
     .def("get_column_names", &AveFileReader::getColumnNames, R"pbdoc(
          Get the names of all columns in the file.
          
@@ -83,11 +88,14 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of columns
          )pbdoc")
-    .def("get_data", &AveFileReader::getData, R"pbdoc(
+    .def("get_data",
+         &AveFileReader::getData,
+         R"pbdoc(
          Get all data from the file.
          
          :return: 2D array containing all the numerical data
-         )pbdoc")
+         )pbdoc",
+         ReleaseGil())
     .def("autocorrelate_column",
          &AveFileReader::autocorrelateColumn,
          R"pbdoc(
@@ -100,7 +108,8 @@ init_pylimer_bound_readers(py::module_& m)
           :return: Autocorrelation values for the specified deltas
      )pbdoc",
          py::arg("column_index"),
-         py::arg("delta_indices"))
+         py::arg("delta_indices"),
+         ReleaseGil())
     .def("autocorrelate_column_difference",
          &AveFileReader::autocorrelateColumnDifference,
          R"pbdoc(
@@ -115,7 +124,8 @@ init_pylimer_bound_readers(py::module_& m)
      )pbdoc",
          py::arg("column_index1"),
          py::arg("column_index2"),
-         py::arg("delta_indices"))
+         py::arg("delta_indices"),
+         ReleaseGil())
     .def(
       "__repr__",
       [](const AveFileReader& reader) {
@@ -138,10 +148,14 @@ init_pylimer_bound_readers(py::module_& m)
          
          :param path_of_file_to_read: Path to the dump file to read
          )pbdoc",
-         py::arg("path_of_file_to_read"))
-    .def("read", &DumpFileParser::read, R"pbdoc(
+         py::arg("path_of_file_to_read"),
+         ReleaseGil())
+    .def("read",
+         &DumpFileParser::read,
+         R"pbdoc(
          Read the whole file.
-                  )pbdoc")
+                  )pbdoc",
+         ReleaseGil())
     .def("forget_at",
          &DumpFileParser::forgetAt,
          R"pbdoc(
@@ -170,7 +184,8 @@ init_pylimer_bound_readers(py::module_& m)
          )pbdoc",
          py::arg("frame_index"),
          py::arg("header_key"),
-         py::arg("column_name"))
+         py::arg("column_name"),
+         ReleaseGil())
     .def("get_string_values_for_at",
          py::overload_cast<size_t, const std::string&, size_t>(
            &DumpFileParser::getStringValuesForAt),
@@ -185,7 +200,8 @@ init_pylimer_bound_readers(py::module_& m)
          )pbdoc",
          py::arg("frame_index"),
          py::arg("header_key"),
-         py::arg("column_index"))
+         py::arg("column_index"),
+         ReleaseGil())
     .def("get_numeric_values_for_at",
          py::overload_cast<size_t, const std::string&, const std::string&>(
            &DumpFileParser::getNumericValuesForAt),
@@ -199,7 +215,8 @@ init_pylimer_bound_readers(py::module_& m)
          )pbdoc",
          py::arg("frame_index"),
          py::arg("header_key"),
-         py::arg("column_name"))
+         py::arg("column_name"),
+         ReleaseGil())
     .def("get_numeric_values_for_at",
          py::overload_cast<size_t, const std::string&, size_t>(
            &DumpFileParser::getNumericValuesForAt),
@@ -214,7 +231,8 @@ init_pylimer_bound_readers(py::module_& m)
          )pbdoc",
          py::arg("frame_index"),
          py::arg("header_key"),
-         py::arg("column_index"))
+         py::arg("column_index"),
+         ReleaseGil())
     .def("is_compressed_file",
          &DumpFileParser::isCompressedFile,
          R"pbdoc(
@@ -292,7 +310,8 @@ init_pylimer_bound_readers(py::module_& m)
       py::arg_v("atom_style", AtomStyle::ANGLE, "AtomStyle.ANGLE"),
       py::arg_v("atom_style_2", AtomStyle::NONE, "AtomStyle.NONE"),
       py::arg_v("atom_style_3", AtomStyle::NONE, "AtomStyle.NONE"),
-      py::arg("tdpd_species_count") = 2)
+      py::arg("tdpd_species_count") = 2,
+      ReleaseGil())
     .def(
       "read",
       py::overload_cast<const std::string&, const std::vector<AtomStyle>&, int>(
@@ -306,7 +325,8 @@ init_pylimer_bound_readers(py::module_& m)
   )pbdoc",
       py::arg("path_of_file_to_read"),
       py::arg("atom_styles"),
-      py::arg("tdpd_species_count") = 2)
+      py::arg("tdpd_species_count") = 2,
+      ReleaseGil())
     .def("get_additional_atom_data",
          &DataFileParser::getAdditionalAtomData,
          R"pbdoc(
@@ -324,50 +344,95 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of atom types
          )pbdoc")
-    .def("get_atom_ids", &DataFileParser::getAtomIds, R"pbdoc(
+    .def(
+      "get_atom_ids",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomIds());
+      },
+      R"pbdoc(
          Get all atom IDs from the data file.
          
-         :return: Vector of atom IDs
+         :return: NumPy array of atom IDs
          )pbdoc")
-    .def("get_molecule_ids", &DataFileParser::getMoleculeIds, R"pbdoc(
+    .def(
+      "get_molecule_ids",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getMoleculeIds());
+      },
+      R"pbdoc(
          Get all molecule IDs from the data file.
          
-         :return: Vector of molecule IDs
+         :return: NumPy array of molecule IDs
          )pbdoc")
-    .def("get_atom_types", &DataFileParser::getAtomTypes, R"pbdoc(
+    .def(
+      "get_atom_types",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomTypes());
+      },
+      R"pbdoc(
          Get all atom types from the data file.
          
-         :return: Vector of atom types
+         :return: NumPy array of atom types
          )pbdoc")
-    .def("get_atom_x", &DataFileParser::getAtomX, R"pbdoc(
+    .def(
+      "get_atom_x",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomX());
+      },
+      R"pbdoc(
          Get x coordinates of all atoms.
          
-         :return: Vector of x coordinates
+         :return: NumPy array of x coordinates
          )pbdoc")
-    .def("get_atom_y", &DataFileParser::getAtomY, R"pbdoc(
+    .def(
+      "get_atom_y",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomY());
+      },
+      R"pbdoc(
          Get y coordinates of all atoms.
          
-         :return: Vector of y coordinates
+         :return: NumPy array of y coordinates
          )pbdoc")
-    .def("get_atom_z", &DataFileParser::getAtomZ, R"pbdoc(
+    .def(
+      "get_atom_z",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomZ());
+      },
+      R"pbdoc(
          Get z coordinates of all atoms.
          
-         :return: Vector of z coordinates
+         :return: NumPy array of z coordinates
          )pbdoc")
-    .def("get_atom_nx", &DataFileParser::getAtomNx, R"pbdoc(
+    .def(
+      "get_atom_nx",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomNx());
+      },
+      R"pbdoc(
          Get periodic image flags in x direction for all atoms.
          
-         :return: Vector of nx values (image flags)
+         :return: NumPy array of nx values (image flags)
          )pbdoc")
-    .def("get_atom_ny", &DataFileParser::getAtomNy, R"pbdoc(
+    .def(
+      "get_atom_ny",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomNy());
+      },
+      R"pbdoc(
          Get periodic image flags in y direction for all atoms.
          
-         :return: Vector of ny values (image flags)
+         :return: NumPy array of ny values (image flags)
          )pbdoc")
-    .def("get_atom_nz", &DataFileParser::getAtomNz, R"pbdoc(
+    .def(
+      "get_atom_nz",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAtomNz());
+      },
+      R"pbdoc(
          Get periodic image flags in z direction for all atoms.
          
-         :return: Vector of nz values (image flags)
+         :return: NumPy array of nz values (image flags)
          )pbdoc")
     .def("get_masses", &DataFileParser::getMasses, R"pbdoc(
          Get the mass values for each atom type.
@@ -384,25 +449,45 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of bond types
          )pbdoc")
-    .def("get_bond_ids", &DataFileParser::getBondIds, R"pbdoc(
+    .def(
+      "get_bond_ids",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getBondIds());
+      },
+      R"pbdoc(
          Get all bond IDs from the data file.
          
-         :return: Vector of bond IDs
+         :return: NumPy array of bond IDs
          )pbdoc")
-    .def("get_bond_types", &DataFileParser::getBondTypes, R"pbdoc(
+    .def(
+      "get_bond_types",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getBondTypes());
+      },
+      R"pbdoc(
          Get all bond types from the data file.
          
-         :return: Vector of bond types
+         :return: NumPy array of bond types
          )pbdoc")
-    .def("get_bond_from", &DataFileParser::getBondFrom, R"pbdoc(
+    .def(
+      "get_bond_from",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getBondFrom());
+      },
+      R"pbdoc(
          Get starting atom IDs for all bonds.
          
-         :return: Vector of starting atom IDs for bonds
+         :return: NumPy array of starting atom IDs for bonds
          )pbdoc")
-    .def("get_bond_to", &DataFileParser::getBondTo, R"pbdoc(
+    .def(
+      "get_bond_to",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getBondTo());
+      },
+      R"pbdoc(
          Get ending atom IDs for all bonds.
          
-         :return: Vector of ending atom IDs for bonds
+         :return: NumPy array of ending atom IDs for bonds
          )pbdoc")
     .def("get_nr_of_angles", &DataFileParser::getNrOfAngles, R"pbdoc(
          Get the number of angles in the data file.
@@ -414,30 +499,55 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of angle types
          )pbdoc")
-    .def("get_angle_ids", &DataFileParser::getAngleIds, R"pbdoc(
+    .def(
+      "get_angle_ids",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAngleIds());
+      },
+      R"pbdoc(
          Get all angle IDs from the data file.
          
-         :return: Vector of angle IDs
+         :return: NumPy array of angle IDs
          )pbdoc")
-    .def("get_angle_types", &DataFileParser::getAngleTypes, R"pbdoc(
+    .def(
+      "get_angle_types",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAngleTypes());
+      },
+      R"pbdoc(
          Get all angle types from the data file.
          
-         :return: Vector of angle types
+         :return: NumPy array of angle types
          )pbdoc")
-    .def("get_angle_from", &DataFileParser::getAngleFrom, R"pbdoc(
+    .def(
+      "get_angle_from",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAngleFrom());
+      },
+      R"pbdoc(
          Get starting atom IDs for all angles.
          
-         :return: Vector of starting atom IDs for angles
+         :return: NumPy array of starting atom IDs for angles
          )pbdoc")
-    .def("get_angle_via", &DataFileParser::getAngleVia, R"pbdoc(
+    .def(
+      "get_angle_via",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAngleVia());
+      },
+      R"pbdoc(
          Get central atom IDs for all angles.
          
-         :return: Vector of central atom IDs for angles
+         :return: NumPy array of central atom IDs for angles
          )pbdoc")
-    .def("get_angle_to", &DataFileParser::getAngleTo, R"pbdoc(
+    .def(
+      "get_angle_to",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getAngleTo());
+      },
+      R"pbdoc(
          Get ending atom IDs for all angles.
          
-         :return: Vector of ending atom IDs for angles
+         :return: NumPy array of ending atom IDs for angles
          )pbdoc")
     .def("get_nr_of_dihedral_angles",
          &DataFileParser::getNrOfDihedralAngles,
@@ -453,47 +563,65 @@ init_pylimer_bound_readers(py::module_& m)
          
          :return: Number of dihedral angle types
          )pbdoc")
-    .def("get_dihedral_angle_ids",
-         &DataFileParser::getDihedralAngleIds,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_ids",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleIds());
+      },
+      R"pbdoc(
          Get all dihedral angle IDs from the data file.
          
-         :return: Vector of dihedral angle IDs
+         :return: NumPy array of dihedral angle IDs
          )pbdoc")
-    .def("get_dihedral_angle_types",
-         &DataFileParser::getDihedralAngleTypes,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_types",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleTypes());
+      },
+      R"pbdoc(
          Get all dihedral angle types from the data file.
          
-         :return: Vector of dihedral angle types
+         :return: NumPy array of dihedral angle types
          )pbdoc")
-    .def("get_dihedral_angle_from",
-         &DataFileParser::getDihedralAngleFrom,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_from",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleFrom());
+      },
+      R"pbdoc(
          Get first atom IDs for all dihedral angles.
          
-         :return: Vector of first atom IDs for dihedral angles
+         :return: NumPy array of first atom IDs for dihedral angles
          )pbdoc")
-    .def("get_dihedral_angle_via1",
-         &DataFileParser::getDihedralAngleVia1,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_via1",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleVia1());
+      },
+      R"pbdoc(
          Get second atom IDs for all dihedral angles.
          
-         :return: Vector of second atom IDs for dihedral angles
+         :return: NumPy array of second atom IDs for dihedral angles
          )pbdoc")
-    .def("get_dihedral_angle_via2",
-         &DataFileParser::getDihedralAngleVia2,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_via2",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleVia2());
+      },
+      R"pbdoc(
          Get third atom IDs for all dihedral angles.
          
-         :return: Vector of third atom IDs for dihedral angles
+         :return: NumPy array of third atom IDs for dihedral angles
          )pbdoc")
-    .def("get_dihedral_angle_to",
-         &DataFileParser::getDihedralAngleTo,
-         R"pbdoc(
+    .def(
+      "get_dihedral_angle_to",
+      [](const DataFileParser& parser) {
+        return copyToArray(parser.getDihedralAngleTo());
+      },
+      R"pbdoc(
          Get fourth atom IDs for all dihedral angles.
          
-         :return: Vector of fourth atom IDs for dihedral angles
+         :return: NumPy array of fourth atom IDs for dihedral angles
          )pbdoc")
     .def("get_lx", &DataFileParser::getLx, R"pbdoc(
          Get the box length in x direction.
@@ -554,7 +682,16 @@ init_pylimer_bound_readers(py::module_& m)
          )pbdoc")
     .def("get_box", &DataFileParser::getBox, R"pbdoc(
          Construct a Box matching the parsed orthogonal or triclinic bounds.
-         )pbdoc");
+         )pbdoc")
+    .def("__repr__", [](const DataFileParser& parser) {
+      std::ostringstream oss;
+      oss << "DataFileReader(nr_of_atoms=" << parser.getNrOfAtoms()
+          << ", nr_of_bonds=" << parser.getNrOfBonds()
+          << ", nr_of_angles=" << parser.getNrOfAngles()
+          << ", nr_of_dihedral_angles=" << parser.getNrOfDihedralAngles()
+          << ")";
+      return oss.str();
+    });
 
   m.def("split_csv",
         &splitCSV,
@@ -566,7 +703,8 @@ init_pylimer_bound_readers(py::module_& m)
         :return: Split CSV data structures
         )pbdoc",
         py::arg("file_path"),
-        py::arg("delimiter") = ',');
+        py::arg("delimiter") = ',',
+        ReleaseGil());
 }
 
 #endif

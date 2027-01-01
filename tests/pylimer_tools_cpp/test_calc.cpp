@@ -1,4 +1,5 @@
 #include "../../src/pylimer_tools_cpp/calc/Correlator.h"
+#include "../../src/pylimer_tools_cpp/calc/FftCorrelation.h"
 #include "../../src/pylimer_tools_cpp/entities/Box.h"
 #include "../../src/pylimer_tools_cpp/topo/TopologyCalc.h"
 #include <catch2/catch_test_macros.hpp>
@@ -731,4 +732,20 @@ TEST_CASE("BatchedCorrelator matches independent Correlators exactly",
     CHECK(restored.getCorrelation().isApprox(bc.getCorrelation(), 1e-13));
   }
 #endif
+}
+
+TEST_CASE("Exceptions in the parallel power spectrum reach the caller",
+          "[calc][FftCorrelation][regression]")
+{
+  const auto fillBlock = [](const Eigen::Index firstVector,
+                            const Eigen::Index /* blockSize */,
+                            Eigen::MatrixXd& series) {
+    if (firstVector >= 16) {
+      throw std::runtime_error("cannot read frame");
+    }
+    series.setZero();
+  };
+  CHECK_THROWS_AS(
+    pylimer_tools::calc::accumulatePowerSpectrum(8, 160, fillBlock),
+    std::runtime_error);
 }

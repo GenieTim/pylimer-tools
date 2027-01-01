@@ -183,8 +183,8 @@ class TestEntityCalculations(unittest.TestCase):
     def test_triclinic_box_pickle_and_universe_operations(self) -> None:
         b_ortho = Box(10.0, 10.0, 10.0)
         b_tri = Box(0.0, 10.0, 0.0, 10.0, 0.0, 10.0, 2.5, -1.5, 1.0)
-        F_rot = np.array([[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]])
-        b_gen = b_tri.deformed_by(F_rot)
+        rotation = np.array([[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]])
+        b_gen = b_tri.deformed_by(rotation)
 
         for box in (
             b_ortho,

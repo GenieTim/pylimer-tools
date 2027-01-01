@@ -66,6 +66,19 @@ namespace {
     return !pylimer_tools::utils::hasRemainingTokens(sv);
   }
 
+  /**
+   * @brief Whether the keyword (sequence of tokens) occurs anywhere in the
+   * line. Deliberately not anchored: lines with unexpected tokens around a
+   * keyword should be rejected when parsed, rather than be ignored.
+   */
+  bool containsKeyword(const std::vector<std::string_view>& tokens,
+                       const std::initializer_list<std::string_view> keyword)
+  {
+    return std::search(
+             tokens.begin(), tokens.end(), keyword.begin(), keyword.end()) !=
+           tokens.end();
+  }
+
   int parseTdpdSpeciesCount(const std::string_view tok)
   {
     std::string_view cursor = tok;
@@ -456,7 +469,7 @@ DataFileParser::read(const std::string& filePath,
   std::vector<AtomStyle> effectiveAtomStyles =
     atomStyles.empty() ? std::vector<AtomStyle>{ AtomStyle::ANGLE }
                        : atomStyles;
-  std::vector<long int> pendingVelAtomIds;
+  std::vector<int64_t> pendingVelAtomIds;
   std::vector<double> pendingVx;
   std::vector<double> pendingVy;
   std::vector<double> pendingVz;
@@ -595,6 +608,8 @@ DataFileParser::read(const std::string& filePath,
 void
 DataFileParser::readNs(const std::string_view line)
 {
+  const std::vector<std::string_view> tokens =
+    pylimer_tools::utils::splitWhitespaceView(line);
   const auto parseOneInt =
     [&line](const std::initializer_list<std::string_view> expected) -> int {
     std::string_view cursor = line;
@@ -603,6 +618,8 @@ DataFileParser::readNs(const std::string_view line)
                       consumeExactTokens(cursor, expected),
                     "Failed to parse count in header line '" +
                       std::string(line) + "'.");
+    INVALIDARG_EXP_IFN(
+      val >= 0, "Negative count in header line '" + std::string(line) + "'.");
     return val;
   };
   const auto parseTwoDoubles =
@@ -620,29 +637,29 @@ DataFileParser::readNs(const std::string_view line)
                            std::string(line) + "'.");
     };
 
-  if (line.find("atoms") != std::string_view::npos) {
+  if (containsKeyword(tokens, { "atoms" })) {
     this->nAtoms = parseOneInt({ "atoms" });
-  } else if (line.find("bonds") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "bonds" })) {
     this->nBonds = parseOneInt({ "bonds" });
-  } else if (line.find("angles") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "angles" })) {
     this->nAngles = parseOneInt({ "angles" });
-  } else if (line.find("dihedrals") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "dihedrals" })) {
     this->nDihedralAngles = parseOneInt({ "dihedrals" });
-  } else if (line.find("atom types") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "atom", "types" })) {
     this->nAtomTypes = parseOneInt({ "atom", "types" });
-  } else if (line.find("bond types") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "bond", "types" })) {
     this->nBondTypes = parseOneInt({ "bond", "types" });
-  } else if (line.find("angle types") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "angle", "types" })) {
     this->nAngleTypes = parseOneInt({ "angle", "types" });
-  } else if (line.find("dihedral types") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "dihedral", "types" })) {
     this->nDihedralAngleTypes = parseOneInt({ "dihedral", "types" });
-  } else if (line.find("xlo xhi") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "xlo", "xhi" })) {
     parseTwoDoubles(this->xLo, this->xHi, { "xlo", "xhi" });
-  } else if (line.find("ylo yhi") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "ylo", "yhi" })) {
     parseTwoDoubles(this->yLo, this->yHi, { "ylo", "yhi" });
-  } else if (line.find("zlo zhi") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "zlo", "zhi" })) {
     parseTwoDoubles(this->zLo, this->zHi, { "zlo", "zhi" });
-  } else if (line.find("xy xz yz") != std::string_view::npos) {
+  } else if (containsKeyword(tokens, { "xy", "xz", "yz" })) {
     std::string_view cursor = line;
     double parsedXy = 0.0;
     double parsedXz = 0.0;
@@ -725,7 +742,7 @@ DataFileParser::readAtomsSection(DataInputSource& source,
                          std::string& errMsg) -> bool {
         const char* p = line.data();
         const char* const lineEnd = p + line.size();
-        long int id = 0;
+        int64_t id = 0;
         int mol = 0;
         int type = 0;
         double charge = 0.0;
@@ -775,7 +792,7 @@ DataFileParser::readAtomsSection(DataInputSource& source,
              std::string& errMsg) -> bool {
         const char* p = line.data();
         const char* const lineEnd = p + line.size();
-        long int id = 0;
+        int64_t id = 0;
         int mol = 0;
         int type = 0;
         double x = 0.0;
@@ -817,7 +834,7 @@ DataFileParser::readAtomsSection(DataInputSource& source,
              std::string& errMsg) -> bool {
         const char* p = line.data();
         const char* const lineEnd = p + line.size();
-        long int id = 0;
+        int64_t id = 0;
         int type = 0;
         double x = 0.0;
         double y = 0.0;
@@ -906,7 +923,7 @@ DataFileParser::readAtomsSection(DataInputSource& source,
         bool ok = false;
         switch (columns[f].type) {
           case FT::ATOM_ID: {
-            long int val = 0;
+            int64_t val = 0;
             ok = pylimer_tools::utils::parseNumericToken(p, lineEnd, val);
             if (ok) {
               this->atomIds[idx] = val;
@@ -1017,9 +1034,9 @@ DataFileParser::readBonds(DataInputSource& source)
            std::string& errMsg) -> bool {
       const char* p = line.data();
       const char* const lineEnd = p + line.size();
-      long int bondId = 0;
-      long int newBondFrom = 0;
-      long int newBondTo = 0;
+      int64_t bondId = 0;
+      int64_t newBondFrom = 0;
+      int64_t newBondTo = 0;
       int bondType = 0;
       const bool ok =
         pylimer_tools::utils::parseNumericToken(p, lineEnd, bondId) &&
@@ -1061,10 +1078,10 @@ DataFileParser::readAngles(DataInputSource& source)
            std::string& errMsg) -> bool {
       const char* p = line.data();
       const char* const lineEnd = p + line.size();
-      long int newAngleId = 0;
-      long int newAngleFrom = 0;
-      long int newAngleVia = 0;
-      long int newAngleTo = 0;
+      int64_t newAngleId = 0;
+      int64_t newAngleFrom = 0;
+      int64_t newAngleVia = 0;
+      int64_t newAngleTo = 0;
       int newAngleType = 0;
       const bool ok =
         pylimer_tools::utils::parseNumericToken(p, lineEnd, newAngleId) &&
@@ -1109,11 +1126,11 @@ DataFileParser::readDihedralAngles(DataInputSource& source)
            std::string& errMsg) -> bool {
       const char* p = line.data();
       const char* const lineEnd = p + line.size();
-      long int newAngleId = 0;
-      long int newAngleFrom = 0;
-      long int newAngleVia1 = 0;
-      long int newAngleVia2 = 0;
-      long int newAngleTo = 0;
+      int64_t newAngleId = 0;
+      int64_t newAngleFrom = 0;
+      int64_t newAngleVia1 = 0;
+      int64_t newAngleVia2 = 0;
+      int64_t newAngleTo = 0;
       int newAngleType = 0;
       const bool ok =
         pylimer_tools::utils::parseNumericToken(p, lineEnd, newAngleId) &&
@@ -1141,7 +1158,7 @@ DataFileParser::readDihedralAngles(DataInputSource& source)
 void
 DataFileParser::readVelocities(DataInputSource& source,
                                const int extraVelocityCols,
-                               std::vector<long int>& pendingVelAtomIds,
+                               std::vector<int64_t>& pendingVelAtomIds,
                                std::vector<double>& pendingVx,
                                std::vector<double>& pendingVy,
                                std::vector<double>& pendingVz,
@@ -1156,7 +1173,7 @@ DataFileParser::readVelocities(DataInputSource& source,
 
   const auto parseVelocityLine =
     [extraVelocityCols, atomsAlreadyRead](const std::string_view line,
-                                          long int& atomId,
+                                          int64_t& atomId,
                                           double& vx,
                                           double& vy,
                                           double& vz,
@@ -1241,7 +1258,7 @@ DataFileParser::readVelocities(DataInputSource& source,
     return;
   }
 
-  std::vector<long int> parsedAtomIds(nAtomsSz);
+  std::vector<int64_t> parsedAtomIds(nAtomsSz);
   std::vector<double> parsedVx(nAtomsSz);
   std::vector<double> parsedVy(nAtomsSz);
   std::vector<double> parsedVz(nAtomsSz);
@@ -1272,7 +1289,7 @@ DataFileParser::readVelocities(DataInputSource& source,
     return;
   }
 
-  std::unordered_map<long int, size_t> atomIdToIdx;
+  std::unordered_map<int64_t, size_t> atomIdToIdx;
   atomIdToIdx.reserve(nAtomsSz);
   for (size_t k = 0; k < nAtomsSz; ++k) {
     atomIdToIdx.emplace(this->atomIds[k], k);
@@ -1284,8 +1301,8 @@ DataFileParser::readVelocities(DataInputSource& source,
   std::vector<uint8_t> seen(nAtomsSz, 0);
 
   for (size_t k = 0; k < nAtomsSz; ++k) {
-    const long int atomId = parsedAtomIds[k];
-    const std::unordered_map<long int, size_t>::const_iterator it =
+    const int64_t atomId = parsedAtomIds[k];
+    const std::unordered_map<int64_t, size_t>::const_iterator it =
       atomIdToIdx.find(atomId);
     RUNTIME_EXP_IFN(it != atomIdToIdx.end(),
                     "Velocity entry references unknown atom ID " +
@@ -1310,7 +1327,7 @@ DataFileParser::readVelocities(DataInputSource& source,
 
 void
 DataFileParser::finalizePendingVelocities(
-  const std::vector<long int>& pendingVelAtomIds,
+  const std::vector<int64_t>& pendingVelAtomIds,
   const std::vector<double>& pendingVx,
   const std::vector<double>& pendingVy,
   const std::vector<double>& pendingVz,
@@ -1337,7 +1354,7 @@ DataFileParser::finalizePendingVelocities(
     return;
   }
 
-  std::unordered_map<long int, size_t> atomIdToIdx;
+  std::unordered_map<int64_t, size_t> atomIdToIdx;
   atomIdToIdx.reserve(nAtomsSz);
   for (size_t i = 0; i < nAtomsSz; ++i) {
     atomIdToIdx.emplace(pendingVelAtomIds[i], i);
@@ -1347,7 +1364,7 @@ DataFileParser::finalizePendingVelocities(
   std::vector<double> orderedVy(nAtomsSz, 0.0);
   std::vector<double> orderedVz(nAtomsSz, 0.0);
   for (size_t i = 0; i < nAtomsSz; ++i) {
-    const std::unordered_map<long int, size_t>::const_iterator it =
+    const std::unordered_map<int64_t, size_t>::const_iterator it =
       atomIdToIdx.find(this->atomIds[i]);
     RUNTIME_EXP_IFN(it != atomIdToIdx.end(),
                     "Missing velocity entry for atom ID " +

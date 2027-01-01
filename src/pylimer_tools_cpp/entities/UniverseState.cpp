@@ -682,7 +682,7 @@ BondGraph::computeAssumedCoordinatesForOrderedVertices(
   Eigen::VectorXd result(static_cast<Eigen::Index>(vertices.size()) * 3);
   const Eigen::Index firstBase = static_cast<Eigen::Index>(vertices[0]) * 3;
   Eigen::Vector3d currentPos = coords.segment<3>(firstBase);
-  box.handlePBC(currentPos);
+  box.wrapPosition(currentPos);
   result.segment<3>(0) = currentPos;
 
   for (size_t i = 1; i < vertices.size(); ++i) {

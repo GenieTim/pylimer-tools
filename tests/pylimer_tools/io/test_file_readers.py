@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import io
 import os
 import pathlib as pl
 import tempfile
@@ -13,6 +14,7 @@ from pylimer_tools.io.extract_thermo_data import (
     extract_thermo_params,
     get_thermo_cache_name_suffix,
     read_multi_section_separated_value_file,
+    read_one_group,
 )
 from pylimer_tools.io.read_lammps_output_file import (
     read_averages_file,
@@ -36,7 +38,7 @@ from pylimer_tools_cpp import (
     Universe,
     UniverseSequence,
 )
-from tests.pylimer_tools.pdComparingTestCase import PandasComparingTestCase
+from tests.pylimer_tools.pd_comparing_test_case import PandasComparingTestCase
 
 
 class TestFileReader(PandasComparingTestCase):
@@ -52,13 +54,13 @@ class TestFileReader(PandasComparingTestCase):
         # read again. this time from cache
         read_data2 = extract_thermo_params(thermo_file, header=header)
         self.assertIsInstance(read_data2, pd.DataFrame)
-        self.assertDataframeEqual(read_data, read_data2)
+        self.assert_dataframe_equal(read_data, read_data2)
         # read again. this time with a header list (whatever)
         read_data3 = extract_thermo_params(
             thermo_file, header=[header], use_cache=False
         )
         self.assertIsInstance(read_data3, pd.DataFrame)
-        self.assertDataframeEqual(read_data3, read_data2)
+        self.assert_dataframe_equal(read_data3, read_data2)
         reduced_df = reduce_mem_usage(read_data)
         self.assertIsInstance(reduced_df, pd.DataFrame)
         self.assertFalse(reduced_df.empty)
@@ -94,10 +96,15 @@ class TestFileReader(PandasComparingTestCase):
         read_data4 = read_log_file(thermo_file, lines_to_read_to_detect_header=500)
         self.assertListEqual(list(read_data4.columns), list(read_data5.columns))
         self.assertListEqual(list(read_data.columns), list(read_data4.columns))
-        self.assertDataframeEqual(read_data4, read_data5, check_dtype=False)
-        self.assertDataframeEqual(
+        self.assert_dataframe_equal(read_data4, read_data5, check_dtype=False)
+        self.assert_dataframe_equal(
             read_data, reduce_mem_usage(read_data4), check_dtype=False
         )
+
+    def test_thermo_header_is_validated(self) -> None:
+        for header, error in (("", ValueError), ([], ValueError), (5, TypeError)):
+            with self.subTest(header=header), self.assertRaises(error):
+                read_one_group(io.StringIO("Step Temp\n1 2\n"), header=header)
 
     def test_thermo_cache_suffix_distinguishes_parameters(self) -> None:
         suffixes = {
@@ -277,7 +284,7 @@ class TestFileReader(PandasComparingTestCase):
             ]
             reader = DataFileReader()
             reader.read(str(hybrid_no_hdr), styles)
-            self.assertEqual(reader.get_molecule_ids(), [5])
+            self.assertEqual(reader.get_molecule_ids().tolist(), [5])
             extra = reader.get_additional_atom_data()
             self.assertAlmostEqual(extra["charge"][0], -0.5)
             self.assertAlmostEqual(extra["diameter"][0], 1.5)
@@ -349,7 +356,7 @@ class TestFileReader(PandasComparingTestCase):
         self.assertEqual(data["value2"].iloc[4], 4000)
         self.assertEqual(data["value1"].iloc[4], 2.3)
         data2 = read_histogram_file(data_file)
-        self.assertDataframeEqual(data, data2)
+        self.assert_dataframe_equal(data, data2)
 
     def test_correlation_reader(self):
         data_file = os.path.join(
@@ -362,7 +369,7 @@ class TestFileReader(PandasComparingTestCase):
         self.assertEqual(len(data), 118)
         # again, from cache
         data2 = read_correlation_file(data_file)
-        self.assertDataframeEqual(data, data2)
+        self.assert_dataframe_equal(data, data2)
 
     def test_multisection_file(self):
         data_file = os.path.join(
@@ -375,7 +382,7 @@ class TestFileReader(PandasComparingTestCase):
         self.assertEqual(len(data), 4)
         # again, from cache
         data2 = read_multi_section_separated_value_file(data_file)
-        self.assertDataframeEqual(data, data2)
+        self.assert_dataframe_equal(data, data2)
 
     def test_multisection_separator_detection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -477,7 +484,7 @@ class TestFileReader(PandasComparingTestCase):
             self.assertAlmostEqual(df.loc[df["OutputStep"] == 1, "Temp"].iloc[0], 1.2)
             # second call from cache
             df_cached = read_avg_file(avg_path)
-            self.assertDataframeEqual(df, df_cached)
+            self.assert_dataframe_equal(df, df_cached)
 
     def test_read_avg_file_of_simulator(self):
         """The averages written by the simulators can be read by us and by pandas."""
@@ -505,9 +512,9 @@ class TestFileReader(PandasComparingTestCase):
                     df = read_avg_file(avg_path)
                     self.assertListEqual(df["OutputStep"].tolist(), [2, 4, 6])
                     pandas_df = pd.read_csv(avg_path, sep="\t", comment="#")
-                    self.assertDataframeEqual(df, pandas_df)
+                    self.assert_dataframe_equal(df, pandas_df)
                     # the readers for LAMMPS files support this header, too
-                    self.assertDataframeEqual(
+                    self.assert_dataframe_equal(
                         df, read_averages_file(avg_path, use_cache=False, sep="\t")
                     )
                     reader = AveFileReader(str(avg_path))
@@ -527,7 +534,7 @@ class TestFileReader(PandasComparingTestCase):
         avg_df_cached = read_averages_file(
             fixtures_dir / "example_avg_file.out.avg.txt", use_cache=True
         )
-        self.assertDataframeEqual(avg_df, avg_df_cached)
+        self.assert_dataframe_equal(avg_df, avg_df_cached)
 
         corr_df = read_correlation_file(
             fixtures_dir / "example_correlation_file.out.corr.txt"
@@ -583,22 +590,22 @@ class TestFileReader(PandasComparingTestCase):
 
             df_reader = DataFileReader()
             df_reader.read(str(data_path))
-            self.assertEqual(df_reader.get_bond_ids(), [10, 11])
+            self.assertEqual(df_reader.get_bond_ids().tolist(), [10, 11])
             self.assertEqual(df_reader.get_nr_of_angles(), 1)
             self.assertEqual(df_reader.get_nr_of_angle_types(), 1)
-            self.assertEqual(df_reader.get_angle_ids(), [20])
-            self.assertEqual(df_reader.get_angle_types(), [1])
-            self.assertEqual(df_reader.get_angle_from(), [1])
-            self.assertEqual(df_reader.get_angle_via(), [2])
-            self.assertEqual(df_reader.get_angle_to(), [3])
+            self.assertEqual(df_reader.get_angle_ids().tolist(), [20])
+            self.assertEqual(df_reader.get_angle_types().tolist(), [1])
+            self.assertEqual(df_reader.get_angle_from().tolist(), [1])
+            self.assertEqual(df_reader.get_angle_via().tolist(), [2])
+            self.assertEqual(df_reader.get_angle_to().tolist(), [3])
             self.assertEqual(df_reader.get_nr_of_dihedral_angles(), 1)
             self.assertEqual(df_reader.get_nr_of_dihedral_angle_types(), 1)
-            self.assertEqual(df_reader.get_dihedral_angle_ids(), [30])
-            self.assertEqual(df_reader.get_dihedral_angle_types(), [1])
-            self.assertEqual(df_reader.get_dihedral_angle_from(), [1])
-            self.assertEqual(df_reader.get_dihedral_angle_via1(), [2])
-            self.assertEqual(df_reader.get_dihedral_angle_via2(), [3])
-            self.assertEqual(df_reader.get_dihedral_angle_to(), [1])
+            self.assertEqual(df_reader.get_dihedral_angle_ids().tolist(), [30])
+            self.assertEqual(df_reader.get_dihedral_angle_types().tolist(), [1])
+            self.assertEqual(df_reader.get_dihedral_angle_from().tolist(), [1])
+            self.assertEqual(df_reader.get_dihedral_angle_via1().tolist(), [2])
+            self.assertEqual(df_reader.get_dihedral_angle_via2().tolist(), [3])
+            self.assertEqual(df_reader.get_dihedral_angle_to().tolist(), [1])
 
             dump_path.write_text(
                 "ITEM: TIMESTEP\n"

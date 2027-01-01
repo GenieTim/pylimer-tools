@@ -1,6 +1,6 @@
 ﻿---
 BasedOnStyle: Mozilla
 NamespaceIndentation: Inner
-Standard: Cpp11
+Standard: Latest
 
 ...

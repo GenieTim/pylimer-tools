@@ -15,6 +15,8 @@
 #include "../sim/MEHPSlipLinkRelaxationSolver.h"
 #include "../sim/MEHPSolver.h"
 #include "../sim/RouseBrownianSimulator.h"
+#include "ArrayConversions.h"
+#include "EnumRepr.h"
 #include "GilRelease.h"
 
 #include <algorithm>
@@ -28,6 +30,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -37,6 +40,8 @@ namespace py = pybind11;
 namespace pe = pylimer_tools::entities;
 
 using namespace pylimer_tools::sim;
+using pylimer_tools::bindings::defEigenVectorProperty;
+using pylimer_tools::bindings::enumRepr;
 using pylimer_tools::bindings::ReleaseGil;
 
 namespace pylimer_tools::sim::mehp {
@@ -47,9 +52,8 @@ namespace pylimer_tools::sim::mehp {
 [[nodiscard]] inline py::array_t<double>
 toReadOnlyArray(const Eigen::VectorXd& values)
 {
-  py::array_t<double> result(values.size(), values.data());
-  result.attr("setflags")(py::arg("write") = false);
-  return result;
+  return pylimer_tools::bindings::makeReadOnly(
+    py::array_t<double>(values.size(), values.data()));
 }
 
 class PyMEHPForceEvaluator
@@ -214,6 +218,18 @@ public:
       net, u, v, is2D);
   }
 
+  [[nodiscard]] double evaluateNetworkEnergyGradientAndTension(
+    const MEHPNetwork& net,
+    const Eigen::VectorXd& springVectors,
+    const bool is2D,
+    double* const grad,
+    double* const linkTension) const override
+  {
+    const py::gil_scoped_acquire gil;
+    return MEHPForceEvaluator::evaluateNetworkEnergyGradientAndTension(
+      net, springVectors, is2D, grad, linkTension);
+  }
+
   [[nodiscard]] std::vector<Eigen::Matrix3d> evaluateNetworkBlockDiagonal(
     const MEHPNetwork& net,
     const Eigen::VectorXd& u,
@@ -363,6 +379,13 @@ solveWithPythonDisplacements(
   return result;
 }
 
+[[nodiscard]] py::str
+solverRepr(const py::object& self)
+{
+  return py::str("{}(config={!r})")
+    .format(py::type::of(self).attr("__name__"), self.attr("config"));
+}
+
 template<typename ClassType>
 void
 bindSlipLinkInsertionMethods(ClassType& cls,
@@ -374,6 +397,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
          py::overload_cast<const pylimer_tools::topo::entanglement_detection::
                              StrandPairEntanglements&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         ReleaseGil(),
          "Insert merged slip-links from StrandPairEntanglements.",
          py::arg("entanglements"),
          py::arg("clamp_alpha") = false)
@@ -386,6 +410,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
                            const std::vector<double>&,
                            const std::vector<double>&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         ReleaseGil(),
          "Insert merged slip-links at explicit fractional contour positions.",
          py::arg("strand_idx_1"),
          py::arg("strand_idx_2"),
@@ -402,6 +427,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
                            const Eigen::VectorXd&,
                            const Eigen::VectorXd&,
                            bool>(&mehp::MEHPSimulator::addSlipLinks),
+         ReleaseGil(),
          "Insert merged slip-links at strand midpoints (alpha = 0.5).",
          py::arg("strand_idx_1"),
          py::arg("strand_idx_2"),
@@ -416,7 +442,7 @@ bindSlipLinkInsertionMethods(ClassType& cls,
          py::arg("nr_of_entanglements_to_sample"),
          py::arg("cutoff") = 2.0,
          py::arg("min_nr_of_entanglements") = 0,
-         py::arg("same_strand_cutoff") = 2.0,
+         py::arg("same_strand_cutoff") = mehp::DEFAULT_SAME_STRAND_CUTOFF,
          py::arg("seed") = "",
          py::arg("clamp_alpha") = false);
 }
@@ -509,7 +535,39 @@ init_pylimer_bound_sim(py::module_& m)
                    R"pbdoc(
      How often to write the values to the output.
      For averages, this value also says how many values will be averaged.
-     )pbdoc");
+     )pbdoc")
+    .def("__repr__",
+         [](const OutputConfiguration& cfg) -> std::string {
+           std::ostringstream oss;
+           oss << "OutputConfiguration(filename='" << cfg.filename
+               << "', use_every=" << cfg.useEvery
+               << ", output_every=" << cfg.outputEvery
+               << ", append=" << (cfg.append ? "True" : "False") << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const OutputConfiguration& cfg) {
+        return py::make_tuple(cfg.intValues,
+                              cfg.doubleValues,
+                              cfg.useEvery,
+                              cfg.append,
+                              cfg.filename,
+                              cfg.outputEvery);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 6) {
+          throw std::invalid_argument(
+            "Invalid state tuple size for OutputConfiguration (expected 6).");
+        }
+        OutputConfiguration cfg;
+        cfg.intValues = t[0].cast<decltype(cfg.intValues)>();
+        cfg.doubleValues = t[1].cast<decltype(cfg.doubleValues)>();
+        cfg.useEvery = t[2].cast<decltype(cfg.useEvery)>();
+        cfg.append = t[3].cast<bool>();
+        cfg.filename = t[4].cast<std::string>();
+        cfg.outputEvery = t[5].cast<decltype(cfg.outputEvery)>();
+        return cfg;
+      }));
 
   /**
    * ////////////////////////////////////////////////////////////////
@@ -713,13 +771,16 @@ the simulation or optimization procedure.)pbdoc")
 
   ////////////////////////////////////////////////////////////////
   // MARK: Canonical MEHP Network
-  py::class_<mehp::MEHPNetwork, py::smart_holder>(m,
-                                                  "MEHPNetwork",
-                                                  R"pbdoc(
+  py::class_<mehp::MEHPNetwork, py::smart_holder> mehpNetworkClass(
+    m,
+    "MEHPNetwork",
+    R"pbdoc(
       Canonical polymer network representation shared across MEHP linear-system,
       slip-link relaxation, and nonlinear optimization solvers.
-    )pbdoc")
-    .def(py::init<>(), "Construct an empty MEHPNetwork.")
+
+      The array properties are read-only copies; assign a whole array to change them.
+    )pbdoc");
+  mehpNetworkClass.def(py::init<>(), "Construct an empty MEHPNetwork.")
     .def_static(
       "from_universe",
       &mehp::MEHPNetwork::fromUniverse,
@@ -745,6 +806,7 @@ the simulation or optimization procedure.)pbdoc")
       py::arg_v("entanglement_mode",
                 mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
+      py::kw_only(),
       py::arg("keep_2functional_crosslinkers") = false,
       py::arg("remove_primary_loops") = false,
       py::arg("assume_box_large_enough") = false)
@@ -759,12 +821,12 @@ the simulation or optimization procedure.)pbdoc")
         :param upper_sampling_cutoff: Upper distance cutoff for pair sampling.
         :param lower_sampling_cutoff: Lower distance cutoff for pair sampling.
         :param min_nr_of_entanglements: Minimum entanglements required; raises if fewer are found.
-        :param same_strand_cutoff: Minimum chemical distance for same-strand pairs.
+        :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
         :param seed: PRNG seed string (empty for random seed).
         :param crosslinker_type: Atom type identifying crosslinker beads.
         :param entanglement_mode: Entanglement representation mode.
-        :param with_crosslinkers: Exclude crosslinker beads as entanglement targets when True.
-        :param filter_dangling_and_soluble: Omit entanglements touching dangling/soluble strands during sampling.
+        :param ignore_crosslinks: Exclude crosslinker beads as entanglement targets when True.
+        :param filtering_mode: Filtering mode for entanglement sampling (default: EntanglementFilteringMode.NONE).
         :param keep_2functional_crosslinkers: Keep degree-2 crosslinkers as explicit nodes.
         :param remove_primary_loops: Remove polymer primary loops upon construction.
         :param assume_box_large_enough: Assume box large enough for minimum-image PBC.
@@ -773,16 +835,21 @@ the simulation or optimization procedure.)pbdoc")
                 py::arg("universe"),
                 py::arg("nr_of_entanglements_to_sample"),
                 py::arg("upper_sampling_cutoff"),
+                py::kw_only(),
                 py::arg("lower_sampling_cutoff") = 0.0,
                 py::arg("min_nr_of_entanglements") = 0,
-                py::arg("same_strand_cutoff") = 0.0,
+                py::arg("same_strand_cutoff") =
+                  mehp::DEFAULT_SAME_STRAND_CUTOFF,
                 py::arg("seed") = "",
                 py::arg("crosslinker_type") = 2,
                 py::arg_v("entanglement_mode",
                           mehp::EntanglementMode::MERGED_LINKS,
                           "EntanglementMode.MERGED_LINKS"),
-                py::arg("with_crosslinkers") = true,
-                py::arg("filter_dangling_and_soluble") = false,
+                py::arg("ignore_crosslinks") = true,
+                py::arg_v("filtering_mode",
+                          pylimer_tools::topo::entanglement_detection::
+                            EntanglementFilteringMode::NONE,
+                          "EntanglementFilteringMode.NONE"),
                 py::arg("keep_2functional_crosslinkers") = false,
                 py::arg("remove_primary_loops") = false,
                 py::arg("assume_box_large_enough") = false)
@@ -812,6 +879,7 @@ the simulation or optimization procedure.)pbdoc")
       py::arg_v("entanglement_mode",
                 mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
+      py::kw_only(),
       py::arg("remove_dangling_chains") = false,
       py::arg("include_free_chains") = false,
       py::arg("remove_primary_loops") = false,
@@ -823,24 +891,44 @@ the simulation or optimization procedure.)pbdoc")
     .def_readonly("L", &mehp::MEHPNetwork::L)
     .def_readonly("box_halfs", &mehp::MEHPNetwork::boxHalfs)
     .def_readonly("vol", &mehp::MEHPNetwork::vol)
-    .def_readonly("box", &mehp::MEHPNetwork::box)
-    .def_readwrite("coordinates", &mehp::MEHPNetwork::coordinates)
-    .def_readwrite("spring_contour_length",
-                   &mehp::MEHPNetwork::springContourLength)
-    .def_readwrite("strand_contour_length",
-                   &mehp::MEHPNetwork::strandContourLength)
-    .def_readwrite("spring_partitions", &mehp::MEHPNetwork::springPartitions)
-    .def_readwrite("spring_index_a", &mehp::MEHPNetwork::springIndexA)
-    .def_readwrite("spring_index_b", &mehp::MEHPNetwork::springIndexB)
-    .def_readwrite("spring_box_offset", &mehp::MEHPNetwork::springBoxOffset)
-    .def_readwrite("strand_index_of_spring",
-                   &mehp::MEHPNetwork::strandIndexOfSpring)
-    .def_readwrite("link_is_entanglement",
-                   &mehp::MEHPNetwork::linkIsEntanglement)
-    .def_readwrite("spring_is_entanglement",
-                   &mehp::MEHPNetwork::springIsEntanglement)
-    .def_readwrite("old_atom_ids", &mehp::MEHPNetwork::oldAtomIds)
-    .def_readwrite("old_atom_types", &mehp::MEHPNetwork::oldAtomTypes)
+    .def_property_readonly(
+      "box",
+      [](const mehp::MEHPNetwork& self) -> pe::Box { return self.box; },
+      "Copy of the simulation box; use :meth:`deform_to` to change it.");
+  defEigenVectorProperty(
+    mehpNetworkClass, "coordinates", &mehp::MEHPNetwork::coordinates);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "spring_contour_length",
+                         &mehp::MEHPNetwork::springContourLength);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "strand_contour_length",
+                         &mehp::MEHPNetwork::strandContourLength);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "spring_partitions",
+                         &mehp::MEHPNetwork::springPartitions);
+  defEigenVectorProperty(
+    mehpNetworkClass, "spring_index_a", &mehp::MEHPNetwork::springIndexA);
+  defEigenVectorProperty(
+    mehpNetworkClass, "spring_index_b", &mehp::MEHPNetwork::springIndexB);
+  defEigenVectorProperty(
+    mehpNetworkClass, "spring_box_offset", &mehp::MEHPNetwork::springBoxOffset);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "strand_index_of_spring",
+                         &mehp::MEHPNetwork::strandIndexOfSpring);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "link_is_entanglement",
+                         &mehp::MEHPNetwork::linkIsEntanglement);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "spring_is_entanglement",
+                         &mehp::MEHPNetwork::springIsEntanglement);
+  defEigenVectorProperty(
+    mehpNetworkClass, "old_atom_ids", &mehp::MEHPNetwork::oldAtomIds);
+  defEigenVectorProperty(
+    mehpNetworkClass, "old_atom_types", &mehp::MEHPNetwork::oldAtomTypes);
+  defEigenVectorProperty(mehpNetworkClass,
+                         "nr_of_crosslink_swaps_endured",
+                         &mehp::MEHPNetwork::nrOfCrosslinkSwapsEndured);
+  mehpNetworkClass
     .def_readwrite("assume_box_large_enough",
                    &mehp::MEHPNetwork::assumeBoxLargeEnough)
     .def_readwrite("assume_complete", &mehp::MEHPNetwork::assumeComplete)
@@ -850,8 +938,6 @@ the simulation or optimization procedure.)pbdoc")
                    &mehp::MEHPNetwork::meanStrandContourLength)
     .def_readwrite("default_bond_length", &mehp::MEHPNetwork::defaultBondLength)
     .def_readwrite("default_r02", &mehp::MEHPNetwork::defaultR02)
-    .def_readwrite("nr_of_crosslink_swaps_endured",
-                   &mehp::MEHPNetwork::nrOfCrosslinkSwapsEndured)
     .def_readwrite("link_indices_of_strand",
                    &mehp::MEHPNetwork::linkIndicesOfStrand)
     .def_readwrite("spring_indices_of_strand",
@@ -938,14 +1024,21 @@ the simulation or optimization procedure.)pbdoc")
          py::arg("u"),
          py::arg("b02") = -1.0,
          py::arg("is_2d") = false)
-    .def("get_gamma_factors_in_dir",
-         &mehp::MEHPNetwork::getGammaFactorsInDir,
-         "Compute per-spring directional Gamma factors ``r_{i,dir}^2 / (N_i * "
-         "b02)`` along Cartesian axis dir.",
-         py::arg("u"),
-         py::arg("b02"),
-         py::arg("dir"),
-         py::arg("is_2d") = false)
+    .def(
+      "get_gamma_factors_in_dir",
+      [](const mehp::MEHPNetwork& self,
+         const Eigen::VectorXd& u,
+         const pe::Axis dir,
+         const double b02,
+         const bool is2D) -> Eigen::VectorXd {
+        return self.getGammaFactorsInDir(u, b02, dir, is2D);
+      },
+      "Compute per-spring directional Gamma factors ``r_{i,dir}^2 / (N_i * "
+      "b02)`` along Cartesian axis dir.",
+      py::arg("u"),
+      py::arg("dir"),
+      py::arg("b02") = -1.0,
+      py::arg("is_2d") = false)
     .def("get_gamma_factor",
          &mehp::MEHPNetwork::getGammaFactor,
          R"pbdoc(
@@ -967,7 +1060,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          &mehp::MEHPNetwork::getCrosslinkerVerse,
          "Reconstruct a coarse-grained Universe of crosslinker nodes bonded by "
          "polymer strands.",
-         py::arg("u") = Eigen::VectorXd())
+         py::arg("u") = Eigen::VectorXd(),
+         ReleaseGil())
     .def("get_spring_indices_of_link",
          &mehp::MEHPNetwork::getSpringIndicesOfLink,
          "Return all active spring indices incident to link_idx.",
@@ -981,8 +1075,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          const bool is2D,
          const double breakingLength) -> size_t {
         InPlaceDisplacements displacements(u);
-        const size_t removed = self.simplify(
-          displacements.get(), mode, tolerance, is2D, breakingLength);
+        size_t removed = 0;
+        {
+          const py::gil_scoped_release release;
+          removed = self.simplify(
+            displacements.get(), mode, tolerance, is2D, breakingLength);
+        }
         displacements.writeBack();
         return removed;
       },
@@ -994,6 +1092,17 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("tolerance") = 1e-9,
       py::arg("is_2d") = false,
       py::arg("breaking_length") = -1.0)
+    .def("__repr__",
+         [](const mehp::MEHPNetwork& net) -> std::string {
+           std::ostringstream oss;
+           oss << "MEHPNetwork(nr_of_links=" << net.nrOfLinks
+               << ", nr_of_nodes=" << net.nrOfNodes
+               << ", nr_of_strands=" << net.nrOfStrands
+               << ", nr_of_springs=" << net.nrOfSprings
+               << ", assume_box_large_enough="
+               << (net.assumeBoxLargeEnough ? "True" : "False") << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const mehp::MEHPNetwork& net) {
@@ -1093,27 +1202,31 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("net"),
       py::arg("spring_vectors"),
       py::arg("is_2d") = false,
-      py::arg("compute_gradient") = true)
+      py::arg("compute_gradient") = true,
+      ReleaseGil())
     .def("evaluate_stress_tensor",
          &mehp::MEHPForceEvaluator::evaluateStressTensor,
          "Evaluate the 3x3 virial stress tensor for the network.",
          py::arg("net"),
          py::arg("spring_vectors"),
          py::arg("volume"),
-         py::arg("is_2d") = false)
+         py::arg("is_2d") = false,
+         ReleaseGil())
     .def("evaluate_network_hessian_vector_product",
          &mehp::MEHPForceEvaluator::evaluateNetworkHessianVectorProduct,
          "Evaluate the network Hessian-vector product H(u) * v.",
          py::arg("net"),
          py::arg("u"),
          py::arg("v"),
-         py::arg("is_2d") = false)
+         py::arg("is_2d") = false,
+         ReleaseGil())
     .def("evaluate_network_block_diagonal",
          &mehp::MEHPForceEvaluator::evaluateNetworkBlockDiagonal,
          "Evaluate per-link 3x3 diagonal blocks of the network Hessian.",
          py::arg("net"),
          py::arg("u"),
-         py::arg("is_2d") = false);
+         py::arg("is_2d") = false,
+         ReleaseGil());
 
   py::class_<mehp::HookeanForceEvaluator,
              mehp::MEHPForceEvaluator,
@@ -1126,6 +1239,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       :param kappa: Spring stiffness prefactor (>= 0).
     )pbdoc")
     .def(py::init<double>(), py::arg("kappa") = 1.0)
+    .def("__repr__",
+         [](const mehp::HookeanForceEvaluator& self) -> std::string {
+           std::ostringstream oss;
+           oss << "HookeanForceEvaluator(kappa=" << self.getKappa() << ")";
+           return oss.str();
+         })
     .def(py::pickle(
       [](const mehp::HookeanForceEvaluator& self) {
         return py::make_tuple(self.getKappa());
@@ -1156,6 +1275,13 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_segment_length",
          &mehp::NonGaussianSpringForceEvaluator::getSegmentLength,
          "Return the Kuhn segment length l.")
+    .def("__repr__",
+         [](const mehp::NonGaussianSpringForceEvaluator& self) -> std::string {
+           std::ostringstream oss;
+           oss << "NonGaussianSpringForceEvaluator(kappa=" << self.getKappa()
+               << ", l=" << self.getSegmentLength() << ")";
+           return oss.str();
+         })
     .def(py::pickle(
       [](const mehp::NonGaussianSpringForceEvaluator& self) {
         return py::make_tuple(self.getKappa(), self.getSegmentLength());
@@ -1214,6 +1340,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg_v("simplification_mode",
                 mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
                 "StructureSimplificationMode.NO_SIMPLIFICATION"),
+      py::kw_only(),
       py::arg("inactive_removal_cutoff") = 1e-6,
       py::arg("residual_reduction") = 1e-9,
       py::arg("max_iterations") = 50000,
@@ -1250,7 +1377,54 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    "least this many links are solved with ``AMG_PCG``, smaller "
                    "ones with ``CONJUGATE_GRADIENT``.")
     .def_readwrite("non_convergence_behaviour",
-                   &mehp::MEHPLinearSolverConfig::nonConvergenceBehaviour);
+                   &mehp::MEHPLinearSolverConfig::nonConvergenceBehaviour)
+    .def("__repr__",
+         [](const mehp::MEHPLinearSolverConfig& c) -> std::string {
+           std::ostringstream oss;
+           oss << "MEHPLinearSolverConfig(solver=" << enumRepr(c.solver)
+               << ", simplification_mode=" << enumRepr(c.simplificationMode)
+               << ", residual_reduction=" << c.residualReduction
+               << ", max_iterations=" << c.maxIterations
+               << ", slip_mode=" << enumRepr(c.slipMode)
+               << ", non_convergence_behaviour="
+               << enumRepr(c.nonConvergenceBehaviour) << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const mehp::MEHPLinearSolverConfig& c) {
+        return py::make_tuple(c.solver,
+                              c.simplificationMode,
+                              c.inactiveRemovalCutoff,
+                              c.residualReduction,
+                              c.maxIterations,
+                              c.springBreakingLength,
+                              c.inPlaceRebuildThreshold,
+                              c.cgFallbackMaxIterations,
+                              c.gradientDescentLearningRate,
+                              c.slipMode,
+                              c.autoAmgMinNrOfLinks,
+                              c.nonConvergenceBehaviour);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 12) {
+          throw std::invalid_argument(
+            "Invalid pickle state for MEHPLinearSolverConfig.");
+        }
+        return mehp::MEHPLinearSolverConfig{
+          t[0].cast<mehp::SLESolver>(),
+          t[1].cast<mehp::StructureSimplificationMode>(),
+          t[2].cast<double>(),
+          t[3].cast<double>(),
+          t[4].cast<int>(),
+          t[5].cast<double>(),
+          t[6].cast<double>(),
+          t[7].cast<int>(),
+          t[8].cast<double>(),
+          t[9].cast<mehp::SlipMode>(),
+          t[10].cast<size_t>(),
+          t[11].cast<mehp::NonConvergenceBehaviour>()
+        };
+      }));
 
   py::class_<mehp::MEHPSlipLinkSolverConfig, py::smart_holder>(
     m,
@@ -1290,6 +1464,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       }),
       py::arg("max_nr_of_steps") = 50000,
       py::arg("xtol") = 1e-5,
+      py::kw_only(),
       py::arg("initial_residual_to_use") = -1.0,
       py::arg_v("simplification_mode",
                 mehp::StructureSimplificationMode::NO_SIMPLIFICATION,
@@ -1336,7 +1511,58 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                    &mehp::MEHPSlipLinkSolverConfig::springBreakingLength)
     .def_readwrite("method", &mehp::MEHPSlipLinkSolverConfig::method)
     .def_readwrite("non_convergence_behaviour",
-                   &mehp::MEHPSlipLinkSolverConfig::nonConvergenceBehaviour);
+                   &mehp::MEHPSlipLinkSolverConfig::nonConvergenceBehaviour)
+    .def("__repr__",
+         [](const mehp::MEHPSlipLinkSolverConfig& c) -> std::string {
+           std::ostringstream oss;
+           oss << "MEHPSlipLinkSolverConfig(max_nr_of_steps=" << c.maxNrOfSteps
+               << ", xtol=" << c.xtol
+               << ", link_swapping_mode=" << enumRepr(c.linkSwappingMode)
+               << ", slip_mode=" << enumRepr(c.slipMode)
+               << ", method=" << enumRepr(c.method)
+               << ", non_convergence_behaviour="
+               << enumRepr(c.nonConvergenceBehaviour) << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const mehp::MEHPSlipLinkSolverConfig& c) {
+        return py::make_tuple(c.maxNrOfSteps,
+                              c.xtol,
+                              c.initialResidualToUse,
+                              c.simplificationMode,
+                              c.inactiveRemovalCutoff,
+                              c.doInnerIterations,
+                              c.linkSwappingMode,
+                              c.swappingFrequency,
+                              c.oneOverSpringPartitionUpperLimit,
+                              c.nrOfCrosslinkSwapsAllowedPerSlipLink,
+                              c.slipMode,
+                              c.springBreakingLength,
+                              c.method,
+                              c.nonConvergenceBehaviour);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 14) {
+          throw std::invalid_argument(
+            "Invalid pickle state for MEHPSlipLinkSolverConfig.");
+        }
+        return mehp::MEHPSlipLinkSolverConfig{
+          t[0].cast<long int>(),
+          t[1].cast<double>(),
+          t[2].cast<double>(),
+          t[3].cast<mehp::StructureSimplificationMode>(),
+          t[4].cast<double>(),
+          t[5].cast<bool>(),
+          t[6].cast<mehp::LinkSwappingMode>(),
+          t[7].cast<int>(),
+          t[8].cast<double>(),
+          t[9].cast<int>(),
+          t[10].cast<mehp::SlipMode>(),
+          t[11].cast<double>(),
+          t[12].cast<mehp::SlipLinkRelaxationMethod>(),
+          t[13].cast<mehp::NonConvergenceBehaviour>()
+        };
+      }));
 
   py::class_<mehp::MEHPNonlinearSolverConfig, py::smart_holder>(
     m,
@@ -1369,6 +1595,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 mehp::NonlinearSolverAlgorithm::NEWTON_CG,
                 "NonlinearSolverAlgorithm.NEWTON_CG"),
       py::arg("max_nr_of_steps") = 250000,
+      py::kw_only(),
       py::arg("xtol") = 1e-12,
       py::arg("ftol") = 1e-9,
       py::arg_v("simplification_mode",
@@ -1396,7 +1623,50 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_readwrite("max_relative_residual",
                    &mehp::MEHPNonlinearSolverConfig::maxRelativeResidual)
     .def_readwrite("non_convergence_behaviour",
-                   &mehp::MEHPNonlinearSolverConfig::nonConvergenceBehaviour);
+                   &mehp::MEHPNonlinearSolverConfig::nonConvergenceBehaviour)
+    .def(
+      "__repr__",
+      [](const mehp::MEHPNonlinearSolverConfig& c) -> std::string {
+        std::ostringstream oss;
+        oss << "MEHPNonlinearSolverConfig(algorithm=NonlinearSolverAlgorithm."
+            << mehp::nonlinearSolverAlgorithmToString(c.algorithm)
+            << ", max_nr_of_steps=" << c.maxNrOfSteps << ", xtol=" << c.xtol
+            << ", ftol=" << c.ftol << ", slip_mode=" << enumRepr(c.slipMode)
+            << ", non_convergence_behaviour="
+            << enumRepr(c.nonConvergenceBehaviour) << ")";
+        return oss.str();
+      })
+    .def(py::pickle(
+      [](const mehp::MEHPNonlinearSolverConfig& c) {
+        return py::make_tuple(c.algorithm,
+                              c.maxNrOfSteps,
+                              c.xtol,
+                              c.ftol,
+                              c.simplificationMode,
+                              c.inactiveRemovalCutoff,
+                              c.springBreakingLength,
+                              c.slipMode,
+                              c.maxRelativeResidual,
+                              c.nonConvergenceBehaviour);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 10) {
+          throw std::invalid_argument(
+            "Invalid pickle state for MEHPNonlinearSolverConfig.");
+        }
+        return mehp::MEHPNonlinearSolverConfig{
+          t[0].cast<mehp::NonlinearSolverAlgorithm>(),
+          t[1].cast<long int>(),
+          t[2].cast<double>(),
+          t[3].cast<double>(),
+          t[4].cast<mehp::StructureSimplificationMode>(),
+          t[5].cast<double>(),
+          t[6].cast<double>(),
+          t[7].cast<mehp::SlipMode>(),
+          t[8].cast<double>(),
+          t[9].cast<mehp::NonConvergenceBehaviour>()
+        };
+      }));
 
   py::class_<mehp::MEHPSolveResult, py::smart_holder>(
     m,
@@ -1414,7 +1684,46 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_readonly("nr_of_relocations", &mehp::MEHPSolveResult::nrOfRelocations)
     .def_readonly("nr_of_shifts", &mehp::MEHPSolveResult::nrOfShifts)
     .def_readonly("one_over_spring_partition_upper_limit_used",
-                  &mehp::MEHPSolveResult::oneOverSpringPartitionUpperLimitUsed);
+                  &mehp::MEHPSolveResult::oneOverSpringPartitionUpperLimitUsed)
+    .def("__repr__",
+         [](const mehp::MEHPSolveResult& r) -> std::string {
+           std::ostringstream oss;
+           oss << "MEHPSolveResult(exit_reason=" << enumRepr(r.exitReason)
+               << ", nr_of_iterations=" << r.nrOfIterations
+               << ", residual=" << r.residual << ", energy=" << r.energy
+               << ", effective_sle_solver=" << enumRepr(r.effectiveSLESolver)
+               << ")";
+           return oss.str();
+         })
+    .def(py::pickle(
+      [](const mehp::MEHPSolveResult& r) {
+        return py::make_tuple(r.exitReason,
+                              r.nrOfIterations,
+                              r.residual,
+                              r.energy,
+                              r.cgFallbackTriggered,
+                              r.effectiveSLESolver,
+                              r.nrOfRelocations,
+                              r.nrOfShifts,
+                              r.oneOverSpringPartitionUpperLimitUsed);
+      },
+      [](const py::tuple& t) {
+        if (t.size() != 9) {
+          throw std::invalid_argument(
+            "Invalid pickle state for MEHPSolveResult.");
+        }
+        mehp::MEHPSolveResult r;
+        r.exitReason = t[0].cast<mehp::ExitReason>();
+        r.nrOfIterations = t[1].cast<size_t>();
+        r.residual = t[2].cast<double>();
+        r.energy = t[3].cast<double>();
+        r.cgFallbackTriggered = t[4].cast<bool>();
+        r.effectiveSLESolver = t[5].cast<mehp::SLESolver>();
+        r.nrOfRelocations = t[6].cast<int>();
+        r.nrOfShifts = t[7].cast<int>();
+        r.oneOverSpringPartitionUpperLimitUsed = t[8].cast<double>();
+        return r;
+      }));
 
   py::class_<mehp::MEHPSolver, py::smart_holder>(
     m,
@@ -1446,9 +1755,9 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                   &mehp::LinearSystemMEHPSolver::getConfig,
                   &mehp::LinearSystemMEHPSolver::setConfig)
     .def("get_config", &mehp::LinearSystemMEHPSolver::getConfig)
-    .def("set_config",
-         &mehp::LinearSystemMEHPSolver::setConfig,
-         py::arg("config"));
+    .def(
+      "set_config", &mehp::LinearSystemMEHPSolver::setConfig, py::arg("config"))
+    .def("__repr__", &solverRepr);
 
   py::
     class_<mehp::SlipLinkRelaxationSolver, mehp::MEHPSolver, py::smart_holder>(
@@ -1466,7 +1775,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       .def("get_config", &mehp::SlipLinkRelaxationSolver::getConfig)
       .def("set_config",
            &mehp::SlipLinkRelaxationSolver::setConfig,
-           py::arg("config"));
+           py::arg("config"))
+      .def("__repr__", &solverRepr);
 
   py::class_<mehp::NonlinearOptimizationSolver,
              mehp::MEHPSolver,
@@ -1484,7 +1794,8 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_config", &mehp::NonlinearOptimizationSolver::getConfig)
     .def("set_config",
          &mehp::NonlinearOptimizationSolver::setConfig,
-         py::arg("config"));
+         py::arg("config"))
+    .def("__repr__", &solverRepr);
 
   ////////////////////////////////////////////////////////////////
   // MARK: Unified MEHP Simulator
@@ -1498,25 +1809,47 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     )pbdoc");
 
   mehpSimulatorClass
-    .def(py::init<const mehp::MEHPNetwork&,
-                  std::shared_ptr<mehp::MEHPForceEvaluator>,
-                  bool,
-                  int>(),
+    .def(py::init([](const mehp::MEHPNetwork& network,
+                     std::optional<std::shared_ptr<mehp::MEHPForceEvaluator>>
+                       forceEvaluator,
+                     const bool is2D,
+                     const int crossLinkerType) {
+           return mehp::MEHPSimulator(
+             network,
+             std::move(forceEvaluator).value_or(nullptr),
+             is2D,
+             crossLinkerType);
+         }),
+         ReleaseGil(),
          "Instantiate MEHPSimulator from an existing MEHPNetwork.",
          py::arg("network"),
-         py::arg("force_evaluator") = nullptr,
+         py::arg("force_evaluator") = std::nullopt,
+         py::kw_only(),
          py::arg("is_2d") = false,
          py::arg("crosslinker_type") = 2)
-    .def(py::init<const pe::Universe&,
-                  const pylimer_tools::topo::entanglement_detection::
-                    AtomPairEntanglements&,
-                  int,
-                  mehp::EntanglementMode,
-                  std::shared_ptr<mehp::MEHPForceEvaluator>,
-                  bool,
-                  bool,
-                  bool,
-                  bool>(),
+    .def(py::init([](const pe::Universe& universe,
+                     const pylimer_tools::topo::entanglement_detection::
+                       AtomPairEntanglements& entanglements,
+                     const int crossLinkerType,
+                     const mehp::EntanglementMode entanglementMode,
+                     std::optional<std::shared_ptr<mehp::MEHPForceEvaluator>>
+                       forceEvaluator,
+                     const bool is2D,
+                     const bool keep2FunctionalCrosslinkers,
+                     const bool removePrimaryLoops,
+                     const bool assumeBoxLargeEnough) {
+           return mehp::MEHPSimulator(
+             universe,
+             entanglements,
+             crossLinkerType,
+             entanglementMode,
+             std::move(forceEvaluator).value_or(nullptr),
+             is2D,
+             keep2FunctionalCrosslinkers,
+             removePrimaryLoops,
+             assumeBoxLargeEnough);
+         }),
+         ReleaseGil(),
          "Instantiate MEHPSimulator from an atomistic Universe.",
          py::arg("universe"),
          py::arg_v(
@@ -1527,24 +1860,39 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg_v("entanglement_mode",
                    mehp::EntanglementMode::MERGED_LINKS,
                    "EntanglementMode.MERGED_LINKS"),
-         py::arg("force_evaluator") = nullptr,
+         py::arg("force_evaluator") = std::nullopt,
+         py::kw_only(),
          py::arg("is_2d") = false,
          py::arg("keep_2functional_crosslinkers") = false,
          py::arg("remove_primary_loops") = false,
          py::arg("assume_box_large_enough") = false)
     .def(
-      py::init<const pe::Box&,
-               const mehp::CrosslinkerUniverse&,
-               const pylimer_tools::topo::entanglement_detection::
-                 StrandPairEntanglements&,
-               int,
-               mehp::EntanglementMode,
-               std::shared_ptr<mehp::MEHPForceEvaluator>,
-               bool,
-               bool,
-               bool,
-               bool,
-               bool>(),
+      py::init([](const pe::Box& box,
+                  const mehp::CrosslinkerUniverse& crosslinkerUniverse,
+                  const pylimer_tools::topo::entanglement_detection::
+                    StrandPairEntanglements& entanglements,
+                  const int crossLinkerType,
+                  const mehp::EntanglementMode entanglementMode,
+                  std::optional<std::shared_ptr<mehp::MEHPForceEvaluator>>
+                    forceEvaluator,
+                  const bool is2D,
+                  const bool removeDanglingChains,
+                  const bool includeFreeChains,
+                  const bool removePrimaryLoops,
+                  const bool assumeBoxLargeEnough) {
+        return mehp::MEHPSimulator(box,
+                                   crosslinkerUniverse,
+                                   entanglements,
+                                   crossLinkerType,
+                                   entanglementMode,
+                                   std::move(forceEvaluator).value_or(nullptr),
+                                   is2D,
+                                   removeDanglingChains,
+                                   includeFreeChains,
+                                   removePrimaryLoops,
+                                   assumeBoxLargeEnough);
+      }),
+      ReleaseGil(),
       "Instantiate MEHPSimulator from a Box and a CrosslinkerUniverse.",
       py::arg("box"),
       py::arg("crosslinker_universe"),
@@ -1556,35 +1904,76 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg_v("entanglement_mode",
                 mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
-      py::arg("force_evaluator") = nullptr,
+      py::arg("force_evaluator") = std::nullopt,
+      py::kw_only(),
       py::arg("is_2d") = false,
       py::arg("remove_dangling_chains") = false,
       py::arg("include_free_chains") = false,
       py::arg("remove_primary_loops") = false,
       py::arg("assume_box_large_enough") = false)
-    .def_static("construct_with_random_entanglements",
-                &mehp::MEHPSimulator::constructWithRandomEntanglements,
-                ReleaseGil(),
-                "Construct MEHPSimulator from a Universe with randomly sampled "
-                "entanglements.",
-                py::arg("universe"),
-                py::arg("nr_of_entanglements_to_sample"),
-                py::arg("upper_sampling_cutoff"),
-                py::arg("lower_sampling_cutoff") = 0.0,
-                py::arg("min_nr_of_entanglements") = 0,
-                py::arg("same_strand_cutoff") = 0.0,
-                py::arg("seed") = "",
-                py::arg("crosslinker_type") = 2,
-                py::arg_v("entanglement_mode",
-                          mehp::EntanglementMode::MERGED_LINKS,
-                          "EntanglementMode.MERGED_LINKS"),
-                py::arg("with_crosslinkers") = true,
-                py::arg("filter_dangling_and_soluble") = false,
-                py::arg("force_evaluator") = nullptr,
-                py::arg("is_2d") = false,
-                py::arg("keep_2functional_crosslinkers") = false,
-                py::arg("remove_primary_loops") = false,
-                py::arg("assume_box_large_enough") = false)
+    .def_static(
+      "construct_with_random_entanglements",
+      [](
+        const pe::Universe& universe,
+        const size_t nrOfEntanglementsToSample,
+        const double upperSamplingCutoff,
+        const double lowerSamplingCutoff,
+        const size_t minNrOfEntanglements,
+        const double sameStrandCutoff,
+        const std::string& seed,
+        const int crossLinkerType,
+        const mehp::EntanglementMode entanglementMode,
+        const bool ignoreCrosslinks,
+        const pylimer_tools::topo::entanglement_detection::
+          EntanglementFilteringMode filteringMode,
+        std::optional<std::shared_ptr<mehp::MEHPForceEvaluator>> forceEvaluator,
+        const bool is2D,
+        const bool keep2FunctionalCrosslinkers,
+        const bool removePrimaryLoops,
+        const bool assumeBoxLargeEnough) -> mehp::MEHPSimulator {
+        return mehp::MEHPSimulator::constructWithRandomEntanglements(
+          universe,
+          nrOfEntanglementsToSample,
+          upperSamplingCutoff,
+          lowerSamplingCutoff,
+          minNrOfEntanglements,
+          sameStrandCutoff,
+          seed,
+          crossLinkerType,
+          entanglementMode,
+          ignoreCrosslinks,
+          filteringMode,
+          std::move(forceEvaluator).value_or(nullptr),
+          is2D,
+          keep2FunctionalCrosslinkers,
+          removePrimaryLoops,
+          assumeBoxLargeEnough);
+      },
+      ReleaseGil(),
+      "Construct MEHPSimulator from a Universe with randomly sampled "
+      "entanglements.",
+      py::arg("universe"),
+      py::arg("nr_of_entanglements_to_sample"),
+      py::arg("upper_sampling_cutoff"),
+      py::kw_only(),
+      py::arg("lower_sampling_cutoff") = 0.0,
+      py::arg("min_nr_of_entanglements") = 0,
+      py::arg("same_strand_cutoff") = mehp::DEFAULT_SAME_STRAND_CUTOFF,
+      py::arg("seed") = "",
+      py::arg("crosslinker_type") = 2,
+      py::arg_v("entanglement_mode",
+                mehp::EntanglementMode::MERGED_LINKS,
+                "EntanglementMode.MERGED_LINKS"),
+      py::arg("ignore_crosslinks") = true,
+      py::arg_v("filtering_mode",
+                pylimer_tools::topo::entanglement_detection::
+                  EntanglementFilteringMode::NONE,
+                "EntanglementFilteringMode.NONE"),
+      py::arg("force_evaluator") = std::nullopt,
+      py::arg("is_2d") = false,
+      py::arg("keep_2functional_crosslinkers") = false,
+      py::arg("remove_primary_loops") = false,
+      py::arg("assume_box_large_enough") = false)
     .def(
       "__copy__",
       [](const mehp::MEHPSimulator& self) { return mehp::MEHPSimulator(self); },
@@ -1612,7 +2001,19 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("r02"))
     .def("config_assume_box_large_enough",
          &mehp::MEHPSimulator::configAssumeBoxLargeEnough,
-         "Configure minimum-image PBC evaluation (assume_box_large_enough).",
+         R"pbdoc(
+          Configure minimum-image PBC evaluation (``assume_box_large_enough``).
+
+          .. warning::
+             Calling this method with no arguments defaults ``assume=True``
+             (the opposite of constructors, which default to
+             ``assume_box_large_enough=False``). When ``assume=True``,
+             minimum-image PBC is applied directly to endpoint coordinate
+             differences on every evaluation; any strand exceeding half the
+             box length (:math:`L / 2`) flips direction across the boundary,
+             causing box-spanning strands and PBC-wrapping self-loops to
+             silently collapse.
+         )pbdoc",
          py::arg("assume") = true)
     .def("config_assume_network_is_complete",
          &mehp::MEHPSimulator::configAssumeNetworkIsComplete,
@@ -1633,24 +2034,29 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          "Return whether the simulator operates in 2D mode.")
     .def("deform_to",
          &mehp::MEHPSimulator::deformTo,
+         ReleaseGil(),
          "Affinely deform the network and current displacements to target_box.",
          py::arg("target_box"))
     // Simplification
     .def("break_too_long_strands",
          &mehp::MEHPSimulator::breakTooLongStrands,
+         ReleaseGil(),
          "Break and remove strands exceeding breaking_length.",
          py::arg("breaking_length"))
     .def("remove_inactive_links",
          &mehp::MEHPSimulator::removeInactiveLinks,
+         ReleaseGil(),
          "Remove inactive springs, unlink bifunctional links, and prune "
          "zero-functional links.",
          py::arg("tolerance") = 1e-6)
     .def("unlink_bifunctional_links",
          &mehp::MEHPSimulator::unlinkBifunctionalLinks,
+         ReleaseGil(),
          "Merge consecutive springs passing through bifunctional links.",
          py::arg("entanglements_only") = false)
     .def("simplify_network",
          &mehp::MEHPSimulator::simplifyNetwork,
+         ReleaseGil(),
          "Run iterative topology simplification until convergence.",
          py::arg("mode"),
          py::arg("tolerance") = 1e-6,
@@ -1701,11 +2107,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     // Network & Diagnostic Getters
     .def_property_readonly("network",
                            &mehp::MEHPSimulator::getNetwork,
-                           "Underlying canonical MEHPNetwork.")
+                           py::return_value_policy::copy,
+                           "Copy of the underlying canonical MEHPNetwork.")
     .def("get_network",
          &mehp::MEHPSimulator::getNetwork,
-         py::return_value_policy::reference_internal,
-         "Return a reference to the underlying MEHPNetwork.")
+         py::return_value_policy::copy,
+         "Return a copy of the underlying MEHPNetwork.")
     .def("get_current_displacements",
          &mehp::MEHPSimulator::getCurrentDisplacements,
          "Return the current link displacement vector (size 3 * nr_of_links).")
@@ -1764,10 +2171,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("tolerance") = 1e-3)
     .def("get_crosslinker_universe",
          &mehp::MEHPSimulator::getCrosslinkerVerse,
-         "Reconstruct a coarse-grained Universe of crosslinker nodes.")
+         "Reconstruct a coarse-grained Universe of crosslinker nodes.",
+         ReleaseGil())
     .def("get_crosslinker_verse",
          &mehp::MEHPSimulator::getCrosslinkerVerse,
-         "Alias for get_crosslinker_universe.")
+         "Alias for get_crosslinker_universe.",
+         ReleaseGil())
     .def("get_default_r0_square",
          &mehp::MEHPSimulator::getDefaultR0Square,
          "Return the default mean-squared bond length b0^2.")
@@ -1779,6 +2188,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          "Validate network dimensions, index mappings, and invariants.")
     .def_property_readonly("last_solve_result",
                            &mehp::MEHPSimulator::getLastSolveResult,
+                           py::return_value_policy::copy,
                            "Diagnostic summary from the most recent solve.")
     .def("get_last_solve_result",
          &mehp::MEHPSimulator::getLastSolveResult,
@@ -1795,14 +2205,16 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     // Physical & Topological Observables
     .def("get_energy",
          &mehp::MEHPSimulator::getEnergy,
-         "Evaluate total network elastic energy using unclamped contour "
-         "lengths.")
+         "Evaluate total network elastic energy (applies solver partition "
+         "clamp for HookeanForceEvaluator).")
     .def("get_residuals",
          &mehp::MEHPSimulator::getResiduals,
-         "Evaluate nodal force residuals using unclamped contour lengths.")
+         "Evaluate nodal force residuals (applies solver partition clamp for "
+         "HookeanForceEvaluator).")
     .def("get_residual_norm",
          &mehp::MEHPSimulator::getResidualNorm,
-         "Evaluate Euclidean norm of nodal force residuals (unclamped).")
+         "Evaluate Euclidean norm of nodal force residuals (applies solver "
+         "partition clamp for HookeanForceEvaluator).")
     .def("get_pressure",
          &mehp::MEHPSimulator::getPressure,
          "Evaluate hydrostatic pressure trace(stress) / 3 (applies solver "
@@ -1857,12 +2269,14 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_effective_functionality_of_atoms",
          &mehp::MEHPSimulator::getEffectiveFunctionalityOfAtoms,
          "Compute effective active functionality keyed by original atom ID.",
-         py::arg("tolerance") = 1e-3)
+         py::arg("tolerance") = 1e-3,
+         ReleaseGil())
     .def("count_active_clustered_atoms",
          &mehp::MEHPSimulator::countActiveClusteredAtoms,
          "Count total atoms in clusters connected to at least one active "
          "strand.",
-         py::arg("tolerance") = 1e-3)
+         py::arg("tolerance") = 1e-3,
+         ReleaseGil())
     .def("get_indices_of_active_nodes",
          &mehp::MEHPSimulator::getIndicesOfActiveNodes,
          "Return link indices of active non-entanglement nodes.",
@@ -1955,15 +2369,29 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def("get_nr_of_particles",
          &mehp::MEHPSimulator::getNumParticles,
          "Return number of non-entanglement nodes.")
+    .def("__repr__",
+         [](const mehp::MEHPSimulator& sim) -> std::string {
+           std::ostringstream oss;
+           oss << "MEHPSimulator(nr_of_links=" << sim.getNrOfLinks()
+               << ", nr_of_nodes=" << sim.getNrOfNodes()
+               << ", nr_of_strands=" << sim.getNrOfStrands()
+               << ", nr_of_springs=" << sim.getNrOfSprings()
+               << ", is_2d=" << (sim.getIs2D() ? "True" : "False")
+               << ", has_run=" << (sim.getSimulationHasRun() ? "True" : "False")
+               << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def("write_restart_file",
          &mehp::MEHPSimulator::writeRestartFile,
          "Serialize simulator state to a restart file.",
-         py::arg("file"))
+         py::arg("file"),
+         ReleaseGil())
     .def_static("read_restart_file",
                 &mehp::MEHPSimulator::readRestartFile,
                 "Restore an MEHPSimulator from a restart file.",
-                py::arg("file"))
+                py::arg("file"),
+                ReleaseGil())
     .def(
       "serialize_to_string",
       [](const mehp::MEHPSimulator& sim) {
@@ -2164,10 +2592,12 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                   const bool,
                   const std::string&,
                   const bool>(),
+         ReleaseGil(),
          "Get an instance of this class",
          py::arg("universe"),
          py::arg("crosslinker_type") = 2,
          py::arg("slipspring_bond_type") = 9,
+         py::kw_only(),
          py::arg("is_2d") = false,
          py::arg("seed") = "",
          py::arg("assume_box_large_enough") = false)
@@ -2207,22 +2637,21 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg("n_steps"),
       py::arg("dt") = py::none(),
       py::arg("with_MC") = false)
-    .def("assume_box_large_enough",
-         &dpd::DPDSimulator::configAssumeBoxLargeEnough,
-         R"pbdoc(
-          Configure whether to assume minimum-image PBC is sufficient for all bonds.
-
-          If your bonds could exceed half the box length, keep this ``False`` (default) so per-bond periodic box offsets are tracked.
-          Set to ``True`` to apply minimum-image PBC on every bond evaluation.
-         )pbdoc",
-         py::arg("assume") = true)
     .def("config_assume_box_large_enough",
          &dpd::DPDSimulator::configAssumeBoxLargeEnough,
          R"pbdoc(
           Configure whether to assume minimum-image PBC is sufficient for all bonds.
 
-          If your bonds could exceed half the box length, keep this ``False`` (default) so per-bond periodic box offsets are tracked.
-          Set to ``True`` to apply minimum-image PBC on every bond evaluation.
+          .. warning::
+             Calling this method with no arguments defaults ``assume=True``
+             (the opposite of the constructor, which defaults to
+             ``assume_box_large_enough=False``). When ``assume=True``,
+             minimum-image PBC is applied directly on every bond evaluation;
+             any bond or strand exceeding half the box length (:math:`L / 2`)
+             flips direction across the boundary, causing box-spanning strands
+             and PBC-wrapping self-loops to silently collapse. Keep ``False``
+             so per-bond periodic box offsets are tracked unless all bonds are
+             guaranteed shorter than :math:`L / 2`.
          )pbdoc",
          py::arg("assume") = true)
     .def("assumes_box_large_enough",
@@ -2232,6 +2661,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          )pbdoc")
     .def("create_slip_springs",
          &dpd::DPDSimulator::createSlipSprings,
+         ReleaseGil(),
          R"pbdoc(
           Randomly add up to the specified number of slip-springs to eligible neighbours within the configured cut-offs.
 
@@ -2243,6 +2673,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("bond_type") = 0)
     .def("shift_slip_springs",
          &dpd::DPDSimulator::shiftSlipSprings,
+         ReleaseGil(),
          R"pbdoc(
           Perform one sweep of Monte Carlo slip-spring shift moves along polymer chains.
 
@@ -2252,6 +2683,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("kbt") = 1.0)
     .def("relocate_slip_springs",
          &dpd::DPDSimulator::relocateSlipSprings,
+         ReleaseGil(),
          R"pbdoc(
           Perform one sweep of Monte Carlo slip-spring chain-end relocation moves.
 
@@ -2460,6 +2892,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
      )pbdoc")
     .def("run_slip_spring_kinetics",
          &dpd::DPDSimulator::runSlipSpringKinetics,
+         ReleaseGil(),
          R"pbdoc(
           Perform steps of the grand-canonical slip-spring kinetics at fixed bead positions:
           hops of all ends, then destruction, then creation of slip-springs at the chain ends.
@@ -2587,6 +3020,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("target_box"))
     .def("deform_box_immediately",
          &dpd::DPDSimulator::deformBoxImmediately,
+         ReleaseGil(),
          R"pbdoc(
           Affinely deform the box and all coordinates at once, and re-evaluate the forces and the stress tensor.
 
@@ -2623,6 +3057,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       [](const std::string& filename) {
         return dpd::DPDSimulator::readRestartFile(filename);
       },
+      ReleaseGil(),
       R"pbdoc(
           Read a restart file in order to continue a simulation.
 
@@ -2649,6 +3084,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("output_every") = 50000)
     .def("write_restart_file",
          &dpd::DPDSimulator::writeRestartFile,
+         ReleaseGil(),
          R"pbdoc(
           Explicitly force the writing of a restart file, now!
 
@@ -2764,6 +3200,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          )pbdoc",
          py::arg("num_bonds_to_form"),
          py::arg("max_bonds_per_atom_type"),
+         py::kw_only(),
          py::arg("bond_formation_dist") = 1.1,
          py::arg("attempt_bond_formation_every") = 10,
          py::arg("atom_type_form_from") = 2,
@@ -2796,6 +3233,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("atom_ids"))
     .def("get_universe",
          &dpd::DPDSimulator::getUniverse,
+         ReleaseGil(),
          R"pbdoc(
      Get a universe instance from the current coordinates (and connectivity).
 
@@ -2804,6 +3242,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          py::arg("with_slipsprings") = true)
     .def("refresh_current_state",
          &dpd::DPDSimulator::refreshCurrentState,
+         ReleaseGil(),
          R"pbdoc(
           Re-evaluate the forces and the stress tensor for the current coordinates.
 
@@ -3081,6 +3520,15 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
          R"pbdoc(
           Get the number of Verlet neighbour list rebuilds performed so far.
          )pbdoc")
+    .def("__repr__",
+         [](const dpd::DPDSimulator& sim) -> std::string {
+           std::ostringstream oss;
+           oss << "DPDSimulator(nr_of_atoms=" << sim.getNumAtoms()
+               << ", nr_of_bonds=" << sim.getNumBonds()
+               << ", nr_of_slip_springs=" << sim.getNumSlipSprings()
+               << ", timestep=" << sim.getCurrentTimestep() << ")";
+           return oss.str();
+         })
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const dpd::DPDSimulator& sim) {
@@ -3158,6 +3606,13 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       &RouseSimulationResult::trajectory,
       "List of (N, 3) position matrices if save_trajectory was enabled. These "
       "are read-only views that keep the result alive, not copies.")
+    .def("__repr__",
+         [](const RouseSimulationResult& r) -> std::string {
+           std::ostringstream oss;
+           oss << "RouseSimulationResult(num_samples=" << r.times.size()
+               << ", num_trajectory_frames=" << r.trajectory.size() << ")";
+           return oss.str();
+         })
     .def(py::pickle(
       [](const RouseSimulationResult& result) {
         return py::make_tuple(result.times,
@@ -3192,6 +3647,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                   double,
                   size_t,
                   const std::vector<double>&>(),
+         ReleaseGil(),
          R"pbdoc(
            Construct from edge lists (spring_from, spring_to), friction gamma,
            spring constant k, temperature T, time step dt, optional num_nodes,
@@ -3219,6 +3675,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                   double,
                   double,
                   double>(),
+         ReleaseGil(),
          R"pbdoc(
            Construct from a pre-assembled sparse scalar graph Laplacian matrix L.
 
@@ -3240,6 +3697,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                double,
                double,
                RouseUnwrapMode>(),
+      ReleaseGil(),
       R"pbdoc(
            Construct from a Universe's atom-bond graph and initial coordinates.
            The coordinates are unwrapped once, as the dynamics run in free space
@@ -3263,6 +3721,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg_v("unwrap_mode", RouseUnwrapMode::AUTO, "RouseUnwrapMode.AUTO"))
     .def_static("from_matrix",
                 &RouseBrownianSimulator::fromMatrix,
+                ReleaseGil(),
                 R"pbdoc(
         Create a RouseBrownianSimulator from a sparse graph Laplacian matrix L.
 
@@ -3281,6 +3740,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
     .def_static(
       "from_universe",
       &RouseBrownianSimulator::fromUniverse,
+      ReleaseGil(),
       R"pbdoc(
         Create a RouseBrownianSimulator from a Universe's 0-based atom-bond graph
         and coordinates.
@@ -3305,6 +3765,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
       py::arg_v("unwrap_mode", RouseUnwrapMode::AUTO, "RouseUnwrapMode.AUTO"))
     .def_static("create_linear_chain",
                 &RouseBrownianSimulator::createLinearChain,
+                ReleaseGil(),
                 R"pbdoc(
         Create a RouseBrownianSimulator for a linear chain of num_nodes beads.
       )pbdoc",
@@ -3315,6 +3776,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("dt") = 0.01)
     .def_static("create_ring",
                 &RouseBrownianSimulator::createRing,
+                ReleaseGil(),
                 R"pbdoc(
         Create a RouseBrownianSimulator for a ring polymer of num_nodes beads.
       )pbdoc",
@@ -3325,6 +3787,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("dt") = 0.01)
     .def_static("create_complete",
                 &RouseBrownianSimulator::createComplete,
+                ReleaseGil(),
                 R"pbdoc(
         Create a RouseBrownianSimulator for a complete graph K_N of num_nodes beads.
 
@@ -3342,6 +3805,7 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("dt") = 0.01)
     .def_static("create_star",
                 &RouseBrownianSimulator::createStar,
+                ReleaseGil(),
                 R"pbdoc(
         Create a RouseBrownianSimulator for a star polymer with num_arms arms of arm_length bonds each.
       )pbdoc",
@@ -3541,7 +4005,14 @@ Compute the average topological Gamma factor ``sum(gamma_factors) / denom``.
                 py::arg("trajectory"),
                 py::arg("node_a") = 0,
                 py::arg("node_b") = std::nullopt,
-                py::arg("time_averaged") = false);
+                py::arg("time_averaged") = false)
+    .def("__repr__", [](const RouseBrownianSimulator& s) -> std::string {
+      std::ostringstream oss;
+      oss << "RouseBrownianSimulator(nr_of_nodes=" << s.getNrOfNodes()
+          << ", gamma=" << s.getGamma() << ", k=" << s.getK()
+          << ", T=" << s.getTemperature() << ", dt=" << s.getDt() << ")";
+      return oss.str();
+    });
 }
 
 #endif /* PYBIND_CALC_H */

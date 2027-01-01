@@ -1,8 +1,153 @@
+[build-system]
+# scikit-build-core adds CMake (the version that CMakeLists.txt requires) and
+# Ninja if the system does not provide them.
+requires = ["scikit-build-core>=1.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "pylimer_tools"
+dynamic = ["version"]
+description = "A toolkit for handling bead-spring polymers and LAMMPS output in Python"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Tim Bernhard", email = "tim@bernhard.dev" },
+]
+keywords = ["Polymer", "Chemistry", "Network", "LAMMPS", "Science"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "click>=8.0",
+    "numpy>=1.22",
+    "pandas>=2.0",
+    "pint>=0.20",
+    "scipy>=1.8",
+    "termcolor>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/GenieTim/pylimer-tools"
+Repository = "https://github.com/GenieTim/pylimer-tools"
+Issues = "https://github.com/GenieTim/pylimer-tools/issues"
+
+[project.scripts]
+pylimer-generate-network = "pylimer_tools.generate_network:cli"
+pylimer-analyse-networks = "pylimer_tools.analyse_networks:cli"
+pylimer-basic-lammps-stats = "pylimer_tools.basic_lammps_structure_stats:cli"
+pylimer-displace-randomly = "pylimer_tools.displace_randomly:cli"
+
+[project.optional-dependencies]
+dev = [
+    "build",
+    "cmake>=3.30",
+    "coverage",
+    "matplotlib",
+    "ninja; platform_system!='Windows'",
+    "packaging",
+    "psutil",
+    "pybind11-stubgen",
+    "ruff",
+    "scikit-learn",
+    "twine",
+    "unittest-xml-reporting",
+    "wheel",
+]
+docs = [
+    "docutils",
+    "furo",
+    "intersphinx_registry",
+    "rstcheck",
+    "sphinx>=8.0",
+    "sphinx-automodapi",
+    "sphinx-click",
+    "sphinx-copybutton",
+    "sphinx-gallery",
+    "sphinx-llm",
+    "sphinx-paramlinks",
+    "sphinxcontrib-bibtex",
+    "sphinxext-opengraph",
+]
+data = [
+    "openpyxl",
+]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.packages = ["src/pylimer_tools", "src/pylimer_tools_cpp-stubs"]
+# Opt-in, such that neither local scratch files nor build leftovers get in
+sdist.inclusion-mode = "explicit"
+sdist.include = [
+    "/CHANGELOG.md",
+    "/CITATION.cff",
+    "/CMakeLists.txt",
+    "/LICENSE",
+    "/README.md",
+    "/THIRD_PARTY_LICENSES.md",
+    "/_version.txt",
+    "/bin/get_version.py",
+    "/cmake/version_metadata.py",
+    "/pyproject.toml",
+    "/src/pylimer_tools/",
+    "/src/pylimer_tools_cpp/",
+    "/src/pylimer_tools_cpp-stubs/",
+    "/vendor/CMakeLists.txt",
+    "/vendor/*.cmake",
+    "/vendor/cmake-modules/",
+    "/vendor/lapacke-extra/",
+    "/vendor/pybind11/",
+]
+sdist.exclude = [
+    ".DS_Store",
+    ".git",
+    "__pycache__/",
+    "*.py[cod]",
+    "*.so",
+    "/vendor/pybind11/.*",
+    "/vendor/pybind11/docs/",
+    "/vendor/pybind11/tests/",
+]
+
+# All options are passed explicitly: otherwise, the CMake cache of a persistent
+# build directory (bin/dev_install.py) would keep the value of an earlier build.
+# CMAKE_ARGS takes precedence. The build type is that of the environment variable
+# CMAKE_BUILD_TYPE, and Release by default.
+[tool.scikit-build.cmake.define]
+BUILD_TESTING = "OFF"
+CEREALIZABLE = "ON"
+CODE_COVERAGE = "OFF"
+HIGH_PERFORMANCE = "OFF"
+LEAK_ANALYSIS = "OFF"
+
+[[tool.scikit-build.overrides]]
+if.env.HIGH_PERFORMANCE = true
+inherit.cmake.define = "append"
+cmake.define.HIGH_PERFORMANCE = "ON"
+
+[[tool.scikit-build.overrides]]
+if.env.NO_SERIALIZATION = true
+inherit.cmake.define = "append"
+cmake.define.CEREALIZABLE = "OFF"
+
+[[tool.scikit-build.overrides]]
+if.env.DEBUG = true
+cmake.build-type = "Debug"
+
+[[tool.dynamic-metadata]]
+provider = { path = "cmake", module = "version_metadata" }
+
 [tool.cibuildwheel]
 test-command = "python {project}/bin/check_wheel.py"
 
 [tool.cibuildwheel.environment]
-CMAKE_BUILD_PARALLEL_LEVEL = "1"
 CXXFLAGS = "-ftemplate-backtrace-limit=0"
 CI = "true"
 CMAKE_BUILD_TYPE = "Release"
@@ -16,16 +161,7 @@ before-all = [
 # which Homebrew's does not. Set OpenMP_ROOT to one that does.
 [tool.cibuildwheel.macos]
 inherit.environment = "append"
-environment = { MACOSX_DEPLOYMENT_TARGET = "13.3", CMAKE_BUILD_PARALLEL_LEVEL = "3" }
-
-[build-system]
-requires = [
-    "setuptools>=42",
-    "wheel",
-    "cmake>=3.30",
-    "ninja; platform_system!='Windows'",
-]
-build-backend = "setuptools.build_meta"
+environment = { MACOSX_DEPLOYMENT_TARGET = "14.0", CMAKE_BUILD_PARALLEL_LEVEL = "3" }
 
 [tool.ruff]
 target-version = "py310"
@@ -34,6 +170,10 @@ target-version = "py310"
 select = ["E", "F", "W", "N"]
 ignore = ["W605"] # LaTeX in docstrings
 exclude = ["src/pylimer_tools_cpp-stubs/*"] # generated
+
+[tool.ruff.lint.per-file-ignores]
+# Sphinx-Gallery shows the imports in the section that needs them
+"examples/**/plot_*.py" = ["E402"]
 
 [tool.ruff.lint.pycodestyle]
 max-line-length = 150

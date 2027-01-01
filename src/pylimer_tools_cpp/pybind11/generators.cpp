@@ -8,11 +8,14 @@
 #include "../utils/RandomWalker.h"
 #include "GilRelease.h"
 
+#include <optional>
 #include <pybind11/eigen.h>
 #include <pybind11/functional.h>
 #include <pybind11/native_enum.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -780,6 +783,7 @@ init_pylimer_bound_generators(py::module_& m)
             )pbdoc")
     .def("compute_bond_length_stats",
          &MCUniverseGenerator::computeBondLengthStats,
+         ReleaseGil(),
          R"pbdoc(
             Stream over strands in O(1) strand memory to compute realized bond length statistics
             without constructing a Universe.
@@ -788,6 +792,7 @@ init_pylimer_bound_generators(py::module_& m)
             )pbdoc")
     .def("compute_end_to_end_stats",
          &MCUniverseGenerator::computeEndToEndStats,
+         ReleaseGil(),
          R"pbdoc(
             Stream over strands matching `category` to compute end-to-end distance statistics
             without constructing a Universe.
@@ -858,7 +863,8 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg("upper_cutoff"),
       py::arg("lower_cutoff") = 0.,
       py::arg("minimum_nr_of_entanglements") = 0,
-      py::arg("same_strand_cutoff") = 3.,
+      py::arg("same_strand_cutoff") =
+        pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
       py::arg("seed") = "",
       py::arg_v("filtering_mode",
                 pylimer_tools::topo::entanglement_detection::
@@ -884,19 +890,30 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg_v("entanglement_mode",
                 pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
+      py::kw_only(),
       py::arg("remove_dangling_chains") = false,
       py::arg("include_free_chains") = false)
     .def(
       "get_mehp_simulator",
-      py::overload_cast<
-        const pylimer_tools::topo::entanglement_detection::
-          StrandPairEntanglements&,
-        pylimer_tools::sim::mehp::EntanglementMode,
-        std::shared_ptr<pylimer_tools::sim::mehp::MEHPForceEvaluator>,
-        bool,
-        int,
-        bool,
-        bool>(&MCUniverseGenerator::getMEHPSimulator, py::const_),
+      [](const MCUniverseGenerator& self,
+         const pylimer_tools::topo::entanglement_detection::
+           StrandPairEntanglements& entanglements,
+         const pylimer_tools::sim::mehp::EntanglementMode entanglementMode,
+         std::optional<std::shared_ptr<
+           pylimer_tools::sim::mehp::MEHPForceEvaluator>> evaluator,
+         const bool is2D,
+         const int crossLinkerType,
+         const bool removeDanglingChains,
+         const bool includeFreeChains)
+        -> pylimer_tools::sim::mehp::MEHPSimulator {
+        return self.getMEHPSimulator(entanglements,
+                                     entanglementMode,
+                                     std::move(evaluator).value_or(nullptr),
+                                     is2D,
+                                     crossLinkerType,
+                                     removeDanglingChains,
+                                     includeFreeChains);
+      },
       ReleaseGil(),
       R"pbdoc(
       Construct a unified MEHPSimulator from the current simplified universe and optional pre-sampled entanglements,
@@ -918,26 +935,42 @@ init_pylimer_bound_generators(py::module_& m)
       py::arg_v("entanglement_mode",
                 pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
                 "EntanglementMode.MERGED_LINKS"),
-      py::arg("force_evaluator") = nullptr,
+      py::arg("force_evaluator") = std::nullopt,
+      py::kw_only(),
       py::arg("is_2d") = false,
       py::arg("crosslinker_type") = 2,
       py::arg("remove_dangling_chains") = false,
       py::arg("include_free_chains") = false)
-    .def("get_mehp_simulator",
-         py::overload_cast<
-           size_t,
-           double,
-           double,
-           size_t,
-           double,
-           const std::string&,
-           bool,
-           pylimer_tools::sim::mehp::EntanglementMode,
-           std::shared_ptr<pylimer_tools::sim::mehp::MEHPForceEvaluator>,
-           bool,
-           int>(&MCUniverseGenerator::getMEHPSimulator, py::const_),
-         ReleaseGil(),
-         R"pbdoc(
+    .def(
+      "get_mehp_simulator",
+      [](const MCUniverseGenerator& self,
+         const size_t nrOfEntanglementsToSample,
+         const double upperCutoff,
+         const double lowerCutoff,
+         const size_t minimumNrOfEntanglements,
+         const double sameStrandCutoff,
+         const std::string& seed,
+         const pylimer_tools::topo::entanglement_detection::
+           EntanglementFilteringMode filteringMode,
+         const pylimer_tools::sim::mehp::EntanglementMode entanglementMode,
+         std::optional<std::shared_ptr<
+           pylimer_tools::sim::mehp::MEHPForceEvaluator>> evaluator,
+         const bool is2D,
+         const int crossLinkerType) -> pylimer_tools::sim::mehp::MEHPSimulator {
+        return self.getMEHPSimulator(nrOfEntanglementsToSample,
+                                     upperCutoff,
+                                     lowerCutoff,
+                                     minimumNrOfEntanglements,
+                                     sameStrandCutoff,
+                                     seed,
+                                     filteringMode,
+                                     entanglementMode,
+                                     std::move(evaluator).value_or(nullptr),
+                                     is2D,
+                                     crossLinkerType);
+      },
+      ReleaseGil(),
+      R"pbdoc(
       Sample random entanglements from the simplified universe and construct a unified MEHPSimulator,
       bypassing the creation of a Universe.
 
@@ -947,39 +980,60 @@ init_pylimer_bound_generators(py::module_& m)
       :param minimum_nr_of_entanglements: Minimum entanglements required; raises if fewer are found (default: 0).
       :param same_strand_cutoff: Minimum chemical distance for same-strand pairs (default: 3.0).
       :param seed: PRNG seed string (empty uses generator seed).
-      :param filter_dangling_and_soluble: Omit entanglements on inactive strands (default: True).
+      :param filtering_mode: Filtering mode for entanglements (default: EntanglementFilteringMode.OMIT_INACTIVE).
       :param entanglement_mode: Entanglement representation mode (default: EntanglementMode.MERGED_LINKS).
       :param force_evaluator: Optional constitutive force evaluator (defaults to HookeanForceEvaluator(1.0) when None).
       :param is_2d: Treat system as 2D when True (default: False).
       :param crosslinker_type: Atom type identifying crosslinkers (default: 2).
       :return: Configured MEHPSimulator instance.
       )pbdoc",
-         py::arg("nr_of_entanglements_to_sample"),
-         py::arg("upper_cutoff"),
-         py::arg("lower_cutoff") = 0.0,
-         py::arg("minimum_nr_of_entanglements") = 0,
-         py::arg("same_strand_cutoff") = 3.0,
-         py::arg("seed") = "",
-         py::arg("filter_dangling_and_soluble") = true,
-         py::arg_v("entanglement_mode",
-                   pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
-                   "EntanglementMode.MERGED_LINKS"),
-         py::arg("force_evaluator") = nullptr,
-         py::arg("is_2d") = false,
-         py::arg("crosslinker_type") = 2)
+      py::arg("nr_of_entanglements_to_sample"),
+      py::arg("upper_cutoff"),
+      py::kw_only(),
+      py::arg("lower_cutoff") = 0.0,
+      py::arg("minimum_nr_of_entanglements") = 0,
+      py::arg("same_strand_cutoff") =
+        pylimer_tools::sim::mehp::DEFAULT_SAME_STRAND_CUTOFF,
+      py::arg("seed") = "",
+      py::arg_v("filtering_mode",
+                pylimer_tools::topo::entanglement_detection::
+                  EntanglementFilteringMode::OMIT_INACTIVE,
+                "EntanglementFilteringMode.OMIT_INACTIVE"),
+      py::arg_v("entanglement_mode",
+                pylimer_tools::sim::mehp::EntanglementMode::MERGED_LINKS,
+                "EntanglementMode.MERGED_LINKS"),
+      py::arg("force_evaluator") = std::nullopt,
+      py::arg("is_2d") = false,
+      py::arg("crosslinker_type") = 2)
 #ifdef CEREALIZABLE
     .def(py::pickle(
       [](const MCUniverseGenerator& gen) {
         return py::make_tuple(
           py::bytes(pylimer_tools::utils::serializeToString(gen)));
       },
-      [](py::tuple t) {
+      [](const py::tuple& t) {
+        if (t.size() != 1) {
+          throw std::invalid_argument(
+            "Invalid pickle state for MCUniverseGenerator.");
+        }
         const std::string in = t[0].cast<std::string>();
         MCUniverseGenerator gen;
         pylimer_tools::utils::deserializeFromString(gen, in);
         return gen;
       }))
 #endif
+    .def("__repr__",
+         [](const MCUniverseGenerator& gen) -> std::string {
+           std::ostringstream oss;
+           oss << "MCUniverseGenerator(nr_of_atoms="
+               << gen.getCurrentNrOfAtoms()
+               << ", nr_of_bonds=" << gen.getCurrentNrOfBonds()
+               << ", crosslinker_conversion="
+               << gen.getCurrentCrosslinkerConversion()
+               << ", strand_conversion=" << gen.getCurrentStrandsConversion()
+               << ")";
+           return oss.str();
+         })
     .def("__copy__", [](const MCUniverseGenerator& gen) {
       return MCUniverseGenerator(gen);
     });

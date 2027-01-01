@@ -42,12 +42,13 @@ Pronunciation: "pylimer” like "pü-limer”, with the "py” as in the German 
 A selection of features includes:
 
 - Monte Carlo structure (network "universe”) generation
-- Dissipative Particle Dynamics (DPD) simulation with slip-springs
-- Maximum Entropy Homogenization Procedure (MEHP) with and without slip-links
-- LAMMPS output readers: data, dump, thermodynamic outputs
-- Network analysis: loops, chain reconstruction, degree statistics
+- Dissipative Particle Dynamics (DPD) simulation with slip-springs (CPU and Apple Silicon Metal GPU)
+- Implicit Rouse and Brownian dynamics (`RouseBrownianSimulator`)
+- Maximum Entropy Homogenization Procedure (MEHP) with and without slip-links, including Metal GPU conjugate gradient (`SLESolver.METAL_CG`)
+- LAMMPS I/O readers and writers (`DataFileWriter`), including compressed `.gz`/`.zst` files and triclinic/general periodic boxes
+- Network analysis: loops, entanglement detection (`detect_loop_entanglements`), resistance distances (`ResistanceDistanceAnalysis`), chain reconstruction, degree statistics
 - Structural metrics: radius of gyration, end-to-end distance, distributions
-- Normal mode analysis for stress autocorrelation, loss and storage modulus
+- Normal mode analysis for stress autocorrelation, loss and storage modulus (with Metal GPU acceleration for spectral approximations)
 - Command line interfaces for batch workflows
 
 ## 2. Installation
@@ -68,14 +69,14 @@ pip install pylimer-tools
 
 #### Requirements
 
-Build requires CMake >= 3.30, a C++20 compiler, and (optionally) Ninja for faster builds.
+Build requires CMake >= 3.30, a C++23 compiler, and (optionally) Ninja for faster builds.
 
 #### Build
 
 To build from source (compiles C++ extension):
 
 ```
-git clone https://github.com/GenieTim/pylimer-tools.git
+git clone --recurse-submodules https://github.com/GenieTim/pylimer-tools.git
 cd pylimer-tools
 pip install -e .
 ```
@@ -142,11 +143,16 @@ Generate docs:
 If you use `pylimer-tools` in published work, please cite it. A minimal BibTeX example:
 
 ```bibtex
-@software{pylimer-tools,
-	title = {pylimer-tools},
-	author = {Bernhard, Tim},
-	url = {https://github.com/GenieTim/pylimer-tools},
+@article{bernhard_pylimertools_2025,
+	title = {pylimer-tools: A Python Package for Generating and Analyzing Bead-Spring Polymer Networks},
+	author = {Bernhard, Tim and Schwarz, Fabian and Gusev, Andrei A.},
+	journal = {Journal of Open Research Software},
+	volume = {13},
+	number = {1},
 	year = {2025},
+	month = dec,
+	doi = {10.5334/jors.609},
+	issn = {2049-9647},
 	note = {See CITATION.cff for full metadata and related method references}
 }
 ```

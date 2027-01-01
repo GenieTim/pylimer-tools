@@ -112,8 +112,8 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
       suspectedPath + "/lammps_data_file_small.out",
       suspectedPath + "/lammps_dump_small_3step.lammpstrj");
     REQUIRE(universeSeq.getLength() == 3);
-    std::vector<long int> atomIds = { 10000, 20000, 30000 };
-    std::unordered_map<long int, double> msdForAtoms =
+    std::vector<pe::AtomId> atomIds = { 10000, 20000, 30000 };
+    std::unordered_map<int64_t, double> msdForAtoms =
       universeSeq.computeMsdForAtoms(atomIds, 1, true);
     REQUIRE(msdForAtoms[1] == Catch::Approx(0.2364648387));
     // std::cout << "MSD computation works." << std::endl;
@@ -125,12 +125,12 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
       suspectedPath + "/lammps_data_file_small.out",
       suspectedPath + "/lammps_dump_small_3step.lammpstrj");
     REQUIRE(universeSeq.getLength() == 3);
-    std::vector<long int> atomIdsFrom = { 10000, 20000, 30000 };
-    std::vector<long int> atomIdsTo = { 10000, 20000, 30000 };
-    std::unordered_map<long int, double> ree =
+    std::vector<pe::AtomId> atomIdsFrom = { 10000, 20000, 30000 };
+    std::vector<pe::AtomId> atomIdsTo = { 10000, 20000, 30000 };
+    std::unordered_map<int64_t, double> ree =
       universeSeq.computeDistanceAutocorrelationFromToAtoms(
         atomIdsFrom, atomIdsTo, 1, true);
-    for (long int dt = 0; dt < 2; ++dt) {
+    for (int64_t dt = 0; dt < 2; ++dt) {
       CHECK(ree[dt + 1] == 0.0);
     }
     atomIdsFrom = { 70000 };
@@ -143,7 +143,7 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
       universe.getAtom(70000).getUnwrappedCoordinates(box);
     Eigen::Vector3d coords2 =
       universe.getAtom(80000).getUnwrappedCoordinates(box);
-    for (long int dt = 0; dt < 2; ++dt) {
+    for (int64_t dt = 0; dt < 2; ++dt) {
       CHECK(ree[dt + 1] == Catch::Approx((coords2 - coords1).squaredNorm()));
     }
     // std::cout << "R_ee computation works." << std::endl;
@@ -168,7 +168,7 @@ TEST_CASE("UniverseSequence can be used", "[entity][UniverseSequence]")
     }
     ree = universeSeq.computeDistanceAutocorrelationFromToAtoms(
       atomIdsFrom, atomIdsTo, 1, true);
-    for (long int dt = 0; dt < 2; ++dt) {
+    for (int64_t dt = 0; dt < 2; ++dt) {
       double distMean = 0.0;
       for (size_t i = 0; i < atomIdsTo.size(); ++i) {
         coords1 = universe.getAtom(atomIdsFrom[i]).getUnwrappedCoordinates(box);
@@ -262,7 +262,7 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
       { suspectedPath + "/structure/network_100_a_46.structure.out",
         suspectedPath + "/structure/network_100_a_46.structure.out" });
 
-    std::unordered_map<long int, double> msdRes =
+    std::unordered_map<int64_t, double> msdRes =
       universeSeq.computeMsdForAtoms({ 1 }, 1, true);
     CHECK(msdRes.size() == 1);
     CHECK(msdRes.at(1) == 0.);
@@ -294,7 +294,7 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
     pe::UniverseSequence movingDataSeq;
     movingDataSeq.initializeFromDataSequence(
       { dataStep0, dataStep1, dataStep2 });
-    const std::unordered_map<long int, double> msdAtom2 =
+    const std::unordered_map<int64_t, double> msdAtom2 =
       movingDataSeq.computeMsdForAtoms({ 2 }, 3, true);
     REQUIRE(msdAtom2.size() == 2);
     CHECK(msdAtom2.at(1) == Catch::Approx(4.0));
@@ -311,13 +311,13 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
       suspectedPath + "/lammps_data_file_small.out",
       suspectedPath + "/lammps_dump_small_3step.lammpstrj");
 
-    std::unordered_map<long int, double> msdRes =
+    std::unordered_map<int64_t, double> msdRes =
       universeSeq.computeMsdForAtoms({ 90000 }, 1, true);
     CHECK(msdRes.size() == 2);
     CHECK(msdRes.at(1) == 0.);
     CHECK(msdRes.at(2) == 0.);
 
-    std::unordered_map<long int, double> msdRes2 =
+    std::unordered_map<int64_t, double> msdRes2 =
       universeSeq.computeMsdForAtomProperties(
         { 90000 }, "xsu", "ysu", "zsu", 1, true);
     CHECK(msdRes2.size() == 2);
@@ -349,18 +349,18 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
       GENERATE(table<int, size_t>({ { 1, 1 }, { -1, 2 }, { 0, 0 } }));
     CAPTURE(maxTau);
 
-    const std::unordered_map<long int, double> msdRes =
+    const std::unordered_map<int64_t, double> msdRes =
       universeSeq.computeMsdForAtoms({ 90000 }, 1, true, maxTau);
     CHECK(msdRes.size() == expectedSize);
     for (size_t tau = 1; tau <= expectedSize; ++tau) {
-      CHECK(msdRes.find(static_cast<long int>(tau)) != msdRes.end());
+      CHECK(msdRes.find(static_cast<int64_t>(tau)) != msdRes.end());
     }
     if (expectedSize < 2) {
       CHECK(msdRes.find(2) == msdRes.end());
     }
 
     // Test with computeMsdForAtomProperties as well
-    const std::unordered_map<long int, double> msdProps =
+    const std::unordered_map<int64_t, double> msdProps =
       universeSeq.computeMsdForAtomProperties(
         { 90000 }, "xsu", "ysu", "zsu", 1, true, maxTau);
     CHECK(msdProps.size() == expectedSize);
@@ -501,34 +501,34 @@ TEST_CASE("Universe sequence can compute things", "[UniverseSequence][entity]")
       CHECK(vFast[i].isApprox(vMem[i], 1e-12));
     }
 
-    const std::unordered_map<long int, double> msdFast =
+    const std::unordered_map<int64_t, double> msdFast =
       streamSeq.computeMsdForAtoms({ 1, 4 }, 3, false, -1);
-    const std::unordered_map<long int, double> msdMem =
+    const std::unordered_map<int64_t, double> msdMem =
       streamSeq.computeMsdForAtoms({ 1, 4 }, 3, true, -1);
     REQUIRE(msdFast.size() == msdMem.size());
-    for (const std::pair<const long int, double>& kv : msdFast) {
+    for (const std::pair<const int64_t, double>& kv : msdFast) {
       CHECK(kv.second == Catch::Approx(msdMem.at(kv.first)));
     }
 
-    const std::unordered_map<long int, double> msdPropFast =
+    const std::unordered_map<int64_t, double> msdPropFast =
       streamSeq.computeMsdForAtomProperties(
         { 1, 4 }, "x", "y", "z", 3, false, -1);
-    const std::unordered_map<long int, double> msdPropMem =
+    const std::unordered_map<int64_t, double> msdPropMem =
       streamSeq.computeMsdForAtomProperties(
         { 1, 4 }, "x", "y", "z", 3, true, -1);
     REQUIRE(msdPropFast.size() == msdPropMem.size());
-    for (const std::pair<const long int, double>& kv : msdPropFast) {
+    for (const std::pair<const int64_t, double>& kv : msdPropFast) {
       CHECK(kv.second == Catch::Approx(msdPropMem.at(kv.first)));
     }
 
-    const std::unordered_map<long int, double> acfFast =
+    const std::unordered_map<int64_t, double> acfFast =
       streamSeq.computeDistanceAutocorrelationFromToAtoms(
         { 1 }, { 4 }, 3, false);
-    const std::unordered_map<long int, double> acfMem =
+    const std::unordered_map<int64_t, double> acfMem =
       streamSeq.computeDistanceAutocorrelationFromToAtoms(
         { 1 }, { 4 }, 3, true);
     REQUIRE(acfFast.size() == acfMem.size());
-    for (const std::pair<const long int, double>& kv : acfFast) {
+    for (const std::pair<const int64_t, double>& kv : acfFast) {
       CHECK(kv.second == Catch::Approx(acfMem.at(kv.first)));
     }
   }
@@ -642,9 +642,9 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     writeConstantVelocityWrappedDump(dumpShort, 9);
     pe::UniverseSequence shortSeq;
     shortSeq.initializeFromDumpFile(dataPath.string(), dumpShort.string());
-    const std::unordered_map<long int, double> msdDirect =
+    const std::unordered_map<int64_t, double> msdDirect =
       shortSeq.computeMsdForAtoms({ 1 }, -1, false, -1);
-    const std::unordered_map<long int, double> msdStream =
+    const std::unordered_map<int64_t, double> msdStream =
       shortSeq.computeMsdForAtoms({ 1 }, -1, true, -1);
     REQUIRE(msdDirect.at(40) == Catch::Approx(100.0).epsilon(1e-10));
     REQUIRE(msdDirect.at(80) == Catch::Approx(400.0).epsilon(1e-10));
@@ -652,9 +652,9 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     REQUIRE(msdStream.at(80) == Catch::Approx(400.0).epsilon(1e-10));
 
     // Also test computeMsdForAtomProperties with wrapped "x", "y", "z"
-    const std::unordered_map<long int, double> msdPropDirect =
+    const std::unordered_map<int64_t, double> msdPropDirect =
       shortSeq.computeMsdForAtomProperties({ 1 }, "x", "y", "z", -1, false, -1);
-    const std::unordered_map<long int, double> msdPropStream =
+    const std::unordered_map<int64_t, double> msdPropStream =
       shortSeq.computeMsdForAtomProperties({ 1 }, "x", "y", "z", -1, true, -1);
     CHECK(msdPropDirect.at(40) == Catch::Approx(100.0).epsilon(1e-10));
     CHECK(msdPropDirect.at(80) == Catch::Approx(400.0).epsilon(1e-10));
@@ -665,9 +665,9 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     writeConstantVelocityWrappedDump(dumpLong, 40);
     pe::UniverseSequence longSeq;
     longSeq.initializeFromDumpFile(dataPath.string(), dumpLong.string());
-    const std::unordered_map<long int, double> msdFft =
+    const std::unordered_map<int64_t, double> msdFft =
       longSeq.computeMsdForAtoms({ 1 }, -1, false, -1);
-    const std::unordered_map<long int, double> msdLongStream =
+    const std::unordered_map<int64_t, double> msdLongStream =
       longSeq.computeMsdForAtoms({ 1 }, 40, true, -1);
     CHECK(msdFft.at(40) == Catch::Approx(100.0).epsilon(1e-10));
     CHECK(msdFft.at(80) == Catch::Approx(400.0).epsilon(1e-10));
@@ -737,7 +737,7 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     const std::filesystem::path dumpPath = tmp.dir / "reset.lammpstrj";
     writeMinimalDataFile(dataPath, 2, 20.0);
 
-    const std::vector<long int> ts = { 0, 10, 20, 5, 15, 25 };
+    const std::vector<int64_t> ts = { 0, 10, 20, 5, 15, 25 };
     {
       std::ofstream out(dumpPath, std::ios::binary | std::ios::trunc);
       for (size_t f = 0; f < ts.size(); ++f) {
@@ -773,14 +773,14 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
       std::runtime_error);
 
     // USE_AFTER_LAST_RESET uses frames 3, 4, 5 (ts = 5, 15, 25 -> lags 10, 20)
-    const std::unordered_map<long int, double> msdAfterReset =
+    const std::unordered_map<int64_t, double> msdAfterReset =
       seq.computeMsdForAtoms(
         { 2 }, -1, false, -1, pe::TimestepResetPolicy::USE_AFTER_LAST_RESET);
     REQUIRE(msdAfterReset.size() == 2);
     CHECK(msdAfterReset.at(10) == Catch::Approx(1.0));
     CHECK(msdAfterReset.at(20) == Catch::Approx(4.0));
 
-    const std::unordered_map<long int, double> acfAfterReset =
+    const std::unordered_map<int64_t, double> acfAfterReset =
       seq.computeDistanceAutocorrelationFromToAtoms(
         { 1 },
         { 2 },
@@ -857,7 +857,7 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     auto writeTrajectoryDump = [&](const std::filesystem::path& path,
                                    const bool uniform) {
       std::ofstream out(path, std::ios::binary | std::ios::trunc);
-      long int ts = 0;
+      int64_t ts = 0;
       for (size_t f = 0; f < nFrames; ++f) {
         if (f > 0) {
           ts += uniform ? 5 : ((f % 2 == 0) ? 3 : 7);
@@ -885,54 +885,54 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
 
     // FFT (nrOfOrigins=-1, reduceMemory=false) vs streaming all-origins
     // (nrOfOrigins=nFrames, reduceMemory=true)
-    const std::unordered_map<long int, double> msdFft =
+    const std::unordered_map<int64_t, double> msdFft =
       seq.computeMsdForAtoms({ 1, 2, 3, 4 }, -1, false, -1);
-    const std::unordered_map<long int, double> msdDirect =
+    const std::unordered_map<int64_t, double> msdDirect =
       seq.computeMsdForAtoms(
         { 1, 2, 3, 4 }, static_cast<int>(nFrames), true, -1);
     REQUIRE(msdFft.size() == nFrames - 1);
     REQUIRE(msdFft.size() == msdDirect.size());
-    for (const std::pair<const long int, double>& kv : msdFft) {
+    for (const std::pair<const int64_t, double>& kv : msdFft) {
       CHECK(kv.second == Catch::Approx(msdDirect.at(kv.first)).margin(1e-10));
     }
 
     // With maxTau filtering
-    const std::unordered_map<long int, double> msdFftMaxTau =
+    const std::unordered_map<int64_t, double> msdFftMaxTau =
       seq.computeMsdForAtoms({ 1, 2, 3, 4 }, -1, false, 50);
-    const std::unordered_map<long int, double> msdStreamMaxTau =
+    const std::unordered_map<int64_t, double> msdStreamMaxTau =
       seq.computeMsdForAtoms(
         { 1, 2, 3, 4 }, static_cast<int>(nFrames), true, 50);
     REQUIRE(msdFftMaxTau.size() == 10);
     REQUIRE(msdFftMaxTau.size() == msdStreamMaxTau.size());
-    for (const std::pair<const long int, double>& kv : msdFftMaxTau) {
+    for (const std::pair<const int64_t, double>& kv : msdFftMaxTau) {
       CHECK(kv.first <= 50);
       CHECK(kv.second ==
             Catch::Approx(msdStreamMaxTau.at(kv.first)).margin(1e-10));
     }
 
     // ACF FFT vs streaming all-origins
-    const std::unordered_map<long int, double> acfFft =
+    const std::unordered_map<int64_t, double> acfFft =
       seq.computeDistanceAutocorrelationFromToAtoms(
         { 1, 2 }, { 3, 4 }, -1, false, -1);
-    const std::unordered_map<long int, double> acfDirect =
+    const std::unordered_map<int64_t, double> acfDirect =
       seq.computeDistanceAutocorrelationFromToAtoms(
         { 1, 2 }, { 3, 4 }, static_cast<int>(nFrames), true, -1);
     REQUIRE(acfFft.size() == nFrames);
     REQUIRE(acfFft.size() == acfDirect.size());
-    for (const std::pair<const long int, double>& kv : acfFft) {
+    for (const std::pair<const int64_t, double>& kv : acfFft) {
       CHECK(kv.second == Catch::Approx(acfDirect.at(kv.first)).margin(1e-10));
     }
 
     // ACF with maxTau filtering
-    const std::unordered_map<long int, double> acfFftMaxTau =
+    const std::unordered_map<int64_t, double> acfFftMaxTau =
       seq.computeDistanceAutocorrelationFromToAtoms(
         { 1, 2 }, { 3, 4 }, -1, false, 25);
-    const std::unordered_map<long int, double> acfStreamMaxTau =
+    const std::unordered_map<int64_t, double> acfStreamMaxTau =
       seq.computeDistanceAutocorrelationFromToAtoms(
         { 1, 2 }, { 3, 4 }, static_cast<int>(nFrames), true, 25);
     REQUIRE(acfFftMaxTau.size() == 6); // lags 0, 5, 10, 15, 20, 25
     REQUIRE(acfFftMaxTau.size() == acfStreamMaxTau.size());
-    for (const std::pair<const long int, double>& kv : acfFftMaxTau) {
+    for (const std::pair<const int64_t, double>& kv : acfFftMaxTau) {
       CHECK(kv.first <= 25);
       CHECK(kv.second ==
             Catch::Approx(acfStreamMaxTau.at(kv.first)).margin(1e-10));
@@ -942,12 +942,12 @@ TEST_CASE("UniverseSequence temporal unwrapping, validation, metadata, and FFT",
     writeTrajectoryDump(dumpNonUniform, false);
     pe::UniverseSequence nuSeq;
     nuSeq.initializeFromDumpFile(dataPath.string(), dumpNonUniform.string());
-    const std::unordered_map<long int, double> msdNuFast =
+    const std::unordered_map<int64_t, double> msdNuFast =
       nuSeq.computeMsdForAtoms({ 1, 2 }, 10, false, 30);
-    const std::unordered_map<long int, double> msdNuStream =
+    const std::unordered_map<int64_t, double> msdNuStream =
       nuSeq.computeMsdForAtoms({ 1, 2 }, 10, true, 30);
     REQUIRE(msdNuFast.size() == msdNuStream.size());
-    for (const std::pair<const long int, double>& kv : msdNuFast) {
+    for (const std::pair<const int64_t, double>& kv : msdNuFast) {
       CHECK(kv.first <= 30);
       CHECK(kv.second == Catch::Approx(msdNuStream.at(kv.first)).margin(1e-10));
     }
@@ -1023,7 +1023,7 @@ checkCompressedUniverseSequence(const std::string& ext,
     CHECK(d == Catch::Approx(3.0));
   }
 
-  const std::unordered_map<long int, double> msd =
+  const std::unordered_map<int64_t, double> msd =
     dumpSeq.computeMsdForAtoms({ 1, 4 }, 3, false, -1);
   REQUIRE(msd.contains(10));
   CHECK(msd.at(10) == Catch::Approx(0.25));

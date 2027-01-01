@@ -22,15 +22,6 @@ jobs:
           python-version: "3.13"
           cache: "pip"
 
-      # No restore-keys: the build reuses whatever is there, also if it is outdated
-      - name: Cache vendored libraries
-        uses: actions/cache@v6
-        with:
-          path: |
-            ./vendor/nlopt-skbuild-*
-            ./vendor/cereal-skbuild-*
-          key: ${{ runner.os }}-${{ runner.arch }}-vendor-${{ hashFiles('vendor/*.cmake') }}
-
       - name: Install Dependencies
         run: pip install -r requirements.txt
 
@@ -40,6 +31,20 @@ jobs:
       - name: Install compression libraries
         shell: bash
         run: ./bin/install-windows-compression-libs.sh
+
+      - name: Configure and Build C++ Tests
+        shell: bash
+        run: |
+          # $CMAKE_ARGS selects the vcpkg triplet of the compression libraries
+          cmake -S . -B build-tests -DBUILD_TESTING=ON $CMAKE_ARGS
+          cmake --build build-tests --config Release --target pylimer_tests --parallel
+        env:
+          CI: true
+
+      - name: Run C++ Tests
+        run: ./build-tests/tests/Release/pylimer_tests.exe "~[long]" --skip-benchmarks
+        env:
+          CI: true
 
       - name: Build
         run: pip install . --verbose

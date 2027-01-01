@@ -366,8 +366,11 @@ namespace entities {
             { static_cast<size_t>(this->nrOfBuckets[0]),
               static_cast<size_t>(this->nrOfBuckets[1]),
               static_cast<size_t>(this->nrOfBuckets[2]) });
+          this->reducedCellIsOrthogonal_ =
+            this->box.getReducedCellMatrix().isDiagonal();
         } else {
           this->gridGeom = pylimer_tools::utils::PeriodicGridGeometry();
+          this->reducedCellIsOrthogonal_ = false;
         }
       }
     }
@@ -463,6 +466,7 @@ namespace entities {
 
     pylimer_tools::entities::Box box;
     pylimer_tools::utils::PeriodicGridGeometry gridGeom;
+    bool reducedCellIsOrthogonal_ = false;
 
     Eigen::Array3li defaultHalfSpan = Eigen::Array3li::Zero();
     std::vector<int> flatBuckets;

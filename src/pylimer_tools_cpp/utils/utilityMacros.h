@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 // to string, without macro expansion
 #define STRINGINFY(s) #s
@@ -104,31 +105,28 @@ constexpr E
 operator~(const E a) noexcept
 {
   using U = std::underlying_type_t<E>;
-  return static_cast<E>(static_cast<U>(~static_cast<U>(a)));
+  return static_cast<E>(static_cast<U>(~std::to_underlying(a)));
 }
 
 template<BitmaskEnum E>
 constexpr E
 operator|(const E a, const E b) noexcept
 {
-  using U = std::underlying_type_t<E>;
-  return static_cast<E>(static_cast<U>(a) | static_cast<U>(b));
+  return static_cast<E>(std::to_underlying(a) | std::to_underlying(b));
 }
 
 template<BitmaskEnum E>
 constexpr E
 operator&(const E a, const E b) noexcept
 {
-  using U = std::underlying_type_t<E>;
-  return static_cast<E>(static_cast<U>(a) & static_cast<U>(b));
+  return static_cast<E>(std::to_underlying(a) & std::to_underlying(b));
 }
 
 template<BitmaskEnum E>
 constexpr E
 operator^(const E a, const E b) noexcept
 {
-  using U = std::underlying_type_t<E>;
-  return static_cast<E>(static_cast<U>(a) ^ static_cast<U>(b));
+  return static_cast<E>(std::to_underlying(a) ^ std::to_underlying(b));
 }
 
 template<BitmaskEnum E>
@@ -167,7 +165,8 @@ constexpr bool
 hasFlag(const E flags, const E flag) noexcept
 {
   using U = std::underlying_type_t<E>;
-  return (static_cast<U>(flags) & static_cast<U>(flag)) != static_cast<U>(0);
+  return (std::to_underlying(flags) & std::to_underlying(flag)) !=
+         static_cast<U>(0);
 }
 
 } // namespace pylimer_tools::utils

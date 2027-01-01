@@ -1,9 +1,7 @@
-#include "../../src/pylimer_tools_cpp/utils/VectorUtils.h"
 #include <Eigen/Dense>
 #include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_test_macros.hpp>
-
-namespace pu = pylimer_tools::utils;
+#include <vector>
 
 TEST_CASE("VectorUtils Eigen operations benchmark",
           "[!benchmark][VectorUtils][EigenBenchmark]")
@@ -14,11 +12,14 @@ TEST_CASE("VectorUtils Eigen operations benchmark",
 
   BENCHMARK("segmentwise_norm (N=100k x 3)")
   {
-    return pu::segmentwise_norm(vec, 3);
+    std::vector<double> results(static_cast<size_t>(nSegments));
+    Eigen::VectorXd::Map(results.data(), nSegments) =
+      vec.reshaped(3, nSegments).colwise().norm();
+    return results;
   };
 
   BENCHMARK("segmentwise_norm_mean (N=100k x 3)")
   {
-    return pu::segmentwise_norm_mean(vec, 3);
+    return vec.reshaped(3, nSegments).colwise().norm().mean();
   };
 }

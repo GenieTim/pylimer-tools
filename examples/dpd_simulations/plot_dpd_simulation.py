@@ -35,9 +35,9 @@ from pylimer_tools_cpp import (  # noqa: E402
 
 # Load a LAMMPS data file (replace with your file)
 _fixtures_dir = find_fixtures_dir()
-filePath = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
+file_path = str(_fixtures_dir / "structure/melt_83_a_100.structure.out")
 universe = read_data_file(
-    filePath, atom_style=[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD]
+    file_path, atom_style=[AtomStyle.HYBRID, AtomStyle.BOND, AtomStyle.EDPD]
 )
 
 # Create the DPD simulator

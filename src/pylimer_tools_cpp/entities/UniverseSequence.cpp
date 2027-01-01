@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <deque>
 #include <mutex>
 #include <numeric>
@@ -127,11 +126,6 @@ namespace {
     }
   }
 
-  std::vector<AtomId> toAtomIds(const std::vector<long int>& ids)
-  {
-    return std::vector<AtomId>(ids.begin(), ids.end());
-  }
-
   size_t computeStepSize(const size_t nFrames, const int nrOfOrigins)
   {
     if (nrOfOrigins <= 0) {
@@ -152,13 +146,13 @@ namespace {
   }
 
   /** The constant, positive timestep between consecutive frames, if any */
-  std::optional<long int> findUniformTimestepSpacing(
-    const std::span<const long int> timeSteps)
+  std::optional<int64_t> findUniformTimestepSpacing(
+    const std::span<const int64_t> timeSteps)
   {
     if (timeSteps.size() < 2) {
       return std::nullopt;
     }
-    const long int dt = timeSteps[1] - timeSteps[0];
+    const int64_t dt = timeSteps[1] - timeSteps[0];
     for (size_t i = 1; i < timeSteps.size(); ++i) {
       if (dt <= 0 || timeSteps[i] - timeSteps[i - 1] != dt) {
         return std::nullopt;
@@ -184,18 +178,18 @@ namespace {
   class LagMeans
   {
   public:
-    void add(const long int deltaT, const double value)
+    void add(const int64_t deltaT, const double value)
     {
       Entry& entry = this->entries_[deltaT];
       entry.sum += value;
       entry.count += 1;
     }
 
-    [[nodiscard]] std::unordered_map<long int, double> finalize() const
+    [[nodiscard]] std::unordered_map<int64_t, double> finalize() const
     {
-      std::unordered_map<long int, double> means;
+      std::unordered_map<int64_t, double> means;
       means.reserve(this->entries_.size());
-      for (const std::pair<const long int, Entry>& item : this->entries_) {
+      for (const std::pair<const int64_t, Entry>& item : this->entries_) {
         means.emplace(item.first,
                       item.second.sum / static_cast<double>(item.second.count));
       }
@@ -208,7 +202,7 @@ namespace {
       double sum = 0.0;
       size_t count = 0;
     };
-    std::unordered_map<long int, Entry> entries_;
+    std::unordered_map<int64_t, Entry> entries_;
   };
 
   /**
@@ -222,7 +216,7 @@ namespace {
                            const size_t numFrames,
                            const size_t numVectors,
                            const int nrOfOrigins,
-                           const long int maxTau)
+                           const int64_t maxTau)
       : kernel_(kernel)
       , numFrames_(numFrames)
       , stepSize_(
@@ -233,7 +227,7 @@ namespace {
     {
     }
 
-    void addFrame(const long int timestep, const Eigen::VectorXd& values)
+    void addFrame(const int64_t timestep, const Eigen::VectorXd& values)
     {
       while (!this->origins_.empty() && this->maxTau_ >= 0 &&
              (timestep - this->origins_.front().timestep) > this->maxTau_) {
@@ -266,7 +260,7 @@ namespace {
       ++this->frameIdx_;
     }
 
-    [[nodiscard]] std::unordered_map<long int, double> finalize() const
+    [[nodiscard]] std::unordered_map<int64_t, double> finalize() const
     {
       return this->means_.finalize();
     }
@@ -274,7 +268,7 @@ namespace {
   private:
     struct ActiveOrigin
     {
-      long int timestep = 0;
+      int64_t timestep = 0;
       Eigen::VectorXd values;
     };
 
@@ -282,7 +276,7 @@ namespace {
     size_t numFrames_;
     size_t stepSize_;
     double invNumVectors_;
-    long int maxTau_;
+    int64_t maxTau_;
     size_t frameIdx_ = 0;
     std::deque<ActiveOrigin> origins_;
     LagMeans means_;
@@ -295,13 +289,13 @@ namespace {
    * @param frames The vectors of each frame, as (x0, y0, z0, x1, ...)
    * @param timeSteps The timestep of each frame, non-decreasing
    */
-  std::unordered_map<long int, double> computeLagMeans(
+  std::unordered_map<int64_t, double> computeLagMeans(
     const LagKernel kernel,
     const std::vector<Eigen::VectorXd>& frames,
-    const std::span<const long int> timeSteps,
+    const std::span<const int64_t> timeSteps,
     const size_t numVectors,
     const int nrOfOrigins,
-    const long int maxTau)
+    const int64_t maxTau)
   {
     const size_t numFrames = frames.size();
     if (numFrames == 0 || numVectors == 0) {
@@ -310,17 +304,17 @@ namespace {
     // the mean squared displacement vanishes trivially at lag 0
     const size_t firstLag = kernel == LagKernel::DOT_PRODUCT ? 0 : 1;
 
-    const std::optional<long int> dt = findUniformTimestepSpacing(timeSteps);
+    const std::optional<int64_t> dt = findUniformTimestepSpacing(timeSteps);
     if (dt.has_value() && numFrames >= pylimer_tools::calc::kFftThreshold &&
         (nrOfOrigins <= 0 || nrOfOrigins >= static_cast<int>(numFrames))) {
       const Eigen::VectorXd means =
         kernel == LagKernel::DOT_PRODUCT
           ? pylimer_tools::calc::computeVectorAutocorrelationFFT(frames)
           : pylimer_tools::calc::computeTimeAveragedMSDFFT(frames);
-      std::unordered_map<long int, double> results;
+      std::unordered_map<int64_t, double> results;
       results.reserve(numFrames);
       for (size_t lag = firstLag; lag < numFrames; ++lag) {
-        const long int deltaT = static_cast<long int>(lag) * *dt;
+        const int64_t deltaT = static_cast<int64_t>(lag) * *dt;
         if (maxTau >= 0 && deltaT > maxTau) {
           break;
         }
@@ -336,25 +330,29 @@ namespace {
 
     // Per-origin results are computed in parallel, then merged in origin
     // order so that the result does not depend on the number of threads.
-    std::vector<std::vector<std::pair<long int, double>>> perOrigin(numOrigins);
+    std::vector<std::vector<std::pair<int64_t, double>>> perOrigin(numOrigins);
+    pylimer_tools::utils::ParallelExceptionGuard errorGuard;
 #pragma omp parallel for schedule(dynamic) if (numOrigins > 1)
     for (size_t o = 0; o < numOrigins; ++o) {
-      const size_t originIdx = o * stepSize;
-      for (size_t f = originIdx + firstLag; f < numFrames; ++f) {
-        const long int deltaT = timeSteps[f] - timeSteps[originIdx];
-        if (maxTau >= 0 && deltaT > maxTau) {
-          break;
+      errorGuard.run([&]() {
+        const size_t originIdx = o * stepSize;
+        for (size_t f = originIdx + firstLag; f < numFrames; ++f) {
+          const int64_t deltaT = timeSteps[f] - timeSteps[originIdx];
+          if (maxTau >= 0 && deltaT > maxTau) {
+            break;
+          }
+          perOrigin[o].emplace_back(
+            deltaT,
+            evaluateLagKernel(kernel, frames[f], frames[originIdx]) *
+              invNumVectors);
         }
-        perOrigin[o].emplace_back(
-          deltaT,
-          evaluateLagKernel(kernel, frames[f], frames[originIdx]) *
-            invNumVectors);
-      }
+      });
     }
+    errorGuard.rethrowIfException();
 
     LagMeans means;
-    for (const std::vector<std::pair<long int, double>>& values : perOrigin) {
-      for (const std::pair<long int, double>& entry : values) {
+    for (const std::vector<std::pair<int64_t, double>>& values : perOrigin) {
+      for (const std::pair<int64_t, double>& entry : values) {
         means.add(entry.first, entry.second);
       }
     }
@@ -455,8 +453,8 @@ namespace {
    * the order of the atoms did not change.
    */
   void resolveIdLists(const std::vector<AtomId>& frameIds,
-                      const std::vector<long int>& idsA,
-                      const std::vector<long int>& idsB,
+                      const std::vector<AtomId>& idsA,
+                      const std::vector<AtomId>& idsB,
                       FrameScratch& scratch)
   {
     if (scratch.rowsA.size() == idsA.size() &&
@@ -469,15 +467,15 @@ namespace {
     for (size_t j = 0; j < nFrame && contiguousOneBased; ++j) {
       contiguousOneBased = frameIds[j] == static_cast<AtomId>(j + 1);
     }
-    std::unordered_map<long int, size_t> idToRow;
+    std::unordered_map<AtomId, size_t> idToRow;
     if (!contiguousOneBased) {
       idToRow.reserve(nFrame);
       for (size_t j = 0; j < nFrame; ++j) {
-        idToRow[static_cast<long int>(frameIds[j])] = j;
+        idToRow[frameIds[j]] = j;
       }
     }
 
-    const auto findRow = [&](const long int id) -> size_t {
+    const auto findRow = [&](const AtomId id) -> size_t {
       if (contiguousOneBased) {
         if (id >= 1 && static_cast<size_t>(id) <= nFrame) {
           return static_cast<size_t>(id - 1);
@@ -523,7 +521,7 @@ namespace {
     size_t numVectors = 0;
     int nrOfOrigins = -1;
     bool reduceMemory = false;
-    long int maxTau = -1;
+    int64_t maxTau = -1;
     pylimer_tools::utils::ReadableDumpFileSections sections =
       pylimer_tools::utils::ReadableDumpFileSections::BOX |
       pylimer_tools::utils::ReadableDumpFileSections::ATOM;
@@ -539,9 +537,9 @@ namespace {
    * @param getWrapAxes `getWrapAxes(frame)` returns the axes to unwrap in time
    */
   template<typename ExtractFn, typename WrapAxesFn>
-  std::unordered_map<long int, double> computeDumpLagAverage(
+  std::unordered_map<int64_t, double> computeDumpLagAverage(
     pylimer_tools::utils::DumpFileParser& parser,
-    const std::span<const long int> timeSteps,
+    const std::span<const int64_t> timeSteps,
     const size_t startingIndex,
     const std::optional<Box>& fallbackBox,
     const DumpLagAverageOptions& options,
@@ -551,7 +549,7 @@ namespace {
     if (startingIndex >= timeSteps.size() || options.numVectors == 0) {
       return {};
     }
-    const std::span<const long int> usedTimeSteps =
+    const std::span<const int64_t> usedTimeSteps =
       timeSteps.subspan(startingIndex);
     const size_t numFrames = usedTimeSteps.size();
     TemporalUnwrapper unwrapper;
@@ -611,8 +609,8 @@ namespace {
   /** Find the rows of the atoms of each pair, see `resolveIdLists` */
   void resolvePairs(const pylimer_tools::utils::DumpFrameSoA& frame,
                     const size_t frameIdx,
-                    const std::vector<long int>& atomIdsFrom,
-                    const std::vector<long int>& atomIdsTo,
+                    const std::vector<AtomId>& atomIdsFrom,
+                    const std::vector<AtomId>& atomIdsTo,
                     FrameScratch& scratch)
   {
     validateDumpFrameColumns(frame, frameIdx, true);
@@ -631,7 +629,7 @@ namespace {
 void
 UniverseSequence::buildInitialGraphCache()
 {
-  const std::vector<long int>& dfIds = this->dataFileParser.getAtomIds();
+  const std::vector<int64_t>& dfIds = this->dataFileParser.getAtomIds();
   const size_t nInitial = dfIds.size();
   this->initialDataAtomIds.resize(nInitial);
   this->initialIdsContiguousOneBased = true;
@@ -676,8 +674,8 @@ UniverseSequence::buildInitialGraphCache()
 
   std::shared_ptr<BondGraph> graph = std::make_shared<BondGraph>();
   graph->nrOfVertices = nInitial;
-  const std::vector<long int>& bondFrom = this->dataFileParser.getBondFrom();
-  const std::vector<long int>& bondTo = this->dataFileParser.getBondTo();
+  const std::vector<int64_t>& bondFrom = this->dataFileParser.getBondFrom();
+  const std::vector<int64_t>& bondTo = this->dataFileParser.getBondTo();
   const std::vector<int>& bondTypes = this->dataFileParser.getBondTypes();
   const size_t nBonds = bondFrom.size();
   graph->edgeFrom.reserve(nBonds);
@@ -703,9 +701,9 @@ UniverseSequence::buildInitialGraphCache()
   this->sharedInitialGraph = std::move(graph);
 
   this->initialAngles.clear();
-  const std::vector<long int>& angleFrom = this->dataFileParser.getAngleFrom();
-  const std::vector<long int>& angleVia = this->dataFileParser.getAngleVia();
-  const std::vector<long int>& angleTo = this->dataFileParser.getAngleTo();
+  const std::vector<int64_t>& angleFrom = this->dataFileParser.getAngleFrom();
+  const std::vector<int64_t>& angleVia = this->dataFileParser.getAngleVia();
+  const std::vector<int64_t>& angleTo = this->dataFileParser.getAngleTo();
   const std::vector<int>& angleTypes = this->dataFileParser.getAngleTypes();
   if (!angleFrom.empty() && angleVia.size() == angleFrom.size() &&
       angleTo.size() == angleFrom.size() &&
@@ -717,14 +715,13 @@ UniverseSequence::buildInitialGraphCache()
   }
 
   this->initialDihedrals.clear();
-  const std::vector<long int>& dihFrom =
+  const std::vector<int64_t>& dihFrom =
     this->dataFileParser.getDihedralAngleFrom();
-  const std::vector<long int>& dihVia1 =
+  const std::vector<int64_t>& dihVia1 =
     this->dataFileParser.getDihedralAngleVia1();
-  const std::vector<long int>& dihVia2 =
+  const std::vector<int64_t>& dihVia2 =
     this->dataFileParser.getDihedralAngleVia2();
-  const std::vector<long int>& dihTo =
-    this->dataFileParser.getDihedralAngleTo();
+  const std::vector<int64_t>& dihTo = this->dataFileParser.getDihedralAngleTo();
   const std::vector<int>& dihTypes =
     this->dataFileParser.getDihedralAngleTypes();
   if (!dihFrom.empty() && dihVia1.size() == dihFrom.size() &&
@@ -820,12 +817,12 @@ UniverseSequence::makeFallbackBox() const
   return std::nullopt;
 }
 
-std::vector<long int>
+std::vector<int64_t>
 UniverseSequence::readValidatedTimesteps(
   size_t& startingIndexOut,
   const TimestepResetPolicy timestepResetPolicy)
 {
-  std::vector<long int> timeSteps = this->dumpFileParser.readTimeSteps();
+  std::vector<int64_t> timeSteps = this->dumpFileParser.readTimeSteps();
   RUNTIME_EXP_IFN(
     timeSteps.size() >= this->getLength(),
     "Dump file seems inconsistent: read " + std::to_string(timeSteps.size()) +
@@ -890,7 +887,7 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
   const bool hasAtomTypes = frame.hasAtomTypeColumn;
 
   if (!hasAtomTypes && this->dataFileAtomIdToType.empty()) {
-    const std::vector<long int>& dfIds = this->dataFileParser.getAtomIds();
+    const std::vector<int64_t>& dfIds = this->dataFileParser.getAtomIds();
     const std::vector<int>& dfTypes = this->dataFileParser.getAtomTypes();
     this->dataFileAtomIdToType.reserve(dfIds.size());
     for (size_t k = 0; k < dfIds.size(); ++k) {
@@ -918,8 +915,8 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
   } else {
     atoms.types.resize(nAtoms);
     for (size_t j = 0; j < nAtoms; ++j) {
-      const long int atomId = static_cast<long int>(atoms.ids[j]);
-      const std::unordered_map<long int, int>::const_iterator it =
+      const AtomId atomId = atoms.ids[j];
+      const std::unordered_map<AtomId, int>::const_iterator it =
         this->dataFileAtomIdToType.find(atomId);
       if (it == this->dataFileAtomIdToType.end()) {
         throw std::out_of_range("Atom ID " + std::to_string(atomId) +
@@ -933,11 +930,7 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     this->buildInitialGraphCache();
   }
 
-  const bool sameIdsAsInitial =
-    (atoms.ids.size() == this->initialDataAtomIds.size()) &&
-    (nAtoms == 0 || std::memcmp(atoms.ids.data(),
-                                this->initialDataAtomIds.data(),
-                                nAtoms * sizeof(AtomId)) == 0);
+  const bool sameIdsAsInitial = (atoms.ids == this->initialDataAtomIds);
 
   if (sameIdsAsInitial) {
     atoms.idsAreContiguousOneBased = this->initialIdsContiguousOneBased;
@@ -954,8 +947,8 @@ UniverseSequence::readDumpFileAtIndex(const size_t universeIndex)
     }
     BondGraph& frameGraph = state->ensureUniqueGraph();
     frameGraph.nrOfVertices = nAtoms;
-    const std::vector<long int>& bondFrom = this->dataFileParser.getBondFrom();
-    const std::vector<long int>& bondTo = this->dataFileParser.getBondTo();
+    const std::vector<int64_t>& bondFrom = this->dataFileParser.getBondFrom();
+    const std::vector<int64_t>& bondTo = this->dataFileParser.getBondTo();
     const std::vector<int>& bondTypes = this->dataFileParser.getBondTypes();
     const size_t nBonds = bondFrom.size();
     frameGraph.edgeFrom.reserve(nBonds);
@@ -1017,7 +1010,7 @@ UniverseSequence::readDataFile(const std::string& filePath) const
     pylimer_tools::utils::DataFileParser();
   fileParser.read(filePath, this->dataFileAtomStyle);
   Universe universe = Universe(fileParser.getBox());
-  universe.addAtoms(toAtomIds(fileParser.getAtomIds()),
+  universe.addAtoms(fileParser.getAtomIds(),
                     fileParser.getAtomTypes(),
                     fileParser.getAtomX(),
                     fileParser.getAtomY(),
@@ -1027,23 +1020,23 @@ UniverseSequence::readDataFile(const std::string& filePath) const
                     fileParser.getAtomNz(),
                     fileParser.getAdditionalAtomData());
   universe.addBonds(static_cast<size_t>(fileParser.getNrOfBonds()),
-                    toAtomIds(fileParser.getBondFrom()),
-                    toAtomIds(fileParser.getBondTo()),
+                    fileParser.getBondFrom(),
+                    fileParser.getBondTo(),
                     fileParser.getBondTypes(),
                     false,
                     false);
   universe.setMasses(fileParser.getMasses());
   if (fileParser.getNrOfAngles() > 0) {
-    universe.addAngles(toAtomIds(fileParser.getAngleFrom()),
-                       toAtomIds(fileParser.getAngleVia()),
-                       toAtomIds(fileParser.getAngleTo()),
+    universe.addAngles(fileParser.getAngleFrom(),
+                       fileParser.getAngleVia(),
+                       fileParser.getAngleTo(),
                        fileParser.getAngleTypes());
   }
   if (fileParser.getNrOfDihedralAngles() > 0) {
-    universe.addDihedralAngles(toAtomIds(fileParser.getDihedralAngleFrom()),
-                               toAtomIds(fileParser.getDihedralAngleVia1()),
-                               toAtomIds(fileParser.getDihedralAngleVia2()),
-                               toAtomIds(fileParser.getDihedralAngleTo()),
+    universe.addDihedralAngles(fileParser.getDihedralAngleFrom(),
+                               fileParser.getDihedralAngleVia1(),
+                               fileParser.getDihedralAngleVia2(),
+                               fileParser.getDihedralAngleTo(),
                                fileParser.getDihedralAngleTypes());
   }
 
@@ -1074,8 +1067,8 @@ UniverseSequence::forgetAtIndex(const size_t idx)
 
 std::vector<double>
 UniverseSequence::computeDistanceFromToAtoms(
-  const std::vector<long int>& atomIdsFrom,
-  const std::vector<long int>& atomIdsTo,
+  const std::vector<AtomId>& atomIdsFrom,
+  const std::vector<AtomId>& atomIdsTo,
   const bool reduceMemory)
 {
   const std::lock_guard<std::recursive_mutex> lock(this->mutex);
@@ -1119,8 +1112,8 @@ UniverseSequence::computeDistanceFromToAtoms(
 
 std::vector<Eigen::Vector3d>
 UniverseSequence::computeVectorFromToAtoms(
-  const std::vector<long int>& atomIdsFrom,
-  const std::vector<long int>& atomIdsTo,
+  const std::vector<AtomId>& atomIdsFrom,
+  const std::vector<AtomId>& atomIdsTo,
   const bool reduceMemory)
 {
   const std::lock_guard<std::recursive_mutex> lock(this->mutex);
@@ -1162,13 +1155,13 @@ UniverseSequence::computeVectorFromToAtoms(
   return results;
 }
 
-std::unordered_map<long int, double>
+std::unordered_map<int64_t, double>
 UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
-  const std::vector<long int>& atomIdsFrom,
-  const std::vector<long int>& atomIdsTo,
+  const std::vector<AtomId>& atomIdsFrom,
+  const std::vector<AtomId>& atomIdsTo,
   const int nrOfOrigins,
   const bool reduceMemory,
-  const long int maxTau,
+  const int64_t maxTau,
   const TimestepResetPolicy timestepResetPolicy)
 {
   const std::lock_guard<std::recursive_mutex> lock(this->mutex);
@@ -1180,7 +1173,7 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
                      "Same size from and to is required.");
 
   size_t startingIndex = 0;
-  const std::vector<long int> timeSteps =
+  const std::vector<int64_t> timeSteps =
     this->readValidatedTimesteps(startingIndex, timestepResetPolicy);
   const size_t nPairs = atomIdsFrom.size();
   return computeDumpLagAverage(
@@ -1209,12 +1202,12 @@ UniverseSequence::computeDistanceAutocorrelationFromToAtoms(
     });
 }
 
-std::unordered_map<long int, double>
+std::unordered_map<int64_t, double>
 UniverseSequence::computeMsdForAtoms(
-  const std::vector<long int>& atomIds,
+  const std::vector<AtomId>& atomIds,
   const int nrOfOrigins,
   const bool reduceMemory,
-  const long int maxTau,
+  const int64_t maxTau,
   const TimestepResetPolicy timestepResetPolicy)
 {
   const std::lock_guard<std::recursive_mutex> lock(this->mutex);
@@ -1226,15 +1219,15 @@ UniverseSequence::computeMsdForAtoms(
     atomIds, nrOfOrigins, reduceMemory, maxTau, timestepResetPolicy);
 }
 
-std::unordered_map<long int, double>
+std::unordered_map<int64_t, double>
 UniverseSequence::computeMsdForAtomProperties(
-  const std::vector<long int>& atomIds,
+  const std::vector<AtomId>& atomIds,
   const std::string& x,
   const std::string& y,
   const std::string& z,
   const int nrOfOrigins,
   const bool reduceMemory,
-  const long int maxTau,
+  const int64_t maxTau,
   const TimestepResetPolicy timestepResetPolicy)
 {
   const std::lock_guard<std::recursive_mutex> lock(this->mutex);
@@ -1243,7 +1236,7 @@ UniverseSequence::computeMsdForAtomProperties(
                   "works with dump files.");
 
   size_t startingIndex = 0;
-  const std::vector<long int> timeSteps =
+  const std::vector<int64_t> timeSteps =
     this->readValidatedTimesteps(startingIndex, timestepResetPolicy);
   const size_t numAtoms = atomIds.size();
 
@@ -1319,12 +1312,12 @@ UniverseSequence::computeMsdForAtomProperties(
     });
 }
 
-std::unordered_map<long int, double>
+std::unordered_map<int64_t, double>
 UniverseSequence::computeMsdForAtomsFromDumpFile(
-  const std::vector<long int>& atomIds,
+  const std::vector<AtomId>& atomIds,
   const int nrOfOrigins,
   const bool reduceMemory,
-  const long int maxTau,
+  const int64_t maxTau,
   const TimestepResetPolicy timestepResetPolicy)
 {
   RUNTIME_EXP_IFN(!this->modeDataFiles,
@@ -1332,7 +1325,7 @@ UniverseSequence::computeMsdForAtomsFromDumpFile(
                   "works with dump files.");
 
   size_t startingIndex = 0;
-  const std::vector<long int> timeSteps =
+  const std::vector<int64_t> timeSteps =
     this->readValidatedTimesteps(startingIndex, timestepResetPolicy);
   const size_t numAtoms = atomIds.size();
   return computeDumpLagAverage(
@@ -1359,12 +1352,12 @@ UniverseSequence::computeMsdForAtomsFromDumpFile(
     temporalWrapAxes);
 }
 
-std::unordered_map<long int, double>
+std::unordered_map<int64_t, double>
 UniverseSequence::computeMsdForAtomsFromDataFiles(
-  const std::vector<long int>& atomIds,
+  const std::vector<AtomId>& atomIds,
   const int nrOfOrigins,
   const bool reduceMemory,
-  const long int maxTau)
+  const int64_t maxTau)
 {
   const size_t numFrames = this->getLength();
   const size_t numAtoms = atomIds.size();
@@ -1394,7 +1387,7 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
     for (size_t f = 0; f < numFrames; ++f) {
       const Eigen::VectorXd coordinates = readCoordinates(f);
       this->forgetAtIndex(f);
-      correlator.addFrame(static_cast<long int>(f), coordinates);
+      correlator.addFrame(static_cast<int64_t>(f), coordinates);
     }
     return correlator.finalize();
   }
@@ -1404,7 +1397,7 @@ UniverseSequence::computeMsdForAtomsFromDataFiles(
   for (size_t f = 0; f < numFrames; ++f) {
     coordinates.push_back(readCoordinates(f));
   }
-  std::vector<long int> frameIndices(numFrames);
+  std::vector<int64_t> frameIndices(numFrames);
   std::iota(frameIndices.begin(), frameIndices.end(), 0L);
   return computeLagMeans(LagKernel::SQUARED_DISTANCE,
                          coordinates,

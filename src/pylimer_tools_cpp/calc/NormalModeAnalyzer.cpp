@@ -4,6 +4,7 @@
 #include "../utils/AMGSolver.h"
 #include "../utils/ExtraEigenTypes.h"
 #include "../utils/GraphLaplacianUtils.h"
+#include "../utils/ParallelExceptionGuard.h"
 #include "../utils/utilityMacros.h"
 #ifdef __APPLE__
 #include "./AccelerateSparseShiftSolve.h"
@@ -151,15 +152,9 @@ namespace {
               [&rawEvals](const Eigen::Index a, const Eigen::Index b) {
                 return rawEvals[a] < rawEvals[b];
               });
-    outEvals.resize(rawEvals.size());
-    for (size_t i = 0; i < order.size(); ++i) {
-      outEvals[static_cast<Eigen::Index>(i)] = rawEvals[order[i]];
-    }
+    outEvals = rawEvals(order);
     if (includeEigenvectors) {
-      outEvecs.resize(rawEvecs.rows(), rawEvecs.cols());
-      for (size_t i = 0; i < order.size(); ++i) {
-        outEvecs.col(static_cast<Eigen::Index>(i)) = rawEvecs.col(order[i]);
-      }
+      outEvecs = rawEvecs(Eigen::placeholders::all, order);
     }
   }
 
@@ -660,14 +655,19 @@ namespace {
   {
     std::vector<std::vector<double>> firstRows(runs.size());
     bool allConverged = true;
+    pylimer_tools::utils::ParallelExceptionGuard guard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic) reduction(&& : allConverged)
 #endif
     for (size_t r = 0; r < runs.size(); ++r) {
-      const bool converged =
-        solveTridiagonalFirstRow(runs[r].alpha, runs[r].beta, firstRows[r]);
+      bool converged = false;
+      guard.run([&]() {
+        converged =
+          solveTridiagonalFirstRow(runs[r].alpha, runs[r].beta, firstRows[r]);
+      });
       allConverged = allConverged && converged;
     }
+    guard.rethrowIfException();
     RUNTIME_EXP_IFN(allConverged,
                     "The eigenvalues of the Lanczos matrix did not converge");
 
@@ -675,6 +675,9 @@ namespace {
       runs.begin(), runs.end(), [](const LanczosCoefficients& run) {
         return !run.alpha.empty();
       }));
+    if (numUsed == 0) {
+      return;
+    }
     const double weightPerRun = totalWeight / static_cast<double>(numUsed);
     for (size_t r = 0; r < runs.size(); ++r) {
       for (size_t j = 0; j < runs[r].alpha.size(); ++j) {
@@ -746,11 +749,8 @@ NormalModeSpectrum::NormalModeSpectrum(
                                : 0.0;
     tol = maxAbsEig > 0.0 ? 1e-12 * maxAbsEig : 1e-12;
   }
-  for (Eigen::Index i = 0; i < this->eigenvalues_.size(); ++i) {
-    if (std::abs(this->eigenvalues_[i]) < tol) {
-      this->eigenvalues_[i] = 0.0;
-    }
-  }
+  this->eigenvalues_ =
+    (this->eigenvalues_.array().abs() < tol).select(0.0, this->eigenvalues_);
 
   if (weights.has_value()) {
     INVALIDARG_EXP_IFN(weights->size() == this->eigenvalues_.size(),
@@ -1140,36 +1140,61 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
       }
     }
 
-    const Eigen::Index mAct = X.cols();
+    Eigen::Index mAct = X.cols();
     if (mAct == 0) {
       break;
     }
-    const size_t lockCountThisChunk =
-      std::min(chunkReq, static_cast<size_t>(mAct));
+    size_t lockCountThisChunk = std::min(chunkReq, static_cast<size_t>(mAct));
 
-    Eigen::MatrixXd AX = mat * X;
-    Eigen::MatrixXd H0 = X.transpose() * AX;
-    H0 = 0.5 * (H0 + H0.transpose());
+    Eigen::MatrixXd AX(n, mAct);
+    AX.noalias() = mat * X;
+    Eigen::MatrixXd H0(mAct, mAct);
+    H0.noalias() = X.transpose() * AX;
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es0(H0);
     RUNTIME_EXP_IFN(es0.info() == Eigen::Success,
                     "AMG_LOBPCG initial Rayleigh-Ritz eigensolve failed");
-    X = X * es0.eigenvectors();
-    AX = AX * es0.eigenvectors();
+    Eigen::MatrixXd XTemp(n, mAct);
+    Eigen::MatrixXd AXTemp(n, mAct);
+    XTemp.noalias() = X * es0.eigenvectors();
+    AXTemp.noalias() = AX * es0.eigenvectors();
+    X.swap(XTemp);
+    AX.swap(AXTemp);
     Eigen::VectorXd Lambda = es0.eigenvalues();
 
     Eigen::MatrixXd P(n, 0);
     Eigen::MatrixXd AP(n, 0);
 
+    // Pre-allocated scratch buffers hoisted outside the iteration loop
+    const Eigen::Index maxSubspace = 3 * mAct;
+    Eigen::MatrixXd R(n, mAct);
+    Eigen::VectorXd resNorms(mAct);
+    Eigen::MatrixXd RAct(n, mAct);
+    Eigen::MatrixXd WAct(n, mAct);
+    Eigen::MatrixXd POrth;
+    Eigen::MatrixXd APOrth;
+    Eigen::MatrixXd QBuf(n, maxSubspace);
+    Eigen::MatrixXd AQBuf(n, maxSubspace);
+    Eigen::MatrixXd HBuf(maxSubspace, maxSubspace);
+    Eigen::MatrixXd XNew(n, mAct);
+    Eigen::MatrixXd AXNew(n, mAct);
+    Eigen::MatrixXd PNew(n, mAct);
+    Eigen::MatrixXd APNew(n, mAct);
+    Eigen::MatrixXd HRef(mAct, mAct);
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> rrSolver;
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> esRef;
+    std::vector<Eigen::Index> unconvCols;
+    unconvCols.reserve(static_cast<size_t>(mAct));
+
     const size_t maxIters = 600;
     for (size_t iter = 0; iter < maxIters; ++iter) {
-      Eigen::MatrixXd R = AX - X * Lambda.asDiagonal();
+      R.noalias() = AX - X * Lambda.asDiagonal();
+      resNorms = R.colwise().norm();
 
-      std::vector<Eigen::Index> unconvCols;
-      unconvCols.reserve(static_cast<size_t>(mAct));
+      unconvCols.clear();
       bool chunkConverged = true;
       for (Eigen::Index j = 0; j < mAct; ++j) {
         const double thresh = convTol * std::max(std::abs(Lambda[j]), resScale);
-        if (R.col(j).norm() > thresh) {
+        if (resNorms[j] > thresh) {
           unconvCols.push_back(j);
           if (static_cast<size_t>(j) < lockCountThisChunk) {
             chunkConverged = false;
@@ -1180,17 +1205,13 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
         break;
       }
 
-      Eigen::MatrixXd RAct(n, static_cast<Eigen::Index>(unconvCols.size()));
-      for (size_t idx = 0; idx < unconvCols.size(); ++idx) {
-        RAct.col(static_cast<Eigen::Index>(idx)) = R.col(unconvCols[idx]);
-      }
+      const Eigen::Index nUnconv = static_cast<Eigen::Index>(unconvCols.size());
+      RAct = R(Eigen::placeholders::all, unconvCols);
 
-      Eigen::MatrixXd WAct(n, RAct.cols());
+      WAct.resize(n, nUnconv);
       amg.applyVcycle(RAct, WAct);
       projectNullAndLocked(WAct);
 
-      Eigen::MatrixXd POrth;
-      Eigen::MatrixXd APOrth;
       orthonormalizePairWithImage(X, AX, P, AP, POrth, APOrth, 1e-10);
 
       const Eigen::MatrixXd WOrth =
@@ -1203,57 +1224,69 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
       }
 
       const Eigen::Index d = mAct + wCols + pCols;
-      Eigen::MatrixXd Q(n, d);
-      Eigen::MatrixXd AQ(n, d);
+      Eigen::Ref<Eigen::MatrixXd> Q = QBuf.leftCols(d);
+      Eigen::Ref<Eigen::MatrixXd> AQ = AQBuf.leftCols(d);
       Q.leftCols(mAct) = X;
       AQ.leftCols(mAct) = AX;
 
       if (wCols > 0) {
-        const Eigen::MatrixXd AWOrth = mat * WOrth;
         Q.middleCols(mAct, wCols) = WOrth;
-        AQ.middleCols(mAct, wCols) = AWOrth;
+        AQ.middleCols(mAct, wCols).noalias() = mat * WOrth;
       }
       if (pCols > 0) {
         Q.rightCols(pCols) = POrth;
         AQ.rightCols(pCols) = APOrth;
       }
 
-      Eigen::MatrixXd H = Q.transpose() * AQ;
-      H = 0.5 * (H + H.transpose());
-      Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> rr(H);
-      RUNTIME_EXP_IFN(rr.info() == Eigen::Success,
+      Eigen::Ref<Eigen::MatrixXd> H = HBuf.topLeftCorner(d, d);
+      H.noalias() = Q.transpose() * AQ;
+      rrSolver.compute(H);
+      RUNTIME_EXP_IFN(rrSolver.info() == Eigen::Success,
                       "AMG_LOBPCG Rayleigh-Ritz eigensolve failed");
 
-      const Eigen::MatrixXd C = rr.eigenvectors().leftCols(mAct);
-      Eigen::MatrixXd XNew = Q * C;
-      Eigen::MatrixXd AXNew = AQ * C;
-      Eigen::VectorXd LambdaNew = rr.eigenvalues().head(mAct);
+      const Eigen::Ref<const Eigen::MatrixXd> C =
+        rrSolver.eigenvectors().leftCols(mAct);
+      XNew.noalias() = Q * C;
+      AXNew.noalias() = AQ * C;
+      Lambda = rrSolver.eigenvalues().head(mAct);
 
       const Eigen::Index wpCols = wCols + pCols;
-      Eigen::MatrixXd PNew = Q.rightCols(wpCols) * C.bottomRows(wpCols);
-      Eigen::MatrixXd APNew = AQ.rightCols(wpCols) * C.bottomRows(wpCols);
+      PNew.noalias() = Q.rightCols(wpCols) * C.bottomRows(wpCols);
+      APNew.noalias() = AQ.rightCols(wpCols) * C.bottomRows(wpCols);
 
       X.swap(XNew);
       AX.swap(AXNew);
-      Lambda.swap(LambdaNew);
       P.swap(PNew);
       AP.swap(APNew);
 
       if ((iter + 1) % 25 == 0) {
         projectNullAndLocked(X);
         X = orthonormalizeAgainstTwo(emptyMat, emptyMat, X, 1e-12);
-        AX = mat * X;
-        Eigen::MatrixXd HRef = X.transpose() * AX;
-        HRef = 0.5 * (HRef + HRef.transpose());
-        Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> esRef(HRef);
+        mAct = X.cols();
+        lockCountThisChunk =
+          std::min(lockCountThisChunk, static_cast<size_t>(mAct));
+        if (mAct == 0) {
+          break;
+        }
+        AX.noalias() = mat * X;
+        HRef.noalias() = X.transpose() * AX;
+        esRef.compute(HRef);
         if (esRef.info() == Eigen::Success) {
-          X = X * esRef.eigenvectors();
-          AX = AX * esRef.eigenvectors();
+          XTemp.noalias() = X * esRef.eigenvectors();
+          AXTemp.noalias() = AX * esRef.eigenvectors();
+          X.swap(XTemp);
+          AX.swap(AXTemp);
           Lambda = esRef.eigenvalues();
+        } else {
+          Lambda = (X.array() * AX.array()).colwise().sum().transpose();
         }
         P.resize(n, 0);
         AP.resize(n, 0);
       }
+    }
+
+    if (mAct == 0 || lockCountThisChunk == 0) {
+      break;
     }
 
     // the recurrence for AX drifts, hence recompute it and allow some slack
@@ -1427,8 +1460,8 @@ NormalModeAnalyzer::computeAllEigenvaluesDense(
     RUNTIME_EXP_IFN(info == 0,
                     "Error in LAPACKE_dsyevd. Exit code " +
                       std::to_string(info) + ".");
-    outEvals = eigenvaluesMemory;
-    outEvecs = matDense;
+    outEvals = std::move(eigenvaluesMemory);
+    outEvecs.swap(matDense);
   } else {
     Eigen::MatrixXd dummyZ = Eigen::MatrixXd::Zero(nRows, 1);
     const lapack_int ldz = 1;
@@ -1460,7 +1493,7 @@ NormalModeAnalyzer::computeAllEigenvaluesDense(
     RUNTIME_EXP_IFN(info == 0,
                     "Error in LAPACKE_dsyevr. Exit code " +
                       std::to_string(info) + ".");
-    outEvals = eigenvaluesMemory;
+    outEvals = std::move(eigenvaluesMemory);
   }
 #endif
 }
@@ -1486,7 +1519,7 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
     return;
   }
 
-  if (n <= 30) {
+  if (n <= 30 || includeEigenvectors) {
     computeAllEigenvaluesDense(
       mat, includeEigenvectors, false, outEvals, outEvecs);
     return;
@@ -1581,22 +1614,13 @@ NormalModeAnalyzer::computeAllEigenvaluesSparseSlicing(
   }
 
   std::ranges::sort(eigenvaluesList);
-  if (numNegative == 0) {
-    // in case they were not separated from the slowest other modes
-    std::fill_n(eigenvaluesList.begin(), numZeroModes, 0.0);
-  } else {
-    for (double& ev : eigenvaluesList) {
-      if (std::abs(ev) <= zeroTol) {
-        ev = 0.0;
-      }
-    }
-  }
   outEvals = Eigen::Map<Eigen::VectorXd>(
     eigenvaluesList.data(), static_cast<Eigen::Index>(eigenvaluesList.size()));
-
-  if (includeEigenvectors) {
-    Eigen::VectorXd dummyEvals;
-    computeAllEigenvaluesDense(mat, true, false, dummyEvals, outEvecs);
+  if (numNegative == 0) {
+    // in case they were not separated from the slowest other modes
+    outEvals.head(static_cast<Eigen::Index>(numZeroModes)).setZero();
+  } else {
+    outEvals = (outEvals.array().abs() <= zeroTol).select(0.0, outEvals);
   }
 }
 
@@ -1903,11 +1927,8 @@ NormalModeAnalyzer::solveExact(const NormalModeSolver solver,
                 return allEigenvalues[static_cast<size_t>(a)] <
                        allEigenvalues[static_cast<size_t>(b)];
               });
-    Eigen::VectorXd finalEvals(nRows);
-    for (Eigen::Index i = 0; i < nRows; ++i) {
-      finalEvals[i] =
-        allEigenvalues[static_cast<size_t>(order[static_cast<size_t>(i)])];
-    }
+    Eigen::VectorXd finalEvals =
+      Eigen::Map<const Eigen::VectorXd>(allEigenvalues.data(), nRows)(order);
 
     // In-place column permutation: new column i <- old column order[i]
     std::vector<bool> visited(static_cast<size_t>(nRows), false);
@@ -2046,41 +2067,45 @@ NormalModeAnalyzer::computeChebyshevMoments(const KPMConfig& config,
       Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(numMoments),
                             static_cast<Eigen::Index>(config.numRandomVectors));
 
+    pylimer_tools::utils::ParallelExceptionGuard guard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic)
 #endif
     for (size_t r = 0; r < config.numRandomVectors; ++r) {
-      const Eigen::Index rIdx = static_cast<Eigen::Index>(r);
-      Eigen::VectorXd uPrev(n);
-      makeStartVector(r, uPrev);
-      const double mu0 = uPrev.squaredNorm();
-      perVecMoments(0, rIdx) = mu0;
-      if (numMoments == 1) {
-        continue;
-      }
-
-      Eigen::VectorXd y = this->assembledConnectivityMatrix_ * uPrev;
-      Eigen::VectorXd uCurr = (y - c * uPrev) / w;
-      const double mu1 = uPrev.dot(uCurr);
-      perVecMoments(1, rIdx) = mu1;
-      Eigen::VectorXd uNext(n);
-
-      // Chebyshev product identity:
-      // mu_{2k}   = 2 <u_k, u_k>     - mu_0
-      // mu_{2k+1} = 2 <u_k, u_{k+1}> - mu_1
-      for (size_t k = 1; 2 * k < numMoments; ++k) {
-        perVecMoments(static_cast<Eigen::Index>(2 * k), rIdx) =
-          2.0 * uCurr.squaredNorm() - mu0;
-        if (2 * k + 1 < numMoments) {
-          y.noalias() = this->assembledConnectivityMatrix_ * uCurr;
-          uNext = (2.0 / w) * (y - c * uCurr) - uPrev;
-          perVecMoments(static_cast<Eigen::Index>(2 * k + 1), rIdx) =
-            2.0 * uCurr.dot(uNext) - mu1;
-          uPrev.swap(uCurr);
-          uCurr.swap(uNext);
+      guard.run([&]() {
+        const Eigen::Index rIdx = static_cast<Eigen::Index>(r);
+        Eigen::VectorXd uPrev(n);
+        makeStartVector(r, uPrev);
+        const double mu0 = uPrev.squaredNorm();
+        perVecMoments(0, rIdx) = mu0;
+        if (numMoments == 1) {
+          return;
         }
-      }
+
+        Eigen::VectorXd y = this->assembledConnectivityMatrix_ * uPrev;
+        Eigen::VectorXd uCurr = (y - c * uPrev) / w;
+        const double mu1 = uPrev.dot(uCurr);
+        perVecMoments(1, rIdx) = mu1;
+        Eigen::VectorXd uNext(n);
+
+        // Chebyshev product identity:
+        // mu_{2k}   = 2 <u_k, u_k>     - mu_0
+        // mu_{2k+1} = 2 <u_k, u_{k+1}> - mu_1
+        for (size_t k = 1; 2 * k < numMoments; ++k) {
+          perVecMoments(static_cast<Eigen::Index>(2 * k), rIdx) =
+            2.0 * uCurr.squaredNorm() - mu0;
+          if (2 * k + 1 < numMoments) {
+            y.noalias() = this->assembledConnectivityMatrix_ * uCurr;
+            uNext = (2.0 / w) * (y - c * uCurr) - uPrev;
+            perVecMoments(static_cast<Eigen::Index>(2 * k + 1), rIdx) =
+              2.0 * uCurr.dot(uNext) - mu1;
+            uPrev.swap(uCurr);
+            uCurr.swap(uNext);
+          }
+        }
+      });
     }
+    guard.rethrowIfException();
     moments = perVecMoments.rowwise().mean();
   }
 
@@ -2111,32 +2136,22 @@ NormalModeAnalyzer::densityOfStates(
   const double w = scaling.second;
   const Eigen::VectorXd mu = chebyshevMoments(config);
 
-  Eigen::ArrayXd dos = Eigen::ArrayXd::Zero(lambdaGrid.size());
-  for (Eigen::Index i = 0; i < lambdaGrid.size(); ++i) {
-    const double lam = lambdaGrid[i];
-    const double x = (lam - c) / w;
-    if (x <= -1.0 || x >= 1.0) {
-      continue;
-    }
+  // outside of (-1, 1), there are no eigenvalues
+  Eigen::ArrayXd x = (lambdaGrid - c) / w;
+  const Eigen::Array<bool, Eigen::Dynamic, 1> isOutside = x.abs() >= 1.0;
+  x = isOutside.select(0.0, x);
 
-    double tPrev = 1.0;
-    double tCurr = x;
-    double sum = mu[0];
-    if (config.numMoments > 1) {
-      sum += 2.0 * mu[1] * tCurr;
-      const Eigen::Index numMomentsIdx =
-        static_cast<Eigen::Index>(config.numMoments);
-      for (Eigen::Index m = 1; m < numMomentsIdx - 1; ++m) {
-        const double tNext = 2.0 * x * tCurr - tPrev;
-        sum += 2.0 * mu[m + 1] * tNext;
-        tPrev = tCurr;
-        tCurr = tNext;
-      }
-    }
-    const double factor = 1.0 / (w * std::numbers::pi * std::sqrt(1.0 - x * x));
-    dos[i] = static_cast<double>(n) * factor * std::max(0.0, sum);
+  // Clenshaw recurrence for mu_0 + 2 sum_{m > 0} mu_m T_m(x)
+  Eigen::ArrayXd next = Eigen::ArrayXd::Zero(x.size());
+  Eigen::ArrayXd afterNext = Eigen::ArrayXd::Zero(x.size());
+  for (Eigen::Index m = mu.size() - 1; m > 0; --m) {
+    afterNext = 2.0 * (mu[m] + x * next) - afterNext;
+    next.swap(afterNext);
   }
-  return dos;
+  const Eigen::ArrayXd sum = mu[0] + x * next - afterNext;
+  const Eigen::ArrayXd dos = static_cast<double>(n) * sum.max(0.0) /
+                             (w * std::numbers::pi * (1.0 - x.square()).sqrt());
+  return isOutside.select(0.0, dos);
 }
 
 Eigen::SparseMatrix<double>
@@ -2162,24 +2177,59 @@ NormalModeAnalyzer::extractComponentSubmatrix(
     *outAllUnitWeights = true;
   }
 
-  std::vector<Eigen::Triplet<double>> triplets;
-  triplets.reserve(M * 4);
+  const Eigen::Index mIdx = static_cast<Eigen::Index>(M);
+  Eigen::SparseMatrix<double> subMat(mIdx, mIdx);
+  Eigen::Index totalNnz = 0;
   for (const size_t u : compNodes) {
-    const Eigen::Index lu = localIdxBuffer[u];
+    totalNnz +=
+      this->assembledConnectivityMatrix_.col(static_cast<Eigen::Index>(u))
+        .nonZeros();
+  }
+  subMat.resizeNonZeros(totalNnz);
+
+  int* const outerPtr = subMat.outerIndexPtr();
+  int* const innerPtr = subMat.innerIndexPtr();
+  double* const valPtr = subMat.valuePtr();
+  Eigen::Index nnzIdx = 0;
+
+  const bool checkDiag =
+    (outAllUnitWeights != nullptr && outLocalDeg != nullptr);
+  std::vector<double> diagVals;
+  if (checkDiag) {
+    diagVals.assign(M, 0.0);
+  }
+  std::vector<std::pair<int, double>> colSortScratch;
+
+  for (size_t i = 0; i < M; ++i) {
+    const size_t u = compNodes[i];
+    outerPtr[i] = static_cast<int>(nnzIdx);
+    const Eigen::Index colStart = nnzIdx;
+    int prevRow = -1;
+    bool needsSort = false;
     for (Eigen::SparseMatrix<double>::InnerIterator it(
            this->assembledConnectivityMatrix_, static_cast<Eigen::Index>(u));
          it;
          ++it) {
       const size_t v = static_cast<size_t>(it.row());
       const Eigen::Index lv = localIdxBuffer[v];
-      triplets.emplace_back(
-        static_cast<int>(lu), static_cast<int>(lv), it.value());
-      if (v > u) {
+      const int lvInt = static_cast<int>(lv);
+      if (lvInt < prevRow) {
+        needsSort = true;
+      }
+      prevRow = lvInt;
+      innerPtr[nnzIdx] = lvInt;
+      valPtr[nnzIdx] = it.value();
+      ++nnzIdx;
+      if (v == u) {
+        if (checkDiag) {
+          diagVals[i] = it.value();
+        }
+      } else if (v > u) {
         if (outNumInternalEdges != nullptr) {
           (*outNumInternalEdges)++;
         }
         if (outLocalDeg != nullptr) {
-          (*outLocalDeg)[static_cast<size_t>(lu)]++;
+          (*outLocalDeg)[i]++;
           (*outLocalDeg)[static_cast<size_t>(lv)]++;
         }
         if (outAllUnitWeights != nullptr &&
@@ -2188,19 +2238,29 @@ NormalModeAnalyzer::extractComponentSubmatrix(
         }
       }
     }
+    if (needsSort) {
+      const Eigen::Index colCount = nnzIdx - colStart;
+      colSortScratch.clear();
+      colSortScratch.reserve(static_cast<size_t>(colCount));
+      for (Eigen::Index k = colStart; k < nnzIdx; ++k) {
+        colSortScratch.emplace_back(innerPtr[k], valPtr[k]);
+      }
+      std::sort(colSortScratch.begin(), colSortScratch.end());
+      for (Eigen::Index k = 0; k < colCount; ++k) {
+        innerPtr[colStart + k] = colSortScratch[static_cast<size_t>(k)].first;
+        valPtr[colStart + k] = colSortScratch[static_cast<size_t>(k)].second;
+      }
+    }
   }
-
-  Eigen::SparseMatrix<double> subMat(static_cast<Eigen::Index>(M),
-                                     static_cast<Eigen::Index>(M));
-  subMat.setFromTriplets(triplets.begin(), triplets.end());
+  outerPtr[M] = static_cast<int>(nnzIdx);
 
   // unit weights additionally require no pinning: diagonal equal to the degree
-  if (outAllUnitWeights != nullptr && outLocalDeg != nullptr) {
+  if (checkDiag) {
     for (size_t i = 0; i < M; ++i) {
-      const double diagonal = subMat.coeff(static_cast<Eigen::Index>(i),
-                                           static_cast<Eigen::Index>(i));
-      if (std::abs(diagonal - static_cast<double>((*outLocalDeg)[i])) > 1e-9) {
+      if (std::abs(diagVals[i] - static_cast<double>((*outLocalDeg)[i])) >
+          1e-9) {
         *outAllUnitWeights = false;
+        break;
       }
     }
   }
@@ -2252,8 +2312,10 @@ NormalModeAnalyzer::runDeflatedSLQ(const size_t numSteps,
     }
   };
 
-  const double scale =
-    this->assembledConnectivityMatrix_.diagonal().cwiseAbs().maxCoeff();
+  const double scale = maxAbsColumnSum(this->assembledConnectivityMatrix_);
+  if (scale <= 0.0) {
+    return;
+  }
   double relativeZeroTolerance = 64.0 * std::numeric_limits<double>::epsilon();
   std::vector<LanczosCoefficients> runs;
   if (metal) {
@@ -2268,43 +2330,47 @@ NormalModeAnalyzer::runDeflatedSLQ(const size_t numSteps,
     const size_t maxSteps = std::min(numSteps, static_cast<size_t>(n));
     runs.resize(numRandomVectors);
 
+    pylimer_tools::utils::ParallelExceptionGuard guard;
 #ifdef OPENMP_FOUND
 #pragma omp parallel for schedule(dynamic)
 #endif
     for (size_t r = 0; r < numRandomVectors; ++r) {
-      Eigen::VectorXd q(n);
-      makeStartVector(r, q);
-      const double normV = q.norm();
-      if (normV < 1e-13) {
-        continue;
-      }
-      q /= normV;
-      Eigen::VectorXd qPrev = Eigen::VectorXd::Zero(n);
-      Eigen::VectorXd w(n);
-      std::vector<double>& alpha = runs[r].alpha;
-      std::vector<double>& beta = runs[r].beta;
-      alpha.reserve(maxSteps);
-      beta.reserve(maxSteps);
+      guard.run([&]() {
+        Eigen::VectorXd q(n);
+        makeStartVector(r, q);
+        const double normV = q.norm();
+        if (normV < 1e-13) {
+          return;
+        }
+        q /= normV;
+        Eigen::VectorXd qPrev = Eigen::VectorXd::Zero(n);
+        Eigen::VectorXd w(n);
+        std::vector<double>& alpha = runs[r].alpha;
+        std::vector<double>& beta = runs[r].beta;
+        alpha.reserve(maxSteps);
+        beta.reserve(maxSteps);
 
-      for (size_t j = 0; j < maxSteps; ++j) {
-        w.noalias() = this->assembledConnectivityMatrix_ * q;
-        if (j > 0) {
-          w -= beta.back() * qPrev;
-        }
-        const double a = q.dot(w);
-        alpha.push_back(a);
-        w -= a * q;
-        if (j + 1 < maxSteps) {
-          const double b = w.norm();
-          if (!(b > 1e-13 * scale)) {
-            break;
+        for (size_t j = 0; j < maxSteps; ++j) {
+          w.noalias() = this->assembledConnectivityMatrix_ * q;
+          if (j > 0) {
+            w -= beta.back() * qPrev;
           }
-          beta.push_back(b);
-          qPrev.swap(q);
-          q = w / b;
+          const double a = q.dot(w);
+          alpha.push_back(a);
+          w -= a * q;
+          if (j + 1 < maxSteps) {
+            const double b = w.norm();
+            if (!(b > 1e-13 * scale)) {
+              break;
+            }
+            beta.push_back(b);
+            qPrev.swap(q);
+            q = w / b;
+          }
         }
-      }
+      });
     }
+    guard.rethrowIfException();
   }
 
   appendRitzQuadrature(std::move(runs),

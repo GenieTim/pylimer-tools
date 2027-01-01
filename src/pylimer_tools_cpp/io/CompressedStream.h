@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <ostream>
 #include <streambuf>
@@ -151,7 +152,8 @@ public:
 
   /**
    * @brief Flush the internal buffer and finalize the underlying compressed
-   * stream.
+   * stream. Throws the first error of this or any previous write, since
+   * std::ostream swallows the exceptions of its buffer.
    */
   void close();
 
@@ -166,6 +168,7 @@ private:
   static constexpr size_t BUFFER_SIZE = 4 * 1024 * 1024;
   CompressedOutputStream stream;
   std::vector<char> buffer;
+  std::exception_ptr firstError{};
   bool closed = false;
 };
 

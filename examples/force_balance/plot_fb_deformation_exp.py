@@ -29,6 +29,7 @@ from pylimer_tools.io.bead_spring_parameter_provider import (  # noqa: E402
 from pylimer_tools.io.read_lammps_output_file import read_data_file  # noqa: E402
 from pylimer_tools_cpp import (  # noqa: E402
     Box,
+    EntanglementFilteringMode,
     EntanglementMode,
     MEHPLinearSolverConfig,
     MEHPSimulator,
@@ -55,7 +56,7 @@ mehp_fb = MEHPSimulator.construct_with_random_entanglements(
     same_strand_cutoff=3.0,
     seed="42",
     entanglement_mode=EntanglementMode.MERGED_LINKS,
-    filter_dangling_and_soluble=True,
+    filtering_mode=EntanglementFilteringMode.OMIT_INACTIVE,
 )
 mehp_fb.run(MEHPLinearSolverConfig())
 

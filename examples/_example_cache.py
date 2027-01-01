@@ -9,13 +9,18 @@ and CI while enabling large-scale, statistically robust example studies.
 
 from __future__ import annotations
 
+import argparse
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
 from datetime import datetime, timezone
+import importlib
 import os
 from pathlib import Path
 import platform
 import subprocess
 import sys
-from typing import Any, Callable, Dict, Optional, Union
+import tempfile
+from typing import Any, Callable, Dict, Optional, Sequence, Union
 
 import numpy as np
 
@@ -241,6 +246,14 @@ def configure_process_threading(
     If workers >= os.cpu_count() (running on all processors) or workers > 1,
     and OMP_NUM_THREADS is not already explicitly set by the user, this function sets
     OMP_NUM_THREADS=1 and related BLAS/LAPACK threading variables to 1.
+
+    .. important::
+       OpenMP reads ``OMP_NUM_THREADS`` when ``pylimer_tools_cpp`` (or ``libomp``)
+       is first loaded and initialized. Call this function **before** importing
+       ``pylimer_tools_cpp`` (or pass the resulting ``os.environ`` to spawned
+       subprocesses) for the OpenMP setting to take effect reliably. When
+       ``threadpoolctl`` is installed, active BLAS/OpenMP pools are also limited
+       at runtime.
     """
     if "OMP_NUM_THREADS" not in os.environ or force_single_thread:
         effective_workers = workers if workers is not None else resolve_max_workers()
@@ -265,6 +278,12 @@ def configure_process_threading(
             except ImportError:
                 pass
             if verbose:
+                if "pylimer_tools_cpp" in sys.modules:
+                    print(
+                        "Note: pylimer_tools_cpp was already imported before "
+                        "configure_process_threading(); OMP_NUM_THREADS=1 applies "
+                        "to subprocesses and threadpoolctl-managed pools only."
+                    )
                 print(
                     f"Configured single-threaded OpenMP/BLAS for {effective_workers} parallel worker(s) (OMP_NUM_THREADS=1)."
                 )
@@ -480,9 +499,9 @@ def load_or_compute_cache(
     if not recompute_needed:
         if verbose:
             print(f"Loading cached example data from {path.name}...")
-        raw_data = np.load(path)
-        # Convert np.load archive into standard dictionary
-        return {k: raw_data[k] for k in raw_data.files}
+        with np.load(path) as raw_data:
+            # Convert np.load archive into standard dictionary so the file handle closes cleanly
+            return {k: raw_data[k] for k in raw_data.files}
 
     if verbose:
         print(f"Computing example data (will save to {path})...")
@@ -492,9 +511,166 @@ def load_or_compute_cache(
         data.setdefault(k, v)
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, **data)
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, suffix=".tmp.npz", delete=False
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            np.savez_compressed(tmp_file, **data)
+            tmp_file.flush()
+            os.fsync(tmp_file.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
     if verbose:
         size_kb = os.path.getsize(path) / 1024.0
         print(f"Saved example cache to {path} ({size_kb:.1f} KB)")
 
     return data
+
+
+@dataclass(frozen=True)
+class CacheTaskSpec:
+    """Declarative specification for a single example cache recomputation task."""
+
+    key: str
+    title: str
+    cache_filename: str
+    runner_module: str
+    runner_name: str
+    flag: Optional[str] = None
+    help_text: Optional[str] = None
+
+
+def _ensure_example_sys_paths(example_folder: str) -> None:
+    """Add repo root, ``src/``, ``examples/``, and ``examples/<folder>/`` to ``sys.path``."""
+    examples_dir = Path(__file__).resolve().parent
+    repo_root = examples_dir.parent
+    src_dir = repo_root / "src"
+    folder_dir = examples_dir / example_folder
+    for p in (src_dir, examples_dir, folder_dir, repo_root):
+        p_str = str(p)
+        if p_str not in sys.path:
+            sys.path.insert(0, p_str)
+
+
+def _execute_cache_task(
+    example_folder: str,
+    task: CacheTaskSpec,
+    max_workers: Optional[int],
+) -> CacheTaskSpec:
+    """Import a task's runner lazily and recompute its cache archive."""
+    _ensure_example_sys_paths(example_folder)
+    module = importlib.import_module(task.runner_module)
+    runner = getattr(module, task.runner_name)
+    cache_path = get_example_cache_path(task.cache_filename, example_folder)
+    print(f"\n--- Recomputing {task.title} cache ({cache_path.name}) ---")
+    load_or_compute_cache(
+        cache_path,
+        runner,
+        recompute=True,
+        max_workers=max_workers,
+    )
+    return task
+
+
+def run_recompute_cli(
+    example_folder: str,
+    description: str,
+    tasks: Sequence[CacheTaskSpec],
+    *,
+    allow_parallel_caches: bool = False,
+    mutually_exclusive: bool = False,
+    argv: Optional[Sequence[str]] = None,
+) -> None:
+    """Shared CLI entrypoint for ``examples/<folder>/data/_recompute_caches.py`` scripts.
+
+    Configures ``sys.path`` and OpenMP/BLAS threading **before** lazily importing
+    simulation runner modules (which import ``pylimer_tools_cpp``).
+    """
+    _ensure_example_sys_paths(example_folder)
+
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "-j",
+        "--workers",
+        type=int,
+        default=None,
+        help="Number of parallel worker processes (default: all available CPU cores).",
+    )
+    if allow_parallel_caches:
+        parser.add_argument(
+            "--parallel-caches",
+            action="store_true",
+            help="Recompute independent cache files concurrently across separate processes.",
+        )
+
+    flag_dests: Dict[str, str] = {}
+    flag_target: Union[argparse.ArgumentParser, argparse._MutuallyExclusiveGroup] = (
+        parser.add_mutually_exclusive_group() if mutually_exclusive else parser
+    )
+    for task in tasks:
+        if task.flag is None:
+            continue
+        dest = task.flag.lstrip("-").replace("-", "_")
+        flag_dests[task.key] = dest
+        flag_target.add_argument(
+            task.flag,
+            dest=dest,
+            action="store_true",
+            help=task.help_text or f"Recompute only {task.cache_filename}.",
+        )
+
+    args = parser.parse_args(argv)
+    total_workers = resolve_max_workers(args.workers)
+    configure_process_threading(total_workers)
+
+    selected_flags = [
+        task
+        for task in tasks
+        if task.key in flag_dests and getattr(args, flag_dests[task.key])
+    ]
+    tasks_to_run = selected_flags if selected_flags else list(tasks)
+
+    if allow_parallel_caches:
+        print(
+            f"Recomputing {len(tasks_to_run)} cache task(s) with total available "
+            f"workers = {total_workers}..."
+        )
+
+    if (
+        allow_parallel_caches
+        and getattr(args, "parallel_caches", False)
+        and len(tasks_to_run) > 1
+    ):
+        workers_per_cache = max(1, total_workers // len(tasks_to_run))
+        print(
+            f"Executing {len(tasks_to_run)} caches in parallel "
+            f"({workers_per_cache} worker(s) per cache)..."
+        )
+        with ProcessPoolExecutor(
+            max_workers=len(tasks_to_run),
+            initializer=worker_process_initializer,
+        ) as pool:
+            futures = [
+                pool.submit(
+                    _execute_cache_task, example_folder, task, workers_per_cache
+                )
+                for task in tasks_to_run
+            ]
+            for fut in as_completed(futures):
+                completed = fut.result()
+                print(f"Task '{completed.key}' completed successfully.")
+    else:
+        for task in tasks_to_run:
+            _execute_cache_task(example_folder, task, total_workers)
+
+    if allow_parallel_caches:
+        print("\nAll requested caches have been recomputed successfully!")

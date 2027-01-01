@@ -3,9 +3,13 @@
 #include "../utils/VectorUtils.h"
 #include "ChunkedLineReader.h"
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -145,6 +149,10 @@ namespace {
     }
     if (tokens.size() >= 2 && tokens[0] == "BOX" && tokens[1] == "BOUNDS") {
       newHeader = "BOX BOUNDS";
+      if (tokens.size() >= 5 && tokens[2] == "xy" && tokens[3] == "xz" &&
+          tokens[4] == "yz") {
+        columns = { "xy", "xz", "yz" };
+      }
       return { newHeader, columns };
     }
     if (tokens[0] == "ATOMS" || tokens[0] == "ENTRIES") {
@@ -240,52 +248,155 @@ namespace {
   template<typename T>
   inline T byteSwapValue(const T val) noexcept
   {
-    T out{};
-    const char* const src = reinterpret_cast<const char*>(&val);
-    char* const dst = reinterpret_cast<char*>(&out);
-    for (size_t i = 0; i < sizeof(T); ++i) {
-      dst[i] = src[sizeof(T) - 1 - i];
-    }
-    return out;
+    std::array<std::byte, sizeof(T)> bytes =
+      std::bit_cast<std::array<std::byte, sizeof(T)>>(val);
+    std::ranges::reverse(bytes);
+    return std::bit_cast<T>(bytes);
   }
 
-  template<typename T>
-  inline T readBinaryPod(const char*& cursor,
-                         const char* const end,
-                         const bool swapEndian,
-                         const char* const context)
+  /**
+   * @brief Convert the bounds of the bounding box of a triclinic cell, as
+   * written to dump files by LAMMPS, to the box itself.
+   */
+  pylimer_tools::entities::Box boxFromTriclinicBounds(const double xLoBound,
+                                                      const double xHiBound,
+                                                      const double yLoBound,
+                                                      const double yHiBound,
+                                                      const double zLo,
+                                                      const double zHi,
+                                                      const double xy,
+                                                      const double xz,
+                                                      const double yz)
   {
-    if (static_cast<size_t>(end - cursor) < sizeof(T)) {
+    return pylimer_tools::entities::Box(
+      xLoBound - std::min({ 0.0, xy, xz, xy + xz }),
+      xHiBound - std::max({ 0.0, xy, xz, xy + xz }),
+      yLoBound - std::min(0.0, yz),
+      yHiBound - std::max(0.0, yz),
+      zLo,
+      zHi,
+      xy,
+      xz,
+      yz);
+  }
+
+  /**
+   * @brief Typed reads on top of `Derived::readSome(char*, size_t)`, which
+   * returns fewer bytes than requested only at the end of the data.
+   */
+  template<typename Derived>
+  struct BinaryReaderBase
+  {
+    size_t offset = 0;
+
+    explicit BinaryReaderBase(const size_t startOffset)
+      : offset(startOffset)
+    {
+    }
+
+    /**
+     * @return false if there is no further frame
+     */
+    bool readFirstFrameWord(int64_t& outVal)
+    {
+      std::array<char, sizeof(int64_t)> raw{};
+      const size_t got = this->derived().readSome(raw.data(), raw.size());
+      if (got == 0) {
+        return false;
+      }
+      if (got < raw.size()) {
+        throwUnexpectedEnd("timestep/magic");
+      }
+      outVal = std::bit_cast<int64_t>(raw);
+      return true;
+    }
+
+    template<typename T>
+    T readPod(const bool swapEndian, const char* const context)
+    {
+      std::array<char, sizeof(T)> raw{};
+      if (this->derived().readSome(raw.data(), raw.size()) != raw.size()) {
+        throwUnexpectedEnd(context);
+      }
+      const T val = std::bit_cast<T>(raw);
+      return swapEndian ? byteSwapValue(val) : val;
+    }
+
+    std::string readString(const size_t len, const char* const context)
+    {
+      std::string out(len, '\0');
+      if (this->derived().readSome(out.data(), len) != len) {
+        throwUnexpectedEnd(context);
+      }
+      while (!out.empty() && out.back() == '\0') {
+        out.pop_back();
+      }
+      return out;
+    }
+
+  private:
+    Derived& derived() { return static_cast<Derived&>(*this); }
+
+    [[noreturn]] static void throwUnexpectedEnd(const char* const context)
+    {
       throw std::runtime_error(
         std::string("Unexpected end of binary dump file while reading ") +
         context + ".");
     }
-    T val{};
-    std::memcpy(&val, cursor, sizeof(T));
-    cursor += sizeof(T);
-    if (swapEndian) {
-      val = byteSwapValue(val);
-    }
-    return val;
-  }
+  };
 
-  inline std::string readBinaryString(const char*& cursor,
-                                      const char* const end,
-                                      const size_t len,
-                                      const char* const context)
+  struct MappedBinaryReader : BinaryReaderBase<MappedBinaryReader>
   {
-    if (static_cast<size_t>(end - cursor) < len) {
-      throw std::runtime_error(
-        std::string("Unexpected end of binary dump file while reading ") +
-        context + ".");
+    const char* cursor = nullptr;
+    const char* end = nullptr;
+
+    MappedBinaryReader(const char* const start,
+                       const char* const stop,
+                       const size_t startOffset = 0)
+      : BinaryReaderBase<MappedBinaryReader>(startOffset)
+      , cursor(start)
+      , end(stop)
+    {
     }
-    std::string out(cursor, len);
-    cursor += len;
-    while (!out.empty() && out.back() == '\0') {
-      out.pop_back();
+
+    void pushBack(const char* const /* data */, const size_t len)
+    {
+      this->cursor -= len;
+      this->offset -= len;
     }
-    return out;
-  }
+
+    size_t readSome(char* const dst, const size_t maxBytes)
+    {
+      const size_t avail = static_cast<size_t>(this->end - this->cursor);
+      const size_t got = std::min(maxBytes, avail);
+      if (got > 0) {
+        std::memcpy(dst, this->cursor, got);
+        this->cursor += got;
+        this->offset += got;
+      }
+      return got;
+    }
+
+    /**
+     * @brief Advance by the given number of bytes, without copying them.
+     */
+    const char* readChunkBytes(const size_t nBytes)
+    {
+      const char* const ptr = this->cursor;
+      this->skipBytes(nBytes);
+      return ptr;
+    }
+
+    void skipBytes(const size_t nBytes)
+    {
+      if (static_cast<size_t>(this->end - this->cursor) < nBytes) {
+        throw std::runtime_error(
+          "Unexpected EOF inside binary dump atom chunk.");
+      }
+      this->cursor += nBytes;
+      this->offset += nBytes;
+    }
+  };
 
   bool hasBinaryExtension(const std::string& filePath)
   {
@@ -371,7 +482,7 @@ namespace {
 
   struct BinaryFrameHeader
   {
-    long int timestep = 0;
+    int64_t timestep = 0;
     int64_t nAtoms = 0;
     int32_t triclinic = 0;
     pylimer_tools::entities::Box box{ 1.0, 1.0, 1.0 };
@@ -380,164 +491,6 @@ namespace {
     bool swapEndian = false;
     std::string columnsStr{};
   };
-
-  BinaryFrameHeader parseBinaryFrameHeader(const char*& cursor,
-                                           const char* const end)
-  {
-    BinaryFrameHeader hdr;
-    const int64_t firstBigInt =
-      readBinaryPod<int64_t>(cursor, end, false, "timestep/magic");
-
-    bool hasMagic = false;
-    int32_t revision = 0;
-    if (firstBigInt < 0) {
-      const int64_t magicLen = -firstBigInt;
-      const int64_t swappedTag = byteSwapValue(firstBigInt);
-      const int64_t swappedMagicLen = -swappedTag;
-      if (magicLen == 9 && static_cast<size_t>(end - cursor) >= 9 &&
-          std::memcmp(cursor, "DUMPMAGIC", 9) == 0) {
-        hasMagic = true;
-        cursor += 9;
-      } else if (swappedMagicLen == 9 &&
-                 static_cast<size_t>(end - cursor) >= 9 &&
-                 std::memcmp(cursor, "DUMPMAGIC", 9) == 0) {
-        hasMagic = true;
-        cursor += 9;
-      } else if (magicLen > 0 && magicLen <= 64 &&
-                 static_cast<size_t>(end - cursor) >=
-                   static_cast<size_t>(magicLen) + 8) {
-        const std::string_view maybeMagic(cursor,
-                                          static_cast<size_t>(magicLen));
-        if (maybeMagic.starts_with("DUMP")) {
-          hasMagic = true;
-          cursor += magicLen;
-        }
-      }
-    }
-
-    if (hasMagic) {
-      const int32_t rawEndian =
-        readBinaryPod<int32_t>(cursor, end, false, "endian");
-      if (rawEndian == 1) {
-        hdr.swapEndian = false;
-      } else if (byteSwapValue(rawEndian) == 1) {
-        hdr.swapEndian = true;
-      } else {
-        throw std::runtime_error("Unsupported endianness in binary dump.");
-      }
-      revision =
-        readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "revision");
-      hdr.timestep = static_cast<long int>(
-        readBinaryPod<int64_t>(cursor, end, hdr.swapEndian, "ntimestep"));
-      hdr.nAtoms =
-        readBinaryPod<int64_t>(cursor, end, hdr.swapEndian, "natoms");
-      hdr.triclinic =
-        readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "triclinic");
-    } else {
-      // Classic binary dump without magic header
-      const int64_t rawNatoms =
-        readBinaryPod<int64_t>(cursor, end, false, "natoms");
-      const int32_t rawTriclinic =
-        readBinaryPod<int32_t>(cursor, end, false, "triclinic");
-      if (rawTriclinic != 0 && rawTriclinic != 1 &&
-          (byteSwapValue(rawTriclinic) == 0 ||
-           byteSwapValue(rawTriclinic) == 1)) {
-        hdr.swapEndian = true;
-        hdr.timestep = static_cast<long int>(byteSwapValue(firstBigInt));
-        hdr.nAtoms = byteSwapValue(rawNatoms);
-        hdr.triclinic = byteSwapValue(rawTriclinic);
-      } else {
-        hdr.swapEndian = false;
-        hdr.timestep = static_cast<long int>(firstBigInt);
-        hdr.nAtoms = rawNatoms;
-        hdr.triclinic = rawTriclinic;
-      }
-    }
-
-    if (hdr.nAtoms < 0 || (hdr.triclinic != 0 && hdr.triclinic != 1)) {
-      throw std::runtime_error(
-        "Invalid header metadata in binary LAMMPS dump file.");
-    }
-
-    for (int i = 0; i < 6; ++i) {
-      static_cast<void>(
-        readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "boundary"));
-    }
-
-    const double loX =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "xlo");
-    const double hiX =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "xhi");
-    const double loY =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "ylo");
-    const double hiY =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "yhi");
-    const double loZ =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "zlo");
-    const double hiZ =
-      readBinaryPod<double>(cursor, end, hdr.swapEndian, "zhi");
-
-    double xy = 0.0;
-    double xz = 0.0;
-    double yz = 0.0;
-    if (hdr.triclinic != 0) {
-      xy = readBinaryPod<double>(cursor, end, hdr.swapEndian, "xy");
-      xz = readBinaryPod<double>(cursor, end, hdr.swapEndian, "xz");
-      yz = readBinaryPod<double>(cursor, end, hdr.swapEndian, "yz");
-      const double xLo = loX - std::min({ 0.0, xy, xz, xy + xz });
-      const double xHi = hiX - std::max({ 0.0, xy, xz, xy + xz });
-      const double yLo = loY - std::min(0.0, yz);
-      const double yHi = hiY - std::max(0.0, yz);
-      hdr.box =
-        pylimer_tools::entities::Box(xLo, xHi, yLo, yHi, loZ, hiZ, xy, xz, yz);
-    } else {
-      hdr.box = pylimer_tools::entities::Box(loX, hiX, loY, hiY, loZ, hiZ);
-    }
-
-    hdr.sizeOne =
-      readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "size_one");
-    if (hdr.sizeOne <= 0) {
-      throw std::runtime_error("Invalid size_one in binary dump header.");
-    }
-
-    if (hasMagic) {
-      if (revision >= 2) {
-        const int32_t unitLen =
-          readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "unit_style_len");
-        if (unitLen < 0 || unitLen > 1024) {
-          throw std::runtime_error(
-            "Invalid unit_style length in binary dump header.");
-        }
-        if (unitLen > 0) {
-          static_cast<void>(readBinaryString(
-            cursor, end, static_cast<size_t>(unitLen), "unit_style"));
-        }
-        const char timeFlag =
-          readBinaryPod<char>(cursor, end, false, "time_flag");
-        if (timeFlag != 0) {
-          static_cast<void>(
-            readBinaryPod<double>(cursor, end, hdr.swapEndian, "time"));
-        }
-      }
-      const int32_t colLen =
-        readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "columns_len");
-      if (colLen < 0 || colLen > 65536) {
-        throw std::runtime_error(
-          "Invalid columns length in binary dump header.");
-      }
-      if (colLen > 0) {
-        hdr.columnsStr =
-          readBinaryString(cursor, end, static_cast<size_t>(colLen), "columns");
-      }
-    }
-
-    hdr.nChunk = readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "nchunk");
-    if (hdr.nChunk < 0) {
-      throw std::runtime_error("Invalid negative nchunk in binary dump.");
-    }
-
-    return hdr;
-  }
 
   struct AtomColumnPlan
   {
@@ -775,7 +728,7 @@ namespace {
   {
     const char* cursor = rowView.data();
     const char* const lineEnd = cursor + rowView.size();
-    long int id = 0;
+    int64_t id = 0;
     int type = 1;
     double x = 0.0;
     double y = 0.0;
@@ -978,23 +931,24 @@ namespace {
     return false;
   }
 
-  struct StreamBinaryReader
+  struct StreamBinaryReader : BinaryReaderBase<StreamBinaryReader>
   {
     CompressedInputStream& stream;
+    std::vector<char>& chunkBuffer;
     std::vector<char> prefetch;
     size_t prefetchPos = 0;
-    size_t offset = 0;
 
-    StreamBinaryReader(CompressedInputStream& s,
-                       const char* const prefixData,
-                       const size_t prefixLen,
-                       const size_t startOffset = 0)
-      : stream(s)
-      , offset(startOffset)
+    /**
+     * @param buffer backs the results of readChunkBytes(), passed by the caller
+     * so that it can be reused
+     */
+    StreamBinaryReader(CompressedInputStream& source,
+                       std::vector<char>& buffer,
+                       const size_t startOffset)
+      : BinaryReaderBase<StreamBinaryReader>(startOffset)
+      , stream(source)
+      , chunkBuffer(buffer)
     {
-      if (prefixData != nullptr && prefixLen > 0) {
-        this->prefetch.assign(prefixData, prefixData + prefixLen);
-      }
     }
 
     void pushBack(const char* const data, const size_t len)
@@ -1045,11 +999,6 @@ namespace {
       return got;
     }
 
-    bool readExact(void* const dst, const size_t nBytes)
-    {
-      return this->readSome(static_cast<char*>(dst), nBytes) == nBytes;
-    }
-
     void skipBytes(const size_t nBytes)
     {
       size_t remaining = nBytes;
@@ -1070,85 +1019,48 @@ namespace {
       }
     }
 
-    bool readFirstFrameWord(int64_t& outVal)
+    const char* readChunkBytes(const size_t nBytes)
     {
-      char raw[sizeof(int64_t)];
-      const size_t got = this->readSome(raw, sizeof(int64_t));
-      if (got == 0) {
-        return false;
+      if (this->chunkBuffer.size() < nBytes) {
+        this->chunkBuffer.resize(nBytes);
       }
-      if (got < sizeof(int64_t)) {
+      if (this->readSome(this->chunkBuffer.data(), nBytes) != nBytes) {
         throw std::runtime_error(
-          "Unexpected end of binary dump file while reading timestep/magic.");
+          "Unexpected EOF inside binary dump atom chunk.");
       }
-      std::memcpy(&outVal, raw, sizeof(int64_t));
-      return true;
-    }
-
-    template<typename T>
-    T readPod(const bool swapEndian, const char* const context)
-    {
-      T val{};
-      if (!this->readExact(&val, sizeof(T))) {
-        throw std::runtime_error(
-          std::string("Unexpected end of binary dump file while reading ") +
-          context + ".");
-      }
-      if (swapEndian) {
-        val = byteSwapValue(val);
-      }
-      return val;
-    }
-
-    std::string readString(const size_t len, const char* const context)
-    {
-      std::string out(len, '\0');
-      if (len > 0 && !this->readExact(out.data(), len)) {
-        throw std::runtime_error(
-          std::string("Unexpected end of binary dump file while reading ") +
-          context + ".");
-      }
-      while (!out.empty() && out.back() == '\0') {
-        out.pop_back();
-      }
-      return out;
+      return this->chunkBuffer.data();
     }
   };
 
-  BinaryFrameHeader parseBinaryFrameHeaderFromReader(StreamBinaryReader& reader,
+  template<typename Reader>
+  BinaryFrameHeader parseBinaryFrameHeaderFromReader(Reader& reader,
                                                      const int64_t firstBigInt)
   {
     BinaryFrameHeader hdr;
     bool hasMagic = false;
     int32_t revision = 0;
 
-    if (firstBigInt < 0) {
-      const int64_t magicLen = -firstBigInt;
-      const int64_t swappedTag = byteSwapValue(firstBigInt);
-      const int64_t swappedMagicLen = -swappedTag;
-      if (magicLen == 9 || swappedMagicLen == 9) {
-        char magicBuf[9];
-        const size_t got = reader.readSome(magicBuf, 9);
-        if (got == 9 && std::memcmp(magicBuf, "DUMPMAGIC", 9) == 0) {
-          hasMagic = true;
-        } else {
-          reader.pushBack(magicBuf, got);
-        }
-      } else if (magicLen > 0 && magicLen <= 64) {
-        const size_t lenSz = static_cast<size_t>(magicLen);
-        std::vector<char> magicBuf(lenSz);
-        const size_t got = reader.readSome(magicBuf.data(), lenSz);
-        if (got == lenSz &&
-            std::string_view(magicBuf.data(), lenSz).starts_with("DUMP")) {
-          hasMagic = true;
-        } else {
-          reader.pushBack(magicBuf.data(), got);
-        }
+    // files with a magic string start with its negated length
+    constexpr int64_t maxMagicLen = 64;
+    const int64_t swappedFirst = byteSwapValue(firstBigInt);
+    const int64_t negatedMagicLen =
+      (firstBigInt < 0 && firstBigInt >= -maxMagicLen) ? firstBigInt
+                                                       : swappedFirst;
+    if (negatedMagicLen < 0 && negatedMagicLen >= -maxMagicLen) {
+      const size_t magicLen = static_cast<size_t>(-negatedMagicLen);
+      std::array<char, static_cast<size_t>(maxMagicLen)> magicBuf{};
+      const size_t got = reader.readSome(magicBuf.data(), magicLen);
+      if (got == magicLen &&
+          std::string_view(magicBuf.data(), magicLen).starts_with("DUMP")) {
+        hasMagic = true;
+      } else {
+        reader.pushBack(magicBuf.data(), got);
       }
     }
 
     if (hasMagic) {
-      const int32_t rawEndian = reader.readPod<int32_t>(false, "endian");
+      const int32_t rawEndian =
+        reader.template readPod<int32_t>(false, "endian");
       if (rawEndian == 1) {
         hdr.swapEndian = false;
       } else if (byteSwapValue(rawEndian) == 1) {
@@ -1156,63 +1068,84 @@ namespace {
       } else {
         throw std::runtime_error("Unsupported endianness in binary dump.");
       }
-      revision = reader.readPod<int32_t>(hdr.swapEndian, "revision");
-      hdr.timestep = static_cast<long int>(
-        reader.readPod<int64_t>(hdr.swapEndian, "ntimestep"));
-      hdr.nAtoms = reader.readPod<int64_t>(hdr.swapEndian, "natoms");
-      hdr.triclinic = reader.readPod<int32_t>(hdr.swapEndian, "triclinic");
+      revision = reader.template readPod<int32_t>(hdr.swapEndian, "revision");
+      if (revision < 0 || revision > 2) {
+        throw std::runtime_error("Unsupported binary dump revision " +
+                                 std::to_string(revision) + ".");
+      }
+      hdr.timestep =
+        reader.template readPod<int64_t>(hdr.swapEndian, "ntimestep");
+      hdr.nAtoms = reader.template readPod<int64_t>(hdr.swapEndian, "natoms");
+      hdr.triclinic =
+        reader.template readPod<int32_t>(hdr.swapEndian, "triclinic");
     } else {
-      const int64_t rawNatoms = reader.readPod<int64_t>(false, "natoms");
-      const int32_t rawTriclinic = reader.readPod<int32_t>(false, "triclinic");
-      if (rawTriclinic != 0 && rawTriclinic != 1 &&
-          (byteSwapValue(rawTriclinic) == 0 ||
-           byteSwapValue(rawTriclinic) == 1)) {
-        hdr.swapEndian = true;
-        hdr.timestep = static_cast<long int>(byteSwapValue(firstBigInt));
-        hdr.nAtoms = byteSwapValue(rawNatoms);
-        hdr.triclinic = byteSwapValue(rawTriclinic);
-      } else {
-        hdr.swapEndian = false;
-        hdr.timestep = static_cast<long int>(firstBigInt);
-        hdr.nAtoms = rawNatoms;
-        hdr.triclinic = rawTriclinic;
+      hdr.timestep = firstBigInt;
+      hdr.nAtoms = reader.template readPod<int64_t>(false, "natoms");
+      hdr.triclinic = reader.template readPod<int32_t>(false, "triclinic");
+      if (hdr.triclinic != 0 && hdr.triclinic != 1 &&
+          byteSwapValue(hdr.triclinic) != 1) {
+        throw std::runtime_error(
+          "Invalid header metadata in binary LAMMPS dump file.");
       }
     }
 
+    for (int i = 0; i < 6; ++i) {
+      static_cast<void>(reader.template readPod<int32_t>(false, "boundary"));
+    }
+
+    double rawBounds[6] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
+    for (int i = 0; i < 6; ++i) {
+      rawBounds[i] = reader.template readPod<double>(false, "box_bound");
+    }
+
+    double rawTilts[3] = { 0.0, 0.0, 0.0 };
+    if (hdr.triclinic != 0) {
+      rawTilts[0] = reader.template readPod<double>(false, "xy");
+      rawTilts[1] = reader.template readPod<double>(false, "xz");
+      rawTilts[2] = reader.template readPod<double>(false, "yz");
+    }
+
+    const int32_t rawSizeOne =
+      reader.template readPod<int32_t>(false, "size_one");
+    if (!hasMagic) {
+      // Without a magic string, the endianness has to be inferred. The time
+      // step, the number of atoms and the triclinic flag can be valid both ways
+      // (e.g. 0, or 65536 atoms), but the number of columns is never 0 and far
+      // below 2^16, such that the wrong interpretation is always the larger one
+      hdr.swapEndian = static_cast<uint32_t>(byteSwapValue(rawSizeOne)) <
+                       static_cast<uint32_t>(rawSizeOne);
+      if (hdr.swapEndian) {
+        hdr.timestep = byteSwapValue(hdr.timestep);
+        hdr.nAtoms = byteSwapValue(hdr.nAtoms);
+        hdr.triclinic = byteSwapValue(hdr.triclinic);
+      }
+    }
     if (hdr.nAtoms < 0 || (hdr.triclinic != 0 && hdr.triclinic != 1)) {
       throw std::runtime_error(
         "Invalid header metadata in binary LAMMPS dump file.");
     }
 
-    for (int i = 0; i < 6; ++i) {
-      static_cast<void>(reader.readPod<int32_t>(hdr.swapEndian, "boundary"));
-    }
+    const auto decodeDouble = [&hdr](const double v) -> double {
+      return hdr.swapEndian ? byteSwapValue(v) : v;
+    };
+    const double loX = decodeDouble(rawBounds[0]);
+    const double hiX = decodeDouble(rawBounds[1]);
+    const double loY = decodeDouble(rawBounds[2]);
+    const double hiY = decodeDouble(rawBounds[3]);
+    const double loZ = decodeDouble(rawBounds[4]);
+    const double hiZ = decodeDouble(rawBounds[5]);
 
-    const double loX = reader.readPod<double>(hdr.swapEndian, "xlo");
-    const double hiX = reader.readPod<double>(hdr.swapEndian, "xhi");
-    const double loY = reader.readPod<double>(hdr.swapEndian, "ylo");
-    const double hiY = reader.readPod<double>(hdr.swapEndian, "yhi");
-    const double loZ = reader.readPod<double>(hdr.swapEndian, "zlo");
-    const double hiZ = reader.readPod<double>(hdr.swapEndian, "zhi");
-
-    double xy = 0.0;
-    double xz = 0.0;
-    double yz = 0.0;
     if (hdr.triclinic != 0) {
-      xy = reader.readPod<double>(hdr.swapEndian, "xy");
-      xz = reader.readPod<double>(hdr.swapEndian, "xz");
-      yz = reader.readPod<double>(hdr.swapEndian, "yz");
-      const double xLo = loX - std::min({ 0.0, xy, xz, xy + xz });
-      const double xHi = hiX - std::max({ 0.0, xy, xz, xy + xz });
-      const double yLo = loY - std::min(0.0, yz);
-      const double yHi = hiY - std::max(0.0, yz);
+      const double xy = decodeDouble(rawTilts[0]);
+      const double xz = decodeDouble(rawTilts[1]);
+      const double yz = decodeDouble(rawTilts[2]);
       hdr.box =
-        pylimer_tools::entities::Box(xLo, xHi, yLo, yHi, loZ, hiZ, xy, xz, yz);
+        boxFromTriclinicBounds(loX, hiX, loY, hiY, loZ, hiZ, xy, xz, yz);
     } else {
       hdr.box = pylimer_tools::entities::Box(loX, hiX, loY, hiY, loZ, hiZ);
     }
 
-    hdr.sizeOne = reader.readPod<int32_t>(hdr.swapEndian, "size_one");
+    hdr.sizeOne = hdr.swapEndian ? byteSwapValue(rawSizeOne) : rawSizeOne;
     if (hdr.sizeOne <= 0) {
       throw std::runtime_error("Invalid size_one in binary dump header.");
     }
@@ -1220,7 +1153,7 @@ namespace {
     if (hasMagic) {
       if (revision >= 2) {
         const int32_t unitLen =
-          reader.readPod<int32_t>(hdr.swapEndian, "unit_style_len");
+          reader.template readPod<int32_t>(hdr.swapEndian, "unit_style_len");
         if (unitLen < 0 || unitLen > 1024) {
           throw std::runtime_error(
             "Invalid unit_style length in binary dump header.");
@@ -1229,13 +1162,17 @@ namespace {
           static_cast<void>(
             reader.readString(static_cast<size_t>(unitLen), "unit_style"));
         }
-        const char timeFlag = reader.readPod<char>(false, "time_flag");
-        if (timeFlag != 0) {
-          static_cast<void>(reader.readPod<double>(hdr.swapEndian, "time"));
+        const char timeFlag = reader.template readPod<char>(false, "time_flag");
+        if (timeFlag != 0 && timeFlag != 1) {
+          throw std::runtime_error("Invalid time_flag in binary dump header.");
+        }
+        if (timeFlag == 1) {
+          static_cast<void>(
+            reader.template readPod<double>(hdr.swapEndian, "time"));
         }
       }
       const int32_t colLen =
-        reader.readPod<int32_t>(hdr.swapEndian, "columns_len");
+        reader.template readPod<int32_t>(hdr.swapEndian, "columns_len");
       if (colLen < 0 || colLen > 65536) {
         throw std::runtime_error(
           "Invalid columns length in binary dump header.");
@@ -1246,12 +1183,493 @@ namespace {
       }
     }
 
-    hdr.nChunk = reader.readPod<int32_t>(hdr.swapEndian, "nchunk");
+    hdr.nChunk = reader.template readPod<int32_t>(hdr.swapEndian, "nchunk");
     if (hdr.nChunk < 0) {
       throw std::runtime_error("Invalid negative nchunk in binary dump.");
     }
 
     return hdr;
+  }
+
+  /**
+   * @brief Find the byte ranges of all frames of a binary dump file.
+   */
+  template<typename Reader>
+  void indexBinaryFrames(Reader& reader,
+                         std::vector<size_t>& frameStartOffsets,
+                         std::vector<size_t>& frameEndOffsets)
+  {
+    int64_t firstWord = 0;
+    while (true) {
+      const size_t frameStart = reader.offset;
+      if (!reader.readFirstFrameWord(firstWord)) {
+        break;
+      }
+      const BinaryFrameHeader hdr =
+        parseBinaryFrameHeaderFromReader(reader, firstWord);
+      const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
+      for (int32_t c = 0; c < hdr.nChunk; ++c) {
+        const int32_t nDoubles =
+          reader.template readPod<int32_t>(hdr.swapEndian, "chunk_size");
+        if (nDoubles < 0 || (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
+          throw std::runtime_error("Corrupt chunk size in binary LAMMPS dump.");
+        }
+        reader.skipBytes(static_cast<size_t>(nDoubles) * sizeof(double));
+      }
+      frameStartOffsets.push_back(frameStart);
+      frameEndOffsets.push_back(reader.offset);
+    }
+  }
+
+  template<typename Reader>
+  DumpFrameSoA readBinaryFrameSoAImpl(
+    Reader& reader,
+    const std::vector<std::string>& userBinaryColumnNames,
+    const ReadableDumpFileSections sectionsToRead,
+    int32_t* const outTriclinic = nullptr,
+    std::vector<std::string>* const outColNames = nullptr)
+  {
+    DumpFrameSoA result;
+    int64_t firstWord = 0;
+    if (!reader.readFirstFrameWord(firstWord)) {
+      throw std::runtime_error(
+        "Unexpected end of binary dump file while reading timestep/magic.");
+    }
+    const BinaryFrameHeader hdr =
+      parseBinaryFrameHeaderFromReader(reader, firstWord);
+    if (outTriclinic != nullptr) {
+      *outTriclinic = hdr.triclinic;
+    }
+
+    const bool readTimestep =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
+    const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
+    const bool readAtom =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
+    const bool needAtom = needsAtomSection(sectionsToRead);
+
+    if (readTimestep) {
+      result.timestep = hdr.timestep;
+      result.hasTimestep = true;
+    }
+    if (readBox) {
+      result.box = hdr.box;
+      result.hasBox = true;
+    }
+
+    if (!needAtom) {
+      return result;
+    }
+
+    const std::vector<std::string> colNames = resolveBinaryColumnNames(
+      hdr.sizeOne, hdr.columnsStr, userBinaryColumnNames);
+    if (static_cast<int>(colNames.size()) != hdr.sizeOne) {
+      throw std::runtime_error("Binary dump column count mismatch: expected " +
+                               std::to_string(hdr.sizeOne) + " columns, got " +
+                               std::to_string(colNames.size()) + ".");
+    }
+    if (outColNames != nullptr) {
+      *outColNames = colNames;
+    }
+
+    std::vector<std::string_view> colViews;
+    colViews.reserve(colNames.size());
+    for (const std::string& name : colNames) {
+      colViews.push_back(name);
+    }
+
+    const size_t nAtomsSz = static_cast<size_t>(hdr.nAtoms);
+    AtomColumnPlan plan = buildAtomColumnPlan(colViews,
+                                              sectionsToRead,
+                                              false,
+                                              std::string_view(),
+                                              &hdr.box,
+                                              nAtomsSz,
+                                              result.extraProps);
+    copyColumnInfo(plan, result);
+    resizeAtomRows(plan, nAtomsSz, readAtom, result);
+
+    size_t atomCursorIdx = 0;
+    const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
+    for (int32_t c = 0; c < hdr.nChunk; ++c) {
+      const int32_t nDoubles =
+        reader.template readPod<int32_t>(hdr.swapEndian, "chunk_size");
+      if (nDoubles < 0 || (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
+        throw std::runtime_error("Corrupt chunk size in binary LAMMPS dump.");
+      }
+      const size_t chunkByteSize =
+        static_cast<size_t>(nDoubles) * sizeof(double);
+      const size_t chunkAtoms = static_cast<size_t>(nDoubles) / sizeOneSz;
+      if (atomCursorIdx + chunkAtoms > nAtomsSz) {
+        throw std::runtime_error(
+          "Binary dump atom chunks exceed declared natoms.");
+      }
+      const char* chunkCur = reader.readChunkBytes(chunkByteSize);
+
+      for (size_t a = 0; a < chunkAtoms; ++a) {
+        const size_t rowIdx = atomCursorIdx + a;
+        pylimer_tools::entities::AtomId id = 0;
+        int32_t type = 1;
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+        int32_t nx = 0;
+        int32_t ny = 0;
+        int32_t nz = 0;
+
+        for (size_t f = 0; f < sizeOneSz; ++f) {
+          double val = 0.0;
+          std::memcpy(&val, chunkCur, sizeof(double));
+          chunkCur += sizeof(double);
+          if (hdr.swapEndian) {
+            val = byteSwapValue(val);
+          }
+          const DumpAtomColumn& col = plan.columns[f];
+          switch (col.field) {
+            case DumpAtomField::ID:
+              id =
+                static_cast<pylimer_tools::entities::AtomId>(std::llround(val));
+              break;
+            case DumpAtomField::TYPE:
+              type = static_cast<int32_t>(std::llround(val));
+              break;
+            case DumpAtomField::X:
+            case DumpAtomField::XU:
+            case DumpAtomField::XS:
+            case DumpAtomField::XSU:
+              x = val;
+              break;
+            case DumpAtomField::Y:
+            case DumpAtomField::YU:
+            case DumpAtomField::YS:
+            case DumpAtomField::YSU:
+              y = val;
+              break;
+            case DumpAtomField::Z:
+            case DumpAtomField::ZU:
+            case DumpAtomField::ZS:
+            case DumpAtomField::ZSU:
+              z = val;
+              break;
+            case DumpAtomField::IX:
+              nx = static_cast<int32_t>(std::llround(val));
+              break;
+            case DumpAtomField::IY:
+              ny = static_cast<int32_t>(std::llround(val));
+              break;
+            case DumpAtomField::IZ:
+              nz = static_cast<int32_t>(std::llround(val));
+              break;
+            case DumpAtomField::EXTRA:
+            default:
+              break;
+          }
+          if (col.extraVec != nullptr) {
+            (*col.extraVec)[rowIdx] = val;
+          }
+        }
+
+        if (readAtom) {
+          storeSoAAtomValues(
+            plan, rowIdx, id, type, x, y, z, nx, ny, nz, result);
+        }
+      }
+      atomCursorIdx += chunkAtoms;
+    }
+
+    if (atomCursorIdx != nAtomsSz) {
+      throw std::runtime_error("Binary dump atom count mismatch: expected " +
+                               std::to_string(nAtomsSz) + ", read " +
+                               std::to_string(atomCursorIdx) + ".");
+    }
+
+    result.hasAtoms = true;
+    return result;
+  }
+
+  struct MappedTextLineSource
+  {
+    const char* cursor = nullptr;
+    const char* end = nullptr;
+
+    MappedTextLineSource(const char* const start, const char* const stop)
+      : cursor(start)
+      , end(stop)
+    {
+    }
+
+    bool nextRawLine(std::string_view& out)
+    {
+      return pylimer_tools::utils::nextLineView(this->cursor, this->end, out);
+    }
+
+    bool nextNonEmptyLine(std::string_view& out)
+    {
+      return nextNonEmptyDumpDataLineView(this->cursor, this->end, out);
+    }
+
+    void pushBackLine(const std::string_view line)
+    {
+      this->cursor = line.data();
+    }
+
+    void parseCountedAtoms(const AtomColumnPlan& plan,
+                           const size_t nAtomsSz,
+                           const bool readAtom,
+                           DumpFrameSoA& result)
+    {
+#ifdef OPENMP_FOUND
+      const int maxThreads = omp_in_parallel() ? 1 : omp_get_max_threads();
+      if (nAtomsSz >= PARALLEL_DUMP_ATOM_THRESHOLD && maxThreads > 1) {
+        const char* atomsStart = nullptr;
+        const char* scan = this->cursor;
+        std::string_view cleanedAtomLine;
+        for (size_t i = 0; i < nAtomsSz; ++i) {
+          RUNTIME_EXP_IFN(
+            nextNonEmptyDumpDataLineView(scan, this->end, cleanedAtomLine),
+            "File ended before all atoms could be read");
+          if (i == 0) {
+            atomsStart = cleanedAtomLine.data();
+          }
+        }
+        const char* const atomsEnd = scan;
+        this->cursor = atomsEnd;
+
+        parseLinesInParallelChunks(atomsStart,
+                                   atomsEnd,
+                                   maxThreads,
+                                   nextNonEmptyDumpDataLineView,
+                                   [&](const size_t idx,
+                                       const std::string_view row,
+                                       std::string& err) -> bool {
+                                     return parseTextAtomRowAt(
+                                       plan, row, idx, readAtom, result, err);
+                                   });
+        return;
+      }
+#endif
+      std::string_view cleanedAtomLine;
+      std::string errMsg;
+      for (size_t i = 0; i < nAtomsSz; ++i) {
+        RUNTIME_EXP_IFN(nextNonEmptyDumpDataLineView(
+                          this->cursor, this->end, cleanedAtomLine),
+                        "File ended before all atoms could be read");
+        if (!parseTextAtomRowAt(
+              plan, cleanedAtomLine, i, readAtom, result, errMsg)) {
+          throw std::runtime_error(errMsg);
+        }
+      }
+    }
+  };
+
+  struct StreamTextLineSource
+  {
+    ChunkedLineReader& reader;
+
+    explicit StreamTextLineSource(ChunkedLineReader& r)
+      : reader(r)
+    {
+    }
+
+    bool nextRawLine(std::string_view& out)
+    {
+      return this->reader.nextRawLine(out);
+    }
+
+    bool nextNonEmptyLine(std::string_view& out)
+    {
+      return nextNonEmptyDumpLine(this->reader, out);
+    }
+
+    void pushBackLine(const std::string_view line)
+    {
+      this->reader.pushBackLine(line);
+    }
+
+    void parseCountedAtoms(const AtomColumnPlan& plan,
+                           const size_t nAtomsSz,
+                           const bool readAtom,
+                           DumpFrameSoA& result)
+    {
+      const size_t rowsRead = this->reader.parseRows(
+        nAtomsSz,
+        PARALLEL_DUMP_ATOM_THRESHOLD,
+        nextNonEmptyDumpDataLineView,
+        [&](const size_t idx,
+            const std::string_view row,
+            std::string& err) -> bool {
+          return parseTextAtomRowAt(plan, row, idx, readAtom, result, err);
+        });
+      RUNTIME_EXP_IFN(rowsRead == nAtomsSz,
+                      "File ended before all atoms could be read");
+    }
+  };
+
+  template<typename LineSource>
+  DumpFrameSoA readTextFrameSoAImpl(
+    LineSource& source,
+    const ReadableDumpFileSections sectionsToRead,
+    const std::optional<pylimer_tools::entities::Box>& fallbackBox)
+  {
+    DumpFrameSoA result;
+
+    const bool readTimestep =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
+    const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
+    const bool readAtom =
+      hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
+    const bool needAtom = needsAtomSection(sectionsToRead);
+
+    int64_t numAtoms = 0;
+    bool hasNumAtoms = false;
+    std::optional<pylimer_tools::entities::Box> currentFrameBox;
+    std::string_view rawLine;
+
+    while (source.nextRawLine(rawLine)) {
+      const std::string_view trimmedHeader = trimDumpKeyView(rawLine);
+      if (trimmedHeader.empty()) {
+        continue;
+      }
+
+      if (trimmedHeader.starts_with("ITEM: TIMESTEP") && readTimestep) {
+        std::string_view cleanedLine;
+        RUNTIME_EXP_IFN(source.nextNonEmptyLine(cleanedLine),
+                        "File ended before reading an indicated time-step.");
+        const std::string_view rawForErr = cleanedLine;
+        int64_t timestep = 0;
+        RUNTIME_EXP_IFN(
+          pylimer_tools::utils::parseNumericToken(cleanedLine, timestep) &&
+            !pylimer_tools::utils::hasRemainingTokens(cleanedLine),
+          "Could not parse timestep from line '" + std::string(rawForErr) +
+            "'.");
+        result.timestep = timestep;
+        result.hasTimestep = true;
+        if (!readBox && !needAtom) {
+          break;
+        }
+      } else if (trimmedHeader.starts_with("ITEM: BOX BOUNDS") &&
+                 (readBox || readAtom)) {
+        const std::string_view boxHeaderRest =
+          pylimer_tools::utils::trimWhitespaceView(
+            trimmedHeader.substr(std::string_view("ITEM: BOX BOUNDS").size()));
+        const std::vector<std::string_view> boxTokens =
+          pylimer_tools::utils::splitWhitespaceView(boxHeaderRest);
+        const bool isTriclinic = boxTokens.size() >= 3 &&
+                                 boxTokens[0] == "xy" && boxTokens[1] == "xz" &&
+                                 boxTokens[2] == "yz";
+
+        double loX = 0.0, hiX = 0.0, xy = 0.0;
+        double loY = 0.0, hiY = 0.0, xz = 0.0;
+        double loZ = 0.0, hiZ = 0.0, yz = 0.0;
+        std::string_view cleanedBoundsLine;
+
+        RUNTIME_EXP_IFN(source.nextNonEmptyLine(cleanedBoundsLine),
+                        "File ended before box could be read");
+        RUNTIME_EXP_IFN(
+          parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loX, hiX, xy),
+          "Could not read the expected two box coords");
+        RUNTIME_EXP_IFN(
+          source.nextNonEmptyLine(cleanedBoundsLine),
+          "File ended before reading box bounds of all three coordinates");
+        RUNTIME_EXP_IFN(
+          parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loY, hiY, xz),
+          "Could not read the expected two box coords");
+        RUNTIME_EXP_IFN(
+          source.nextNonEmptyLine(cleanedBoundsLine),
+          "File ended before reading box bounds of all three coordinates");
+        RUNTIME_EXP_IFN(
+          parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loZ, hiZ, yz),
+          "Could not read the expected two box coords");
+
+        const pylimer_tools::entities::Box frameBox =
+          isTriclinic
+            ? boxFromTriclinicBounds(loX, hiX, loY, hiY, loZ, hiZ, xy, xz, yz)
+            : pylimer_tools::entities::Box(loX, hiX, loY, hiY, loZ, hiZ);
+        currentFrameBox = frameBox;
+        if (readBox) {
+          result.box = frameBox;
+          result.hasBox = true;
+        }
+        if (!needAtom && (!readTimestep || result.hasTimestep)) {
+          break;
+        }
+      } else if (trimmedHeader.starts_with("ITEM: NUMBER OF ATOMS") &&
+                 needAtom) {
+        std::string_view cleanedLine;
+        RUNTIME_EXP_IFN(source.nextNonEmptyLine(cleanedLine),
+                        "File ended before num atoms could be read");
+        const std::string_view rawForErr = cleanedLine;
+        RUNTIME_EXP_IFN(
+          pylimer_tools::utils::parseNumericToken(cleanedLine, numAtoms) &&
+            !pylimer_tools::utils::hasRemainingTokens(cleanedLine) &&
+            numAtoms >= 0,
+          "Could not parse valid number of atoms from line '" +
+            std::string(rawForErr) + "'.");
+        hasNumAtoms = true;
+      } else if (trimmedHeader.starts_with("ITEM: ATOMS") && needAtom) {
+        constexpr std::string_view atomsPrefix = "ITEM: ATOMS";
+        const std::string trimmedFormatStr(
+          pylimer_tools::utils::trimWhitespaceView(
+            trimmedHeader.substr(atomsPrefix.size())));
+        const std::string_view trimmedFormat = trimmedFormatStr;
+
+        const pylimer_tools::entities::Box* const activeBox =
+          currentFrameBox.has_value()
+            ? &(*currentFrameBox)
+            : (fallbackBox.has_value() ? &(*fallbackBox) : nullptr);
+
+        const std::vector<std::string_view> colViews =
+          (trimmedFormat == "id type x y z ix iy iz" &&
+           !hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM))
+            ? std::vector<std::string_view>{}
+            : pylimer_tools::utils::splitWhitespaceView(trimmedFormat);
+
+        const size_t nAtomsSz =
+          hasNumAtoms ? static_cast<size_t>(numAtoms) : size_t{ 0 };
+
+        AtomColumnPlan plan = buildAtomColumnPlan(colViews,
+                                                  sectionsToRead,
+                                                  true,
+                                                  trimmedFormat,
+                                                  activeBox,
+                                                  nAtomsSz,
+                                                  result.extraProps);
+        copyColumnInfo(plan, result);
+
+        if (hasNumAtoms) {
+          resizeAtomRows(plan, nAtomsSz, readAtom, result);
+          source.parseCountedAtoms(plan, nAtomsSz, readAtom, result);
+        } else {
+          parseUncountedAtomRows(
+            plan,
+            readAtom,
+            result,
+            [&](std::string_view& line) -> bool {
+              return source.nextRawLine(line);
+            },
+            [&](const std::string_view line) { source.pushBackLine(line); });
+        }
+
+        result.hasAtoms = true;
+        if ((!readTimestep || result.hasTimestep) &&
+            (!readBox || result.hasBox)) {
+          break;
+        }
+      }
+    }
+
+    RUNTIME_EXP_IFN(!readTimestep || result.hasTimestep,
+                    "Dump frame is missing ITEM: TIMESTEP section.");
+    if (readBox && !result.hasBox) {
+      RUNTIME_EXP_IFN(fallbackBox.has_value(),
+                      "Dump frame is missing ITEM: BOX BOUNDS section.");
+      result.box = *fallbackBox;
+      result.hasBox = true;
+    }
+    RUNTIME_EXP_IFN(!needAtom || result.hasAtoms,
+                    "Dump frame is missing ITEM: ATOMS section.");
+
+    return result;
   }
 } // namespace
 
@@ -1422,22 +1840,18 @@ DumpFileParser::readNGroups(const size_t start, const int N)
           &triclinic,
           &colNames);
       } else {
-        const char* cursor =
-          this->mappedFile->data() + this->frameStartOffsets[frameIdx];
-        const char* const frameEnd =
-          this->mappedFile->data() + this->frameEndOffsets[frameIdx];
-        const BinaryFrameHeader hdr = parseBinaryFrameHeader(cursor, frameEnd);
-        triclinic = hdr.triclinic;
-        colNames = resolveBinaryColumnNames(
-          hdr.sizeOne, hdr.columnsStr, this->binaryColumnNames);
-
-        soa = this->readBinaryFrameSoAByByteRange(
-          this->frameStartOffsets[frameIdx],
-          this->frameEndOffsets[frameIdx],
-          ReadableDumpFileSections::TIMESTEP | ReadableDumpFileSections::BOX |
-            ReadableDumpFileSections::ATOM |
-            ReadableDumpFileSections::EXTRA_ATOM,
-          std::nullopt);
+        MappedBinaryReader reader(
+          this->mappedFile->data() + this->frameStartOffsets[frameIdx],
+          this->mappedFile->data() + this->frameEndOffsets[frameIdx],
+          this->frameStartOffsets[frameIdx]);
+        soa = readBinaryFrameSoAImpl(reader,
+                                     this->binaryColumnNames,
+                                     ReadableDumpFileSections::TIMESTEP |
+                                       ReadableDumpFileSections::BOX |
+                                       ReadableDumpFileSections::ATOM |
+                                       ReadableDumpFileSections::EXTRA_ATOM,
+                                     &triclinic,
+                                     &colNames);
       }
 
       data_item_t dataItem;
@@ -1452,25 +1866,37 @@ DumpFileParser::readNGroups(const size_t start, const int N)
       dataItem["NUMBER OF ATOMS"].emplace_back(std::to_string(soa.ids.size()),
                                                1);
 
-      this->mergeHeaderColumns("BOX BOUNDS", {});
-      frameCols.insert_or_assign("BOX BOUNDS", std::vector<std::string>{});
       if (triclinic != 0) {
+        const std::vector<std::string> boxCols = { "xy", "xz", "yz" };
+        this->mergeHeaderColumns("BOX BOUNDS", boxCols);
+        frameCols.insert_or_assign("BOX BOUNDS", boxCols);
+        const double xy = soa.box.getTiltXY();
+        const double xz = soa.box.getTiltXZ();
+        const double yz = soa.box.getTiltYZ();
+        const double xLoBound =
+          soa.box.getLowX() + std::min({ 0.0, xy, xz, xy + xz });
+        const double xHiBound =
+          soa.box.getHighX() + std::max({ 0.0, xy, xz, xy + xz });
+        const double yLoBound = soa.box.getLowY() + std::min(0.0, yz);
+        const double yHiBound = soa.box.getHighY() + std::max(0.0, yz);
         dataItem["BOX BOUNDS"].emplace_back(
-          formatDoubleForTokenizer(soa.box.getLowX()) + " " +
-            formatDoubleForTokenizer(soa.box.getHighX()) + " " +
-            formatDoubleForTokenizer(soa.box.getTiltXY()),
+          formatDoubleForTokenizer(xLoBound) + " " +
+            formatDoubleForTokenizer(xHiBound) + " " +
+            formatDoubleForTokenizer(xy),
           3);
         dataItem["BOX BOUNDS"].emplace_back(
-          formatDoubleForTokenizer(soa.box.getLowY()) + " " +
-            formatDoubleForTokenizer(soa.box.getHighY()) + " " +
-            formatDoubleForTokenizer(soa.box.getTiltXZ()),
+          formatDoubleForTokenizer(yLoBound) + " " +
+            formatDoubleForTokenizer(yHiBound) + " " +
+            formatDoubleForTokenizer(xz),
           3);
         dataItem["BOX BOUNDS"].emplace_back(
           formatDoubleForTokenizer(soa.box.getLowZ()) + " " +
             formatDoubleForTokenizer(soa.box.getHighZ()) + " " +
-            formatDoubleForTokenizer(soa.box.getTiltYZ()),
+            formatDoubleForTokenizer(yz),
           3);
       } else {
+        this->mergeHeaderColumns("BOX BOUNDS", {});
+        frameCols.insert_or_assign("BOX BOUNDS", std::vector<std::string>{});
         dataItem["BOX BOUNDS"].emplace_back(
           formatDoubleForTokenizer(soa.box.getLowX()) + " " +
             formatDoubleForTokenizer(soa.box.getHighX()),
@@ -1612,7 +2038,7 @@ DumpFileParser::readNGroups(const size_t start, const int N)
   }
 }
 
-std::vector<long int>
+std::vector<int64_t>
 DumpFileParser::readTimeSteps()
 {
   return this->readDumpFileSections(ReadableDumpFileSections::TIMESTEP)
@@ -1685,148 +2111,11 @@ DumpFileParser::readBinaryFrameSoAByByteRange(
   const ReadableDumpFileSections sectionsToRead,
   const std::optional<pylimer_tools::entities::Box>& /* fallbackBox */) const
 {
-  DumpFrameSoA result;
-  const char* cursor = this->mappedFile->data() + startOffset;
-  const char* const end = this->mappedFile->data() + endOffset;
-
-  const BinaryFrameHeader hdr = parseBinaryFrameHeader(cursor, end);
-  const bool readTimestep =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
-  const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
-  const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool needAtomSection = needsAtomSection(sectionsToRead);
-
-  if (readTimestep) {
-    result.timestep = hdr.timestep;
-    result.hasTimestep = true;
-  }
-  if (readBox) {
-    result.box = hdr.box;
-    result.hasBox = true;
-  }
-
-  if (!needAtomSection) {
-    return result;
-  }
-
-  const std::vector<std::string> colNames = resolveBinaryColumnNames(
-    hdr.sizeOne, hdr.columnsStr, this->binaryColumnNames);
-  if (static_cast<int>(colNames.size()) != hdr.sizeOne) {
-    throw std::runtime_error("Binary dump column count mismatch: expected " +
-                             std::to_string(hdr.sizeOne) + " columns, got " +
-                             std::to_string(colNames.size()) + ".");
-  }
-
-  std::vector<std::string_view> colViews;
-  colViews.reserve(colNames.size());
-  for (const std::string& name : colNames) {
-    colViews.push_back(name);
-  }
-
-  const size_t nAtomsSz = static_cast<size_t>(hdr.nAtoms);
-  AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                            sectionsToRead,
-                                            false,
-                                            std::string_view(),
-                                            &hdr.box,
-                                            nAtomsSz,
-                                            result.extraProps);
-  copyColumnInfo(plan, result);
-
-  resizeAtomRows(plan, nAtomsSz, readAtom, result);
-
-  size_t atomCursorIdx = 0;
-  const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
-  for (int32_t c = 0; c < hdr.nChunk; ++c) {
-    const int32_t nDoubles =
-      readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "chunk_size");
-    if (nDoubles < 0 || (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
-      throw std::runtime_error("Corrupt chunk size in binary LAMMPS dump.");
-    }
-    const size_t chunkByteSize = static_cast<size_t>(nDoubles) * sizeof(double);
-    if (static_cast<size_t>(end - cursor) < chunkByteSize) {
-      throw std::runtime_error("Unexpected EOF inside binary dump atom chunk.");
-    }
-    const size_t chunkAtoms = static_cast<size_t>(nDoubles) / sizeOneSz;
-    if (atomCursorIdx + chunkAtoms > nAtomsSz) {
-      throw std::runtime_error(
-        "Binary dump atom chunks exceed declared natoms.");
-    }
-
-    for (size_t a = 0; a < chunkAtoms; ++a) {
-      const size_t rowIdx = atomCursorIdx + a;
-      pylimer_tools::entities::AtomId id = 0;
-      int32_t type = 1;
-      double x = 0.0;
-      double y = 0.0;
-      double z = 0.0;
-      int32_t nx = 0;
-      int32_t ny = 0;
-      int32_t nz = 0;
-
-      for (size_t f = 0; f < sizeOneSz; ++f) {
-        const double val =
-          readBinaryPod<double>(cursor, end, hdr.swapEndian, "atom_field");
-        const DumpAtomColumn& col = plan.columns[f];
-        switch (col.field) {
-          case DumpAtomField::ID:
-            id =
-              static_cast<pylimer_tools::entities::AtomId>(std::llround(val));
-            break;
-          case DumpAtomField::TYPE:
-            type = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::X:
-          case DumpAtomField::XU:
-          case DumpAtomField::XS:
-          case DumpAtomField::XSU:
-            x = val;
-            break;
-          case DumpAtomField::Y:
-          case DumpAtomField::YU:
-          case DumpAtomField::YS:
-          case DumpAtomField::YSU:
-            y = val;
-            break;
-          case DumpAtomField::Z:
-          case DumpAtomField::ZU:
-          case DumpAtomField::ZS:
-          case DumpAtomField::ZSU:
-            z = val;
-            break;
-          case DumpAtomField::IX:
-            nx = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::IY:
-            ny = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::IZ:
-            nz = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::EXTRA:
-          default:
-            break;
-        }
-        if (col.extraVec != nullptr) {
-          (*col.extraVec)[rowIdx] = val;
-        }
-      }
-
-      if (readAtom) {
-        storeSoAAtomValues(plan, rowIdx, id, type, x, y, z, nx, ny, nz, result);
-      }
-    }
-    atomCursorIdx += chunkAtoms;
-  }
-
-  if (atomCursorIdx != nAtomsSz) {
-    throw std::runtime_error("Binary dump atom count mismatch: expected " +
-                             std::to_string(nAtomsSz) + ", read " +
-                             std::to_string(atomCursorIdx) + ".");
-  }
-
-  result.hasAtoms = true;
-  return result;
+  MappedBinaryReader reader(this->mappedFile->data() + startOffset,
+                            this->mappedFile->data() + endOffset,
+                            startOffset);
+  return readBinaryFrameSoAImpl(
+    reader, this->binaryColumnNames, sectionsToRead);
 }
 
 DumpFrameSoA
@@ -1836,217 +2125,9 @@ DumpFileParser::readTextFrameSoAByByteRange(
   const ReadableDumpFileSections sectionsToRead,
   const std::optional<pylimer_tools::entities::Box>& fallbackBox) const
 {
-  DumpFrameSoA result;
-
-  const bool readTimestep =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
-  const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
-  const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool needAtomSection = needsAtomSection(sectionsToRead);
-
-  const char* cursor = this->mappedFile->data() + startOffset;
-  const char* const end = this->mappedFile->data() + endOffset;
-
-  int numAtoms = 0;
-  bool hasNumAtoms = false;
-  std::optional<pylimer_tools::entities::Box> currentFrameBox;
-  std::string_view rawLine;
-
-  while (pylimer_tools::utils::nextLineView(cursor, end, rawLine)) {
-    const std::string_view trimmedHeader = trimDumpKeyView(rawLine);
-    if (trimmedHeader.empty()) {
-      continue;
-    }
-
-    if (trimmedHeader.starts_with("ITEM: TIMESTEP") && readTimestep) {
-      std::string_view cleanedLine;
-      RUNTIME_EXP_IFN(nextNonEmptyDumpDataLineView(cursor, end, cleanedLine),
-                      "File ended before reading an indicated time-step.");
-      const std::string_view rawForErr = cleanedLine;
-      long int timestep = 0;
-      RUNTIME_EXP_IFN(
-        pylimer_tools::utils::parseNumericToken(cleanedLine, timestep) &&
-          !pylimer_tools::utils::hasRemainingTokens(cleanedLine),
-        "Could not parse timestep from line '" + std::string(rawForErr) + "'.");
-      result.timestep = timestep;
-      result.hasTimestep = true;
-      if (!readBox && !needAtomSection) {
-        break;
-      }
-    } else if (trimmedHeader.starts_with("ITEM: BOX BOUNDS") &&
-               (readBox || readAtom)) {
-      const std::string_view boxHeaderRest =
-        pylimer_tools::utils::trimWhitespaceView(
-          trimmedHeader.substr(std::string_view("ITEM: BOX BOUNDS").size()));
-      const std::vector<std::string_view> boxTokens =
-        pylimer_tools::utils::splitWhitespaceView(boxHeaderRest);
-      const bool isTriclinic = boxTokens.size() >= 3 && boxTokens[0] == "xy" &&
-                               boxTokens[1] == "xz" && boxTokens[2] == "yz";
-
-      double loX = 0.0, hiX = 0.0, xy = 0.0;
-      double loY = 0.0, hiY = 0.0, xz = 0.0;
-      double loZ = 0.0, hiZ = 0.0, yz = 0.0;
-      std::string_view cleanedBoundsLine;
-
-      RUNTIME_EXP_IFN(
-        nextNonEmptyDumpDataLineView(cursor, end, cleanedBoundsLine),
-        "File ended before box could be read");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loX, hiX, xy),
-        "Could not read the expected two box coords");
-      RUNTIME_EXP_IFN(
-        nextNonEmptyDumpDataLineView(cursor, end, cleanedBoundsLine),
-        "File ended before reading box bounds of all three coordinates");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loY, hiY, xz),
-        "Could not read the expected two box coords");
-      RUNTIME_EXP_IFN(
-        nextNonEmptyDumpDataLineView(cursor, end, cleanedBoundsLine),
-        "File ended before reading box bounds of all three coordinates");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loZ, hiZ, yz),
-        "Could not read the expected two box coords");
-
-      double xLo = loX;
-      double xHi = hiX;
-      double yLo = loY;
-      double yHi = hiY;
-      if (isTriclinic) {
-        xLo = loX - std::min({ 0.0, xy, xz, xy + xz });
-        xHi = hiX - std::max({ 0.0, xy, xz, xy + xz });
-        yLo = loY - std::min(0.0, yz);
-        yHi = hiY - std::max(0.0, yz);
-      }
-
-      const pylimer_tools::entities::Box frameBox =
-        isTriclinic
-          ? pylimer_tools::entities::Box(
-              xLo, xHi, yLo, yHi, loZ, hiZ, xy, xz, yz)
-          : pylimer_tools::entities::Box(xLo, xHi, yLo, yHi, loZ, hiZ);
-      currentFrameBox = frameBox;
-      if (readBox) {
-        result.box = frameBox;
-        result.hasBox = true;
-      }
-      if (!needAtomSection && (!readTimestep || result.hasTimestep)) {
-        break;
-      }
-    } else if (trimmedHeader.starts_with("ITEM: NUMBER OF ATOMS") &&
-               needAtomSection) {
-      std::string_view cleanedLine;
-      RUNTIME_EXP_IFN(nextNonEmptyDumpDataLineView(cursor, end, cleanedLine),
-                      "File ended before num atoms could be read");
-      const std::string_view rawForErr = cleanedLine;
-      RUNTIME_EXP_IFN(
-        pylimer_tools::utils::parseNumericToken(cleanedLine, numAtoms) &&
-          !pylimer_tools::utils::hasRemainingTokens(cleanedLine) &&
-          numAtoms >= 0,
-        "Could not parse valid number of atoms from line '" +
-          std::string(rawForErr) + "'.");
-      hasNumAtoms = true;
-    } else if (trimmedHeader.starts_with("ITEM: ATOMS") && needAtomSection) {
-      constexpr std::string_view atomsPrefix = "ITEM: ATOMS";
-      const std::string_view trimmedFormat =
-        pylimer_tools::utils::trimWhitespaceView(
-          trimmedHeader.substr(atomsPrefix.size()));
-
-      const pylimer_tools::entities::Box* const activeBox =
-        currentFrameBox.has_value()
-          ? &(*currentFrameBox)
-          : (fallbackBox.has_value() ? &(*fallbackBox) : nullptr);
-
-      const std::vector<std::string_view> colViews =
-        (trimmedFormat == "id type x y z ix iy iz" &&
-         !hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM))
-          ? std::vector<std::string_view>{}
-          : pylimer_tools::utils::splitWhitespaceView(trimmedFormat);
-
-      const size_t nAtomsSz =
-        hasNumAtoms ? static_cast<size_t>(numAtoms) : size_t{ 0 };
-
-      AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                                sectionsToRead,
-                                                true,
-                                                trimmedFormat,
-                                                activeBox,
-                                                nAtomsSz,
-                                                result.extraProps);
-      copyColumnInfo(plan, result);
-
-      if (hasNumAtoms) {
-        resizeAtomRows(plan, nAtomsSz, readAtom, result);
-
-#ifdef OPENMP_FOUND
-        const int maxThreads = omp_in_parallel() ? 1 : omp_get_max_threads();
-        if (nAtomsSz >= PARALLEL_DUMP_ATOM_THRESHOLD && maxThreads > 1) {
-          const char* atomsStart = nullptr;
-          const char* scan = cursor;
-          std::string_view cleanedAtomLine;
-          for (size_t i = 0; i < nAtomsSz; ++i) {
-            RUNTIME_EXP_IFN(
-              nextNonEmptyDumpDataLineView(scan, end, cleanedAtomLine),
-              "File ended before all atoms could be read");
-            if (i == 0) {
-              atomsStart = cleanedAtomLine.data();
-            }
-          }
-          const char* const atomsEnd = scan;
-          cursor = atomsEnd;
-
-          parseLinesInParallelChunks(atomsStart,
-                                     atomsEnd,
-                                     maxThreads,
-                                     nextNonEmptyDumpDataLineView,
-                                     [&](const size_t idx,
-                                         const std::string_view row,
-                                         std::string& err) -> bool {
-                                       return parseTextAtomRowAt(
-                                         plan, row, idx, readAtom, result, err);
-                                     });
-
-          result.hasAtoms = true;
-          break;
-        }
-#endif
-
-        std::string_view cleanedAtomLine;
-        std::string errMsg;
-        for (size_t i = 0; i < nAtomsSz; ++i) {
-          RUNTIME_EXP_IFN(
-            nextNonEmptyDumpDataLineView(cursor, end, cleanedAtomLine),
-            "File ended before all atoms could be read");
-          if (!parseTextAtomRowAt(
-                plan, cleanedAtomLine, i, readAtom, result, errMsg)) {
-            throw std::runtime_error(errMsg);
-          }
-        }
-      } else {
-        parseUncountedAtomRows(
-          plan,
-          readAtom,
-          result,
-          [&](std::string_view& line) -> bool {
-            return pylimer_tools::utils::nextLineView(cursor, end, line);
-          },
-          [&](const std::string_view line) { cursor = line.data(); });
-      }
-
-      result.hasAtoms = true;
-    }
-  }
-
-  RUNTIME_EXP_IFN(!readTimestep || result.hasTimestep,
-                  "Dump frame is missing ITEM: TIMESTEP section.");
-  if (readBox && !result.hasBox) {
-    RUNTIME_EXP_IFN(fallbackBox.has_value(),
-                    "Dump frame is missing ITEM: BOX BOUNDS section.");
-    result.box = *fallbackBox;
-    result.hasBox = true;
-  }
-  RUNTIME_EXP_IFN(!needAtomSection || result.hasAtoms,
-                  "Dump frame is missing ITEM: ATOMS section.");
-
-  return result;
+  MappedTextLineSource source(this->mappedFile->data() + startOffset,
+                              this->mappedFile->data() + endOffset);
+  return readTextFrameSoAImpl(source, sectionsToRead, fallbackBox);
 }
 
 DumpFrameSoA
@@ -2058,172 +2139,13 @@ DumpFileParser::readBinaryFrameSoAFromStream(
   int32_t* const outTriclinic,
   std::vector<std::string>* const outColNames) const
 {
-  DumpFrameSoA result;
   CompressedStreamState& state = *this->compressedStream;
   std::lock_guard<std::mutex> lock(state.mutex);
   state.seekTo(startOffset);
 
-  StreamBinaryReader reader(state.stream, nullptr, 0, startOffset);
-  int64_t firstWord = 0;
-  if (!reader.readFirstFrameWord(firstWord)) {
-    throw std::runtime_error(
-      "Unexpected end of binary dump file while reading timestep/magic.");
-  }
-  const BinaryFrameHeader hdr =
-    parseBinaryFrameHeaderFromReader(reader, firstWord);
-  if (outTriclinic != nullptr) {
-    *outTriclinic = hdr.triclinic;
-  }
-
-  const bool readTimestep =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
-  const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
-  const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool needAtomSection = needsAtomSection(sectionsToRead);
-
-  if (readTimestep) {
-    result.timestep = hdr.timestep;
-    result.hasTimestep = true;
-  }
-  if (readBox) {
-    result.box = hdr.box;
-    result.hasBox = true;
-  }
-
-  if (!needAtomSection) {
-    return result;
-  }
-
-  const std::vector<std::string> colNames = resolveBinaryColumnNames(
-    hdr.sizeOne, hdr.columnsStr, this->binaryColumnNames);
-  if (static_cast<int>(colNames.size()) != hdr.sizeOne) {
-    throw std::runtime_error("Binary dump column count mismatch: expected " +
-                             std::to_string(hdr.sizeOne) + " columns, got " +
-                             std::to_string(colNames.size()) + ".");
-  }
-  if (outColNames != nullptr) {
-    *outColNames = colNames;
-  }
-
-  std::vector<std::string_view> colViews;
-  colViews.reserve(colNames.size());
-  for (const std::string& name : colNames) {
-    colViews.push_back(name);
-  }
-
-  const size_t nAtomsSz = static_cast<size_t>(hdr.nAtoms);
-  AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                            sectionsToRead,
-                                            false,
-                                            std::string_view(),
-                                            &hdr.box,
-                                            nAtomsSz,
-                                            result.extraProps);
-  copyColumnInfo(plan, result);
-
-  resizeAtomRows(plan, nAtomsSz, readAtom, result);
-
-  size_t atomCursorIdx = 0;
-  const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
-  for (int32_t c = 0; c < hdr.nChunk; ++c) {
-    const int32_t nDoubles =
-      reader.readPod<int32_t>(hdr.swapEndian, "chunk_size");
-    if (nDoubles < 0 || (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
-      throw std::runtime_error("Corrupt chunk size in binary LAMMPS dump.");
-    }
-    const size_t chunkByteSize = static_cast<size_t>(nDoubles) * sizeof(double);
-    if (state.binaryChunkBuf.size() < chunkByteSize) {
-      state.binaryChunkBuf.resize(chunkByteSize);
-    }
-    if (chunkByteSize > 0 &&
-        !reader.readExact(state.binaryChunkBuf.data(), chunkByteSize)) {
-      throw std::runtime_error("Unexpected EOF inside binary dump atom chunk.");
-    }
-    const size_t chunkAtoms = static_cast<size_t>(nDoubles) / sizeOneSz;
-    if (atomCursorIdx + chunkAtoms > nAtomsSz) {
-      throw std::runtime_error(
-        "Binary dump atom chunks exceed declared natoms.");
-    }
-
-    const char* chunkCur = state.binaryChunkBuf.data();
-    for (size_t a = 0; a < chunkAtoms; ++a) {
-      const size_t rowIdx = atomCursorIdx + a;
-      pylimer_tools::entities::AtomId id = 0;
-      int32_t type = 1;
-      double x = 0.0;
-      double y = 0.0;
-      double z = 0.0;
-      int32_t nx = 0;
-      int32_t ny = 0;
-      int32_t nz = 0;
-
-      for (size_t f = 0; f < sizeOneSz; ++f) {
-        double val = 0.0;
-        std::memcpy(&val, chunkCur, sizeof(double));
-        chunkCur += sizeof(double);
-        if (hdr.swapEndian) {
-          val = byteSwapValue(val);
-        }
-        const DumpAtomColumn& col = plan.columns[f];
-        switch (col.field) {
-          case DumpAtomField::ID:
-            id =
-              static_cast<pylimer_tools::entities::AtomId>(std::llround(val));
-            break;
-          case DumpAtomField::TYPE:
-            type = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::X:
-          case DumpAtomField::XU:
-          case DumpAtomField::XS:
-          case DumpAtomField::XSU:
-            x = val;
-            break;
-          case DumpAtomField::Y:
-          case DumpAtomField::YU:
-          case DumpAtomField::YS:
-          case DumpAtomField::YSU:
-            y = val;
-            break;
-          case DumpAtomField::Z:
-          case DumpAtomField::ZU:
-          case DumpAtomField::ZS:
-          case DumpAtomField::ZSU:
-            z = val;
-            break;
-          case DumpAtomField::IX:
-            nx = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::IY:
-            ny = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::IZ:
-            nz = static_cast<int32_t>(std::llround(val));
-            break;
-          case DumpAtomField::EXTRA:
-          default:
-            break;
-        }
-        if (col.extraVec != nullptr) {
-          (*col.extraVec)[rowIdx] = val;
-        }
-      }
-
-      if (readAtom) {
-        storeSoAAtomValues(plan, rowIdx, id, type, x, y, z, nx, ny, nz, result);
-      }
-    }
-    atomCursorIdx += chunkAtoms;
-  }
-
-  if (atomCursorIdx != nAtomsSz) {
-    throw std::runtime_error("Binary dump atom count mismatch: expected " +
-                             std::to_string(nAtomsSz) + ", read " +
-                             std::to_string(atomCursorIdx) + ".");
-  }
-
-  result.hasAtoms = true;
-  return result;
+  StreamBinaryReader reader(state.stream, state.binaryChunkBuf, startOffset);
+  return readBinaryFrameSoAImpl(
+    reader, this->binaryColumnNames, sectionsToRead, outTriclinic, outColNames);
 }
 
 DumpFrameSoA
@@ -2233,187 +2155,13 @@ DumpFileParser::readTextFrameSoAFromStream(
   const ReadableDumpFileSections sectionsToRead,
   const std::optional<pylimer_tools::entities::Box>& fallbackBox) const
 {
-  DumpFrameSoA result;
-
-  const bool readTimestep =
-    hasFlag(sectionsToRead, ReadableDumpFileSections::TIMESTEP);
-  const bool readBox = hasFlag(sectionsToRead, ReadableDumpFileSections::BOX);
-  const bool readAtom = hasFlag(sectionsToRead, ReadableDumpFileSections::ATOM);
-  const bool needAtomSection = needsAtomSection(sectionsToRead);
-
   CompressedStreamState& state = *this->compressedStream;
   std::lock_guard<std::mutex> lock(state.mutex);
   state.seekTo(startOffset);
   ChunkedLineReader reader(
     state.stream, state.lineBuf, endOffset - startOffset);
-
-  int numAtoms = 0;
-  bool hasNumAtoms = false;
-  std::optional<pylimer_tools::entities::Box> currentFrameBox;
-  std::string_view rawLine;
-
-  while (reader.nextRawLine(rawLine)) {
-    const std::string_view trimmedHeader = trimDumpKeyView(rawLine);
-    if (trimmedHeader.empty()) {
-      continue;
-    }
-
-    if (trimmedHeader.starts_with("ITEM: TIMESTEP") && readTimestep) {
-      std::string_view cleanedLine;
-      RUNTIME_EXP_IFN(nextNonEmptyDumpLine(reader, cleanedLine),
-                      "File ended before reading an indicated time-step.");
-      const std::string_view rawForErr = cleanedLine;
-      long int timestep = 0;
-      RUNTIME_EXP_IFN(
-        pylimer_tools::utils::parseNumericToken(cleanedLine, timestep) &&
-          !pylimer_tools::utils::hasRemainingTokens(cleanedLine),
-        "Could not parse timestep from line '" + std::string(rawForErr) + "'.");
-      result.timestep = timestep;
-      result.hasTimestep = true;
-      if (!readBox && !needAtomSection) {
-        break;
-      }
-    } else if (trimmedHeader.starts_with("ITEM: BOX BOUNDS") &&
-               (readBox || readAtom)) {
-      const std::string_view boxHeaderRest =
-        pylimer_tools::utils::trimWhitespaceView(
-          trimmedHeader.substr(std::string_view("ITEM: BOX BOUNDS").size()));
-      const std::vector<std::string_view> boxTokens =
-        pylimer_tools::utils::splitWhitespaceView(boxHeaderRest);
-      const bool isTriclinic = boxTokens.size() >= 3 && boxTokens[0] == "xy" &&
-                               boxTokens[1] == "xz" && boxTokens[2] == "yz";
-
-      double loX = 0.0, hiX = 0.0, xy = 0.0;
-      double loY = 0.0, hiY = 0.0, xz = 0.0;
-      double loZ = 0.0, hiZ = 0.0, yz = 0.0;
-      std::string_view cleanedBoundsLine;
-
-      RUNTIME_EXP_IFN(nextNonEmptyDumpLine(reader, cleanedBoundsLine),
-                      "File ended before box could be read");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loX, hiX, xy),
-        "Could not read the expected two box coords");
-      RUNTIME_EXP_IFN(
-        nextNonEmptyDumpLine(reader, cleanedBoundsLine),
-        "File ended before reading box bounds of all three coordinates");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loY, hiY, xz),
-        "Could not read the expected two box coords");
-      RUNTIME_EXP_IFN(
-        nextNonEmptyDumpLine(reader, cleanedBoundsLine),
-        "File ended before reading box bounds of all three coordinates");
-      RUNTIME_EXP_IFN(
-        parseBoxBoundsLine(cleanedBoundsLine, isTriclinic, loZ, hiZ, yz),
-        "Could not read the expected two box coords");
-
-      double xLo = loX;
-      double xHi = hiX;
-      double yLo = loY;
-      double yHi = hiY;
-      if (isTriclinic) {
-        xLo = loX - std::min({ 0.0, xy, xz, xy + xz });
-        xHi = hiX - std::max({ 0.0, xy, xz, xy + xz });
-        yLo = loY - std::min(0.0, yz);
-        yHi = hiY - std::max(0.0, yz);
-      }
-
-      const pylimer_tools::entities::Box frameBox =
-        isTriclinic
-          ? pylimer_tools::entities::Box(
-              xLo, xHi, yLo, yHi, loZ, hiZ, xy, xz, yz)
-          : pylimer_tools::entities::Box(xLo, xHi, yLo, yHi, loZ, hiZ);
-      currentFrameBox = frameBox;
-      if (readBox) {
-        result.box = frameBox;
-        result.hasBox = true;
-      }
-      if (!needAtomSection && (!readTimestep || result.hasTimestep)) {
-        break;
-      }
-    } else if (trimmedHeader.starts_with("ITEM: NUMBER OF ATOMS") &&
-               needAtomSection) {
-      std::string_view cleanedLine;
-      RUNTIME_EXP_IFN(nextNonEmptyDumpLine(reader, cleanedLine),
-                      "File ended before num atoms could be read");
-      const std::string_view rawForErr = cleanedLine;
-      RUNTIME_EXP_IFN(
-        pylimer_tools::utils::parseNumericToken(cleanedLine, numAtoms) &&
-          !pylimer_tools::utils::hasRemainingTokens(cleanedLine) &&
-          numAtoms >= 0,
-        "Could not parse valid number of atoms from line '" +
-          std::string(rawForErr) + "'.");
-      hasNumAtoms = true;
-    } else if (trimmedHeader.starts_with("ITEM: ATOMS") && needAtomSection) {
-      constexpr std::string_view atomsPrefix = "ITEM: ATOMS";
-      const std::string trimmedFormatStr(
-        pylimer_tools::utils::trimWhitespaceView(
-          trimmedHeader.substr(atomsPrefix.size())));
-      const std::string_view trimmedFormat = trimmedFormatStr;
-
-      const pylimer_tools::entities::Box* const activeBox =
-        currentFrameBox.has_value()
-          ? &(*currentFrameBox)
-          : (fallbackBox.has_value() ? &(*fallbackBox) : nullptr);
-
-      const std::vector<std::string_view> colViews =
-        (trimmedFormat == "id type x y z ix iy iz" &&
-         !hasFlag(sectionsToRead, ReadableDumpFileSections::EXTRA_ATOM))
-          ? std::vector<std::string_view>{}
-          : pylimer_tools::utils::splitWhitespaceView(trimmedFormat);
-
-      const size_t nAtomsSz =
-        hasNumAtoms ? static_cast<size_t>(numAtoms) : size_t{ 0 };
-
-      AtomColumnPlan plan = buildAtomColumnPlan(colViews,
-                                                sectionsToRead,
-                                                true,
-                                                trimmedFormat,
-                                                activeBox,
-                                                nAtomsSz,
-                                                result.extraProps);
-      copyColumnInfo(plan, result);
-
-      if (hasNumAtoms) {
-        resizeAtomRows(plan, nAtomsSz, readAtom, result);
-
-        const size_t rowsRead = reader.parseRows(
-          nAtomsSz,
-          PARALLEL_DUMP_ATOM_THRESHOLD,
-          nextNonEmptyDumpDataLineView,
-          [&](const size_t idx,
-              const std::string_view row,
-              std::string& err) -> bool {
-            return parseTextAtomRowAt(plan, row, idx, readAtom, result, err);
-          });
-        RUNTIME_EXP_IFN(rowsRead == nAtomsSz,
-                        "File ended before all atoms could be read");
-      } else {
-        parseUncountedAtomRows(
-          plan,
-          readAtom,
-          result,
-          [&](std::string_view& line) -> bool {
-            return reader.nextRawLine(line);
-          },
-          [&](const std::string_view line) { reader.pushBackLine(line); });
-      }
-
-      result.hasAtoms = true;
-    }
-  }
-
-  RUNTIME_EXP_IFN(!readTimestep || result.hasTimestep,
-                  "Dump frame is missing ITEM: TIMESTEP section.");
-  if (readBox && !result.hasBox) {
-    RUNTIME_EXP_IFN(fallbackBox.has_value(),
-                    "Dump frame is missing ITEM: BOX BOUNDS section.");
-    result.box = *fallbackBox;
-    result.hasBox = true;
-  }
-  RUNTIME_EXP_IFN(!needAtomSection || result.hasAtoms,
-                  "Dump frame is missing ITEM: ATOMS section.");
-
-  return result;
+  StreamTextLineSource source(reader);
+  return readTextFrameSoAImpl(source, sectionsToRead, fallbackBox);
 }
 
 ReadDumpFileSections
@@ -2494,7 +2242,7 @@ DumpFileParser::readDumpFileSections(
       frameAtoms.reserve(nAtoms);
       for (size_t i = 0; i < nAtoms; ++i) {
         const Eigen::Index base = static_cast<Eigen::Index>(i) * 3;
-        frameAtoms.emplace_back(static_cast<long int>(frame.ids[i]),
+        frameAtoms.emplace_back(frame.ids[i],
                                 static_cast<int>(frame.types[i]),
                                 frame.coords[base],
                                 frame.coords[base + 1],
@@ -2575,33 +2323,10 @@ DumpFileParser::openFile()
     }
 
     if (this->isBinary) {
-      StreamBinaryReader reader(state->stream, probe, probeLen, 0);
-      int64_t firstWord = 0;
-      while (true) {
-        const size_t frameStart = reader.offset;
-        if (!reader.readFirstFrameWord(firstWord)) {
-          break;
-        }
-        const BinaryFrameHeader hdr =
-          parseBinaryFrameHeaderFromReader(reader, firstWord);
-        const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
-        for (int32_t c = 0; c < hdr.nChunk; ++c) {
-          const int32_t nDoubles =
-            reader.readPod<int32_t>(hdr.swapEndian, "chunk_size");
-          if (nDoubles < 0 ||
-              (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
-            throw std::runtime_error(
-              "Corrupt chunk size in binary LAMMPS dump.");
-          }
-          const size_t chunkBytes =
-            static_cast<size_t>(nDoubles) * sizeof(double);
-          reader.skipBytes(chunkBytes);
-        }
-        const size_t frameEnd = reader.offset;
-        this->frameStartOffsets.push_back(frameStart);
-        this->frameEndOffsets.push_back(frameEnd);
-        this->nrOfGroups += 1;
-      }
+      StreamBinaryReader reader(state->stream, state->binaryChunkBuf, probeLen);
+      reader.pushBack(probe, probeLen);
+      indexBinaryFrames(reader, this->frameStartOffsets, this->frameEndOffsets);
+      this->nrOfGroups = this->frameStartOffsets.size();
       state->stream.rewind();
       this->compressedStream = std::move(state);
       return;
@@ -2696,31 +2421,9 @@ DumpFileParser::openFile()
   }
 
   if (this->isBinary) {
-    const char* cursor = base;
-    const char* const end = base + fileSize;
-    while (cursor < end) {
-      const size_t frameStart = static_cast<size_t>(cursor - base);
-      const BinaryFrameHeader hdr = parseBinaryFrameHeader(cursor, end);
-      const size_t sizeOneSz = static_cast<size_t>(hdr.sizeOne);
-      for (int32_t c = 0; c < hdr.nChunk; ++c) {
-        const int32_t nDoubles =
-          readBinaryPod<int32_t>(cursor, end, hdr.swapEndian, "chunk_size");
-        if (nDoubles < 0 || (static_cast<size_t>(nDoubles) % sizeOneSz) != 0) {
-          throw std::runtime_error("Corrupt chunk size in binary LAMMPS dump.");
-        }
-        const size_t chunkBytes =
-          static_cast<size_t>(nDoubles) * sizeof(double);
-        if (static_cast<size_t>(end - cursor) < chunkBytes) {
-          throw std::runtime_error(
-            "Unexpected EOF inside binary dump atom chunk.");
-        }
-        cursor += chunkBytes;
-      }
-      const size_t frameEnd = static_cast<size_t>(cursor - base);
-      this->frameStartOffsets.push_back(frameStart);
-      this->frameEndOffsets.push_back(frameEnd);
-      this->nrOfGroups += 1;
-    }
+    MappedBinaryReader reader(base, base + fileSize, 0);
+    indexBinaryFrames(reader, this->frameStartOffsets, this->frameEndOffsets);
+    this->nrOfGroups = this->frameStartOffsets.size();
     return;
   }
 

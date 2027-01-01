@@ -4,6 +4,7 @@
 #include "../io/DataFileParser.h"
 #include "../io/DumpFileParser.h"
 #include "Universe.h"
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -46,36 +47,35 @@ public:
     const std::vector<pylimer_tools::utils::AtomStyle>& dataFileAtomStyle);
 
   // computations
-  std::unordered_map<long int, double> computeMsdForAtomProperties(
-    const std::vector<long int>& atomIds,
+  std::unordered_map<int64_t, double> computeMsdForAtomProperties(
+    const std::vector<AtomId>& atomIds,
     const std::string& x,
     const std::string& y,
     const std::string& z,
     int nrOfOrigins = -1,
     bool reduceMemory = false,
-    long int maxTau = -1,
+    int64_t maxTau = -1,
     TimestepResetPolicy timestepResetPolicy = TimestepResetPolicy::THROW);
-  std::unordered_map<long int, double> computeMsdForAtoms(
-    const std::vector<long int>& atomIds,
+  std::unordered_map<int64_t, double> computeMsdForAtoms(
+    const std::vector<AtomId>& atomIds,
     int nrOfOrigins = -1,
     bool reduceMemory = false,
-    long int maxTau = -1,
+    int64_t maxTau = -1,
     TimestepResetPolicy timestepResetPolicy = TimestepResetPolicy::THROW);
-  std::unordered_map<long int, double>
-  computeDistanceAutocorrelationFromToAtoms(
-    const std::vector<long int>& atomIdsFrom,
-    const std::vector<long int>& atomIdsTo,
+  std::unordered_map<int64_t, double> computeDistanceAutocorrelationFromToAtoms(
+    const std::vector<AtomId>& atomIdsFrom,
+    const std::vector<AtomId>& atomIdsTo,
     int nrOfOrigins = -1,
     bool reduceMemory = false,
-    long int maxTau = -1,
+    int64_t maxTau = -1,
     TimestepResetPolicy timestepResetPolicy = TimestepResetPolicy::THROW);
   std::vector<double> computeDistanceFromToAtoms(
-    const std::vector<long int>& atomIdsFrom,
-    const std::vector<long int>& atomIdsTo,
+    const std::vector<AtomId>& atomIdsFrom,
+    const std::vector<AtomId>& atomIdsTo,
     bool reduceMemory = false);
   std::vector<Eigen::Vector3d> computeVectorFromToAtoms(
-    const std::vector<long int>& atomIdsFrom,
-    const std::vector<long int>& atomIdsTo,
+    const std::vector<AtomId>& atomIdsFrom,
+    const std::vector<AtomId>& atomIdsTo,
     bool reduceMemory = false);
 
 protected:
@@ -89,7 +89,7 @@ protected:
   pylimer_tools::utils::DataFileParser dataFileParser;
   pylimer_tools::utils::DumpFileParser dumpFileParser;
   std::vector<pylimer_tools::utils::AtomStyle> dataFileAtomStyle;
-  std::unordered_map<long int, int> dataFileAtomIdToType;
+  std::unordered_map<AtomId, int> dataFileAtomIdToType;
   std::vector<AtomId> initialDataAtomIds;
   bool initialIdsContiguousOneBased = true;
   std::unordered_map<AtomId, VertexIdx> initialIdToVertex;
@@ -100,23 +100,23 @@ protected:
   void reset();
   void buildInitialGraphCache();
   [[nodiscard]] std::optional<Box> makeFallbackBox() const;
-  std::vector<long int> readValidatedTimesteps(
+  std::vector<int64_t> readValidatedTimesteps(
     size_t& startingIndexOut,
     TimestepResetPolicy timestepResetPolicy);
   [[nodiscard]] Universe readDataFile(const std::string& filePath) const;
   [[nodiscard]] Universe readDataFileAtIndex(const size_t index) const;
   Universe readDumpFileAtIndex(const size_t index);
 
-  std::unordered_map<long int, double> computeMsdForAtomsFromDataFiles(
-    const std::vector<long int>& atomIds,
+  std::unordered_map<int64_t, double> computeMsdForAtomsFromDataFiles(
+    const std::vector<AtomId>& atomIds,
     int nrOfOrigins,
     bool reduceMemory,
-    long int maxTau);
-  std::unordered_map<long int, double> computeMsdForAtomsFromDumpFile(
-    const std::vector<long int>& atomIds,
+    int64_t maxTau);
+  std::unordered_map<int64_t, double> computeMsdForAtomsFromDumpFile(
+    const std::vector<AtomId>& atomIds,
     int nrOfOrigins,
     bool reduceMemory,
-    long int maxTau,
+    int64_t maxTau,
     TimestepResetPolicy timestepResetPolicy);
 };
 }

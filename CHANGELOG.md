@@ -15,6 +15,19 @@
   - The `add_*` methods reject negative counts and invalid chain lengths, and the `link_*` methods a `c_infinity` that is not finite and positive, with a `ValueError`.
   - C++: `MaxDistanceProvider::getMaxDistance` takes $C_\infty$ as second argument.
 - `prepare_structure_generation`, `generate_structure` and `is_active_network` validate their arguments, and raise a `ValueError` for invalid ones, e.g., a `target_p` outside [0, 1]. They take keyword arguments only.
+- Entanglement sampling for force balance (`MEHPNetwork`, `MEHPSimulator`):
+  - `with_crosslinkers` is renamed to `ignore_crosslinks`, which is what it always did, and `filter_dangling_and_soluble` is replaced by `filtering_mode`, an `EntanglementFilteringMode`, as in `MCUniverseGenerator.get_mehp_simulator`.
+  - `same_strand_cutoff` defaults to 3 everywhere, instead of 0 or 2 in some methods. This changes the sampled entanglements if it is not passed.
+  - Positions of sampled entanglements, and the initial coordinates of links, lie inside the box instead of being centred on the origin.
+- `MEHPNetwork.get_gamma_factors_in_dir` takes `(u, dir, b02=-1.0, is_2d=False)`, i.e., `dir` before `b02`.
+- The array properties of `MEHPNetwork`, `StrandPairEntanglements` and `CrosslinkerUniverse` are read-only copies; assign a whole array to change them. `MEHPSimulator.network`, `MEHPSimulator.last_solve_result` and `MEHPNetwork.box` are copies, too. Previously, they could refer to freed memory after the network changed.
+- The trailing options of the `MEHPNetwork`, `MEHPSimulator` and `DPDSimulator` constructors, the MEHP solver configurations, `DPDSimulator.config_bond_formation`, `randomly_sample_entanglements*`, `get_mehp_network` and `get_mehp_simulator` are keyword-only.
+- `get_atom_types()`, `get_vertex_degrees()` and the per-atom, per-bond and per-angle getters of `DataFileReader` return NumPy arrays instead of lists. `get_edges()` returns the vertex IDs as unsigned 32-bit integers; convert them, e.g., with `.astype(np.int64)`, before subtracting or multiplying them.
+- C++: `EntanglementFilteringMode` replaces the `bool` for filtering dangling and soluble strands.
+- `DPDSimulator.assume_box_large_enough()` is removed; use the identical `config_assume_box_large_enough()`.
+- `UnitStyleFactory.get_everares_et_al_data` is renamed to `get_everaers_et_al_data`.
+- Binary archives written by earlier versions that contain sparse matrices cannot be loaded anymore.
+- pandas 2.0 or newer is required, macOS 14 or newer, and a compiler with C++23 support to install from source.
 
 ### New Features
 - `NetworkGenerationConfig` collects the settings of `pylimer_tools.generate_network`. Its functions accept it as `config`, or its fields as keyword arguments.
@@ -24,6 +37,8 @@
 - `NormalModeSpectrum` accepts a `zero_tolerance`.
 - `MaxDistanceProvider.get_max_distance()` accepts `c_infinity`.
 - `MCUniverseGenerator` warns if the box is thinner than three times the root-mean-square end-to-end distance of the strands to link, since the minimum-image convention then compresses them.
+- `read_data_file` and `read_dump_file` accept a single `AtomStyle`.
+- More methods of `Universe`, the topology functions and the MEHP evaluators, as well as reading and writing files, release the GIL. The module declares support for free-threaded Python; using one object from several threads while modifying it still needs a lock.
 
 ### Bug Fixes
 - Fix the units of the `ParameterType.KG_LJ` parameters: `.to(params.get("distance_units"))` returned lengths in nm instead of $\sigma$, and `get_entanglement_density()` returned the density per nm³ instead of per $\sigma^3$ (4.3 times too high for PDMS). This affected the networks and moduli of `pylimer-generate-network` and `pylimer-analyse-networks` with `KG_LJ`; the `GAUSSIAN` and `KUHN` parameters are unchanged. `distance_units` is now 1 `lj_sigma`, a unit of its own, instead of a quantity in nm. `Parameters` raises a `ValueError` for `distance_units` with a magnitude other than 1.
@@ -37,6 +52,39 @@
   - `remove_soluble_fraction` removed the free strands also if it failed.
 - `NormalModeAnalyzer` handles matrices with negative eigenvalues, and recognises zero modes relative to the largest eigenvalue, i.e., for any magnitude of the spring weights.
 - `pylimer-generate-network`, `pylimer-analyse-networks`, `pylimer-basic-lammps-stats` and `pylimer-displace-randomly` report invalid input as an error message instead of a traceback.
+- `pylimer-generate-network` generates Gaussian strands, as it states. `pylimer-displace-randomly` displaces by up to `max_displacement` instead of half of it.
+- Force balance:
+  - Custom `MEHPForceEvaluator`s in Python do not deadlock for networks with many springs anymore, and their exceptions do not terminate the process.
+  - Entanglements on dangling strands were placed in the reversed order, if the crosslink is at the end of the strand.
+  - Networks with very small spring constants or lengths, e.g., in SI units, do not collapse anymore, and the Metal solvers do not stop early for them.
+  - The stress per link includes primary loops that span the periodic box.
+  - Energy, residuals and stress after a slip-link relaxation consistently consider the limit of the spring partitions.
+- `detect_loop_entanglements` depended on the position of the origin of the box: strands shared by two cycles were only recognised if both were unwrapped from the same periodic image, which gave spurious or duplicate entanglements.
+- `find_loop_entanglements` handles loops that span the periodic box, and loops sharing atoms in different periodic images.
+- `Atom.mean_position_with*` returns positions inside the box, also if the box is not centred on the origin.
+- The iterators of `Molecule` and `UniverseSequence` can be continued after `next()`.
+- Exceptions in parallel computations, e.g., if the memory does not suffice, are raised instead of terminating the process.
+- `NormalModeAnalyzer.from_matrix` accepts matrices with a zero diagonal.
+- Reading and writing files:
+  - Valid `.gz` and `.zst` files are not reported as truncated anymore, and errors when writing, e.g., on a full disk, are raised.
+  - `DataFileReader` accepts tabs and repeated spaces in header lines.
+  - `DumpFileReader` detects the byte order of binary dumps reliably, and returns the same box for binary and text dumps of triclinic systems.
+  - `split_csv` works on Windows, and raises an error if its temporary files cannot be written.
+  - Time steps and atom IDs are read as 64-bit integers on Windows, too, also by `UniverseSequence`.
+  - Reading a directory raises an error instead of giving an empty file.
+  - The thermo data extraction does not drop rows with scientific notation in the first columns anymore. `read_avg_file` handles empty files, and drops rows with any non-finite value.
+- The `nano` unit style uses the defaults of LAMMPS for `dt` and `skin`, which were those of `si`.
+- `PolymerDataFrame.query` raises a `ValueError` for unknown columns and unsupported operators instead of returning nothing, and compares numbers numerically.
+- Installation from source:
+  - The package is built with scikit-build-core instead of setuptools. `CMAKE_ARGS`, `DEBUG`, `HIGH_PERFORMANCE`, `NO_SERIALIZATION` and `VCPKG_ROOT` work as before; use `CMAKE_BUILD_TYPE` to set the build type.
+  - NLopt and cereal are downloaded into the build directory instead of `vendor/`.
+  - `pip install .` does not build the C++ tests anymore. It did so for debug builds, and for all later builds in the same checkout. Use `CMAKE_ARGS=-DBUILD_TESTING=ON` to build them nevertheless.
+  - Release builds do not link the unoptimised NLopt of an earlier debug build in the same checkout anymore, also if built with CMake directly.
+  - `NO_SERIALIZATION` does not persist for later builds in the same checkout anymore.
+  - `HIGH_PERFORMANCE=0` and `NO_SERIALIZATION=0` are not treated as enabled anymore, and `DEBUG=true` does not crash the build.
+  - The source distribution does not contain leftovers of locally built dependencies anymore.
+  - `HIGH_PERFORMANCE` tunes for the actual CPU on ARM, e.g., Apple Silicon, where Apple's compiler tuned for the M1 on all of them.
+- `ctest` finds the C++ tests from the root of the build directory.
 
 ### Documentation
 - The example caches affected by the changes above are recomputed. The results agree with the previous ones within the statistical uncertainty, except for the modulus of networks with entanglements as permanent bonds in the example on the limitations of KPM, which was more than twice too high (see `sample_entanglements` above).
@@ -46,6 +94,8 @@
 - `ComputeBackend.AUTO` uses Metal for the approximate methods of `NormalModeAnalyzer` (`KPMConfig`, `SLQConfig`, `HybridConfig`) from 10000 instead of 3000 nodes with 12 or more CPU threads, where it was up to 4 times slower than the CPU. With fewer threads, where Metal pays off earlier, the limit decreases to 3000 nodes. As Metal computes in single precision, results for networks in between change slightly.
 - `SLQConfig` and `HybridConfig` solve the tridiagonal eigenproblems of the Lanczos runs in parallel with Metal, too, and without computing full eigenvectors: SLQ of 4000 nodes takes 14 ms instead of 71 ms with Metal, and 11 ms instead of 16 ms on the CPU (M3 Pro).
 - Small networks and `ComputeBackend.CPU` do not compile the Metal shaders anymore, which took about 45 ms in the first call.
+- `MCUniverseGenerator.relax_crosslinks` uses the linear force balance solver, about 3 times faster for 5000 and 50000 crosslinks, and falls back to the nonlinear one if it does not converge.
+- The density of states of `NormalModeAnalyzer` is evaluated about 5 times faster (0.7 ms instead of 3.7 ms for 2000 points and 2048 moments).
 
 ## v0.10.0
 

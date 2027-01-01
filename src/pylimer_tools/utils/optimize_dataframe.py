@@ -9,6 +9,7 @@ Heavily inspired by the following sources:
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 from collections.abc import Sequence
 
@@ -53,7 +54,7 @@ def _downcast_floats(series: pd.Series) -> pd.Series:
     magnitudes = np.abs(finite[finite != 0])
     if magnitudes.size > 0:
         info = np.finfo(np.float32)
-        if magnitudes.max() > info.max or magnitudes.min() < info.tiny:
+        if magnitudes.max() > info.max or magnitudes.min() < info.smallest_normal:
             return series
         # distinct whole numbers, e.g. time steps, would coincide after rounding
         if np.all(finite == np.trunc(finite)) and np.any(
@@ -82,6 +83,33 @@ def _convert_to_category(series: pd.Series) -> pd.Series:
     ):
         return series
     return series.astype("category")
+
+
+def _optimize_series(
+    series: pd.Series,
+    *,
+    is_datetime: bool,
+    allow_float32: bool,
+    allow_unsigned: bool,
+    obj_to_category: bool,
+) -> pd.Series:
+    dtype = series.dtype
+    if is_datetime:
+        # Not format="mixed": it could swap day and month within a column
+        return pd.to_datetime(series)
+    if isinstance(dtype, np.dtype) and dtype.kind in "iu":
+        if len(series) > 0:
+            return _downcast_integers(series, allow_unsigned)
+        return series
+    if dtype == np.float64 and isinstance(dtype, np.dtype):
+        if allow_float32:
+            return _downcast_floats(series)
+        return series
+    if obj_to_category and (
+        pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
+    ):
+        return _convert_to_category(series)
+    return series
 
 
 def reduce_mem_usage(
@@ -127,40 +155,57 @@ def reduce_mem_usage(
     :return: dataset with the column dtypes adjusted; ``df`` itself if ``inplace``
     :rtype: pd.DataFrame
     :raises ValueError: If the column names are not unique
+    :raises KeyError: If any column in ``subset`` is not present in ``df``
     """
     if not df.columns.is_unique:
         raise ValueError("The column names of the dataframe must be unique.")
+
+    cols: list[Any] = list(subset) if subset is not None else df.columns.tolist()
+    if subset is not None:
+        missing = [col for col in cols if col not in df.columns]
+        if missing:
+            raise KeyError(f"Columns not found in dataframe: {missing}")
 
     if print_stats:
         start_mem = df.memory_usage(deep=True).sum() / 1024**2
         print(f"Memory usage of dataframe is {start_mem:.2f} MB")
 
-    if not inplace:
-        df = df.copy()
-
-    cols: list[Any] = list(subset) if subset is not None else df.columns.tolist()
+    col_set = set(cols)
     datetime_cols = set(datetime_features) if datetime_features is not None else set()
 
-    for col in cols:
-        series = df[col]
-        dtype = series.dtype
-        if col in datetime_cols:
-            df[col] = pd.to_datetime(series)
-        elif isinstance(dtype, np.dtype) and dtype.kind in "iu":
-            if len(series) > 0:
-                df[col] = _downcast_integers(series, allow_unsigned)
-        elif dtype == np.float64 and isinstance(dtype, np.dtype):
-            if allow_float32:
-                df[col] = _downcast_floats(series)
-        elif obj_to_category and (
-            pd.api.types.is_object_dtype(dtype) or isinstance(dtype, pd.StringDtype)
-        ):
-            df[col] = _convert_to_category(series)
+    if inplace:
+        for col in cols:
+            df[col] = _optimize_series(
+                df[col],
+                is_datetime=col in datetime_cols,
+                allow_float32=allow_float32,
+                allow_unsigned=allow_unsigned,
+                obj_to_category=obj_to_category,
+            )
+        result = df
+    else:
+        optimized_columns: dict[Any, pd.Series] = {}
+        for col in df.columns:
+            series = df[col]
+            if col in col_set:
+                optimized_columns[col] = _optimize_series(
+                    series,
+                    is_datetime=col in datetime_cols,
+                    allow_float32=allow_float32,
+                    allow_unsigned=allow_unsigned,
+                    obj_to_category=obj_to_category,
+                )
+            else:
+                optimized_columns[col] = series
+        result = pd.DataFrame(optimized_columns, index=df.index)
+        # neither the names of the column index nor the attrs are in the dict
+        result.columns = df.columns
+        result.attrs = copy.deepcopy(df.attrs)
 
     if print_stats:
-        end_mem = df.memory_usage(deep=True).sum() / 1024**2
+        end_mem = result.memory_usage(deep=True).sum() / 1024**2
         print(f"Memory usage after optimization is: {end_mem:.3f} MB")
         pct_decrease = 100 * (start_mem - end_mem) / start_mem if start_mem > 0 else 0.0
         print(f"Decreased by {pct_decrease:.1f}%")
 
-    return df
+    return result

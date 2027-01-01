@@ -207,11 +207,14 @@ private:
 };
 
 /**
- * @brief Whether a square sparse matrix is symmetric up to roundoff.
+ * @brief Whether a sparse matrix is square, and symmetric up to roundoff.
  */
 inline bool
 isSymmetricSparseMatrix(const Eigen::SparseMatrix<double>& L)
 {
+  if (L.rows() != L.cols()) {
+    return false;
+  }
   const Eigen::SparseMatrix<double> diff =
     L - Eigen::SparseMatrix<double>(L.transpose());
   return diff.norm() <= 1e-10 * std::max(1.0, L.norm());
