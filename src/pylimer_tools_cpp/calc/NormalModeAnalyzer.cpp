@@ -324,10 +324,14 @@ namespace {
         return;
       }
       Eigen::VectorXd x = Eigen::Map<const Eigen::VectorXd>(xIn, cols());
-      x -= locked_ * (locked_.transpose() * x);
+      for (int pass = 0; pass < 2; ++pass) {
+        x.noalias() -= locked_ * (locked_.transpose() * x);
+      }
       Eigen::Map<Eigen::VectorXd> y(yOut, rows());
       op_.perform_op(x.data(), yOut);
-      y -= locked_ * (locked_.transpose() * y);
+      for (int pass = 0; pass < 2; ++pass) {
+        y.noalias() -= locked_ * (locked_.transpose() * y);
+      }
     }
 
   private:
@@ -593,10 +597,45 @@ namespace {
             evecs)) {
         return false;
       }
-      Eigen::VectorXd allEvals(evals.size() + newEvals.size());
-      allEvals << evals, newEvals;
+      // DeflatedShiftInvertOp maps span(evecs) to mu = 0; numerical noise can
+      // turn mu ~ -1e-16 into a spurious lambda = sigma + 1 / mu < sigma.
+      // Filter out any eigenpairs outside the matrix spectrum or lying in
+      // span(evecs), and re-orthogonalize accepted eigenvectors.
+      const double upperBound =
+        bounds.upper + std::max(zeroTol, 1e-6 * std::max(scale, 1.0));
+      Eigen::VectorXd validEvals(newEvals.size());
+      Eigen::MatrixXd validEvecs(evecs.rows(), newEvals.size());
+      Eigen::Index numValid = 0;
+      for (Eigen::Index j = 0; j < newEvals.size(); ++j) {
+        const double lambda = newEvals[j];
+        if (!std::isfinite(lambda) || lambda <= sigma || lambda > upperBound) {
+          continue;
+        }
+        Eigen::VectorXd vec = newEvecs.col(j);
+        for (int pass = 0; pass < 2; ++pass) {
+          vec.noalias() -= evecs * (evecs.transpose() * vec);
+          if (numValid > 0) {
+            const Eigen::Ref<const Eigen::MatrixXd> accepted =
+              validEvecs.leftCols(numValid);
+            vec.noalias() -= accepted * (accepted.transpose() * vec);
+          }
+        }
+        const double vecNorm = vec.norm();
+        if (vecNorm <= 0.5) {
+          continue;
+        }
+        validEvals[numValid] = lambda;
+        validEvecs.col(numValid) = vec / vecNorm;
+        ++numValid;
+      }
+      if (numValid == 0) {
+        return false;
+      }
+
+      Eigen::VectorXd allEvals(evals.size() + numValid);
+      allEvals << evals, validEvals.head(numValid);
       Eigen::MatrixXd allEvecs(evecs.rows(), allEvals.size());
-      allEvecs << evecs, newEvecs;
+      allEvecs << evecs, validEvecs.leftCols(numValid);
       sortEigenpairs(allEvals, allEvecs, true, evals, evecs);
     }
 
@@ -1213,9 +1252,24 @@ NormalModeAnalyzer::solveLowModesAMGLOBPCG(
       projectNullAndLocked(WAct);
 
       orthonormalizePairWithImage(X, AX, P, AP, POrth, APOrth, 1e-10);
+      if (POrth.cols() > 0) {
+        // Re-project POrth to prevent catastrophic cancellation from
+        // amplifying tiny nullspace or locked components back to O(1).
+        projectNullAndLocked(POrth);
+        POrth = orthonormalizeAgainstTwo(X, emptyMat, POrth, 1e-10);
+        if (POrth.cols() > 0) {
+          APOrth.resize(n, POrth.cols());
+          APOrth.noalias() = mat * POrth;
+        } else {
+          APOrth.resize(n, 0);
+        }
+      }
 
-      const Eigen::MatrixXd WOrth =
-        orthonormalizeAgainstTwo(X, POrth, WAct, 1e-12);
+      Eigen::MatrixXd WOrth = orthonormalizeAgainstTwo(X, POrth, WAct, 1e-12);
+      if (WOrth.cols() > 0) {
+        projectNullAndLocked(WOrth);
+        WOrth = orthonormalizeAgainstTwo(X, POrth, WOrth, 1e-10);
+      }
 
       const Eigen::Index wCols = WOrth.cols();
       const Eigen::Index pCols = POrth.cols();

@@ -2660,7 +2660,7 @@ checkPartnerSampling(const int nrOfSamples, const bool triclinic)
   // frequencies must be those of the weights of all candidates
   CAPTURE(nrOfSamples, triclinic);
 
-  constexpr int nrOfCrosslinks = 300;
+  constexpr int nrOfCrosslinks = 600;
   // large enough that the used sites do not change the distribution
   constexpr int functionality = 5000000;
   const double side = 40.;
@@ -2675,8 +2675,11 @@ checkPartnerSampling(const int nrOfSamples, const bool triclinic)
   std::uniform_real_distribution<double> unitDist(0., 1.);
   Eigen::VectorXd coordinates(3 * nrOfCrosslinks);
   for (Eigen::Index i = 0; i < nrOfCrosslinks; ++i) {
-    coordinates.segment<3>(3 * i) = box.fromFractional(Eigen::Vector3d(
-      unitDist(positionRng), unitDist(positionRng), unitDist(positionRng)));
+    const double fx = unitDist(positionRng);
+    const double fy = unitDist(positionRng);
+    const double fz = unitDist(positionRng);
+    coordinates.segment<3>(3 * i) =
+      box.fromFractional(Eigen::Vector3d(fx, fy, fz));
   }
 
   pylimer_tools::utils::MCUniverseGenerator generator(box);
