@@ -2,11 +2,11 @@
 
 # Computation times
 
-**00:44.019** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
+**00:39.074** total execution time for 4 files **from auto_examples/normal_mode_analysis**:
 
 | Example                                                                                                                                                                                                             | Time      |   Mem (MB) |
 |---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Introduction to NMA](plot_normal_mode_analysis.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                        | 00:23.148 |          0 |
-| [KPM vs. Exact Eigenvalues](plot_kpm_vs_exact_pdms.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                        | 00:15.741 |          0 |
-| [Limitations of KPM](plot_kpm_limitations_and_hybrid.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                             | 00:03.296 |          0 |
-| [Topology & Viscoelasticity](plot_topology_eigenvalues_viscoelasticity.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:01.834 |          0 |
+| [Introduction to NMA](plot_normal_mode_analysis.md#sphx-glr-auto-examples-normal-mode-analysis-plot-normal-mode-analysis-py) (`plot_normal_mode_analysis.py`)                                        | 00:20.419 |          0 |
+| [KPM vs. Exact Eigenvalues](plot_kpm_vs_exact_pdms.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-vs-exact-pdms-py) (`plot_kpm_vs_exact_pdms.py`)                                        | 00:13.096 |          0 |
+| [Limitations of KPM](plot_kpm_limitations_and_hybrid.md#sphx-glr-auto-examples-normal-mode-analysis-plot-kpm-limitations-and-hybrid-py) (`plot_kpm_limitations_and_hybrid.py`)                             | 00:03.480 |          0 |
+| [Topology & Viscoelasticity](plot_topology_eigenvalues_viscoelasticity.md#sphx-glr-auto-examples-normal-mode-analysis-plot-topology-eigenvalues-viscoelasticity-py) (`plot_topology_eigenvalues_viscoelasticity.py`) | 00:02.078 |          0 |

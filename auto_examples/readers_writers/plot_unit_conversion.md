@@ -88,6 +88,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.264 seconds)
+**Total running time of the script:** (0 minutes 0.298 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-unit-conversion-py"></a>

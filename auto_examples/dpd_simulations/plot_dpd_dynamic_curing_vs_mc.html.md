@@ -749,6 +749,6 @@ print(summary_df.to_string(index=False))
 0.94   103.3              2.83             2.74      0.64     1.04      6.02     5.88    0.0572   0.0538     0.2365    0.2166
 ```
 
-**Total running time of the script:** (0 minutes 0.704 seconds)
+**Total running time of the script:** (0 minutes 0.813 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-dynamic-curing-vs-mc-py"></a>

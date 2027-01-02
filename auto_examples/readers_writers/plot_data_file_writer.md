@@ -167,7 +167,7 @@ Wrote configured data file: configured_output.data
 Wrote native HYBRID data file: hybrid_style_output.data
 Wrote native TDPD data file: tdpd_style_output.data
 Wrote custom-format FULL data file: full_style_output.data
-Round-tripped roundtrip_output.data.gz: 100 atoms (3511 bytes)
+Round-tripped roundtrip_output.data.gz: 100 atoms (3512 bytes)
 Round-tripped roundtrip_output.data.zst: 100 atoms (3255 bytes)
 Wrote bond-swap indexed data file: bond_swap_output.data
 ```
@@ -200,6 +200,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.097 seconds)
+**Total running time of the script:** (0 minutes 0.104 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-data-file-writer-py"></a>

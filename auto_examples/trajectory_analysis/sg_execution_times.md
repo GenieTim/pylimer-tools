@@ -2,10 +2,10 @@
 
 # Computation times
 
-**00:03.491** total execution time for 3 files **from auto_examples/trajectory_analysis**:
+**00:04.188** total execution time for 3 files **from auto_examples/trajectory_analysis**:
 
 | Example                                                                                                                                                                                      | Time      |   Mem (MB) |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------|------------|
-| [Trajectory Analysis](plot_trajectory_analysis.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                    | 00:01.877 |          0 |
-| [Strand Autocorrelation](plot_bond_vector_autocorrelation.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:01.406 |          0 |
-| [Multi-Tau Autocorrelation](plot_multi_tau_correlator.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)            | 00:00.208 |          0 |
+| [Trajectory Analysis](plot_trajectory_analysis.md#sphx-glr-auto-examples-trajectory-analysis-plot-trajectory-analysis-py) (`plot_trajectory_analysis.py`)                    | 00:02.259 |          0 |
+| [Strand Autocorrelation](plot_bond_vector_autocorrelation.md#sphx-glr-auto-examples-trajectory-analysis-plot-bond-vector-autocorrelation-py) (`plot_bond_vector_autocorrelation.py`) | 00:01.681 |          0 |
+| [Multi-Tau Autocorrelation](plot_multi_tau_correlator.md#sphx-glr-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py) (`plot_multi_tau_correlator.py`)            | 00:00.248 |          0 |

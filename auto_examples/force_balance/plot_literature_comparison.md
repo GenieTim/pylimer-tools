@@ -399,6 +399,6 @@ bottlebrush networks.
 
 To recompute the predictions, run `data/_recompute_caches.py --literature-comparison-only`.
 
-**Total running time of the script:** (0 minutes 4.212 seconds)
+**Total running time of the script:** (0 minutes 4.187 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-literature-comparison-py"></a>

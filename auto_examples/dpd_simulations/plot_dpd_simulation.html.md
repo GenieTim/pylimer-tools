@@ -183,6 +183,6 @@ plt.show()
 * ```rst
   ```
 
-**Total running time of the script:** (0 minutes 1.715 seconds)
+**Total running time of the script:** (0 minutes 2.236 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-simulation-py"></a>

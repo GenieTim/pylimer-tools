@@ -73,6 +73,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 0.208 seconds)
+**Total running time of the script:** (0 minutes 0.248 seconds)
 
 <a id="sphx-glr-download-auto-examples-trajectory-analysis-plot-multi-tau-correlator-py"></a>

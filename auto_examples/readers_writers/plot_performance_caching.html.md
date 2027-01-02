@@ -80,6 +80,6 @@ plt.title("Thermo Log Parsing vs. Cached Read")
 plt.show()
 ```
 
-**Total running time of the script:** (0 minutes 0.039 seconds)
+**Total running time of the script:** (0 minutes 0.037 seconds)
 
 <a id="sphx-glr-download-auto-examples-readers-writers-plot-performance-caching-py"></a>

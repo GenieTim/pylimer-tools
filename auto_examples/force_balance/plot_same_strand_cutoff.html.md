@@ -499,6 +499,6 @@ plt.show()
 - It is counted in bonds of the bead-spring model, not in units of length. If you change
   the coarse-graining, rescale it with the number of beads per strand.
 
-**Total running time of the script:** (0 minutes 1.220 seconds)
+**Total running time of the script:** (0 minutes 1.190 seconds)
 
 <a id="sphx-glr-download-auto-examples-force-balance-plot-same-strand-cutoff-py"></a>

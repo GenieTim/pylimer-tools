@@ -203,6 +203,6 @@ plt.show()
 ```rst
 ```
 
-**Total running time of the script:** (0 minutes 6.832 seconds)
+**Total running time of the script:** (0 minutes 9.022 seconds)
 
 <a id="sphx-glr-download-auto-examples-dpd-simulations-plot-dpd-groot-warren-validation-py"></a>
